@@ -1,8 +1,8 @@
-# White-box Testing and Coverage — EnVault Management
+# White-box Testing and Coverage — Restobase
 
 > 🇪🇸 Versión en español: [../es/testing-coverage.md](../es/testing-coverage.md)
 
-White-box testing looks inside the code: the tests are written knowing how the program is built, and a coverage tool reports which statements, branches and functions they actually ran. EnVault measures it on its unit suites (Jest in `apps/api`, Vitest in `apps/web` and `apps/landing`) with one command, `pnpm test:coverage`. It is the counterpart of the black-box E2E suite described in [e2e-testing.md](e2e-testing.md).
+White-box testing looks inside the code: the tests are written knowing how the program is built, and a coverage tool reports which statements, branches and functions they actually ran. Restobase measures it on its unit suites (Jest in `apps/api`, Vitest in `apps/web` and `apps/landing`) with one command, `pnpm test:coverage`. It is the counterpart of the black-box E2E suite described in [e2e-testing.md](e2e-testing.md).
 
 The coverage results, together with the rest of the QA evidence, are summarised in the [QA report](qa-report.md).
 
@@ -83,9 +83,9 @@ The counts are those of commit `60fe003`; the baseline had 55 API suites with 36
 | Scope | Command | Output |
 |-------|---------|--------|
 | All three packages | `pnpm test:coverage` (repository root) | The three runs in parallel, each with its own summary. |
-| API | `pnpm --filter @vaultly-control/api test:coverage` | `apps/api/coverage/` |
-| Web app | `pnpm --filter @vaultly-control/web test:coverage` | `apps/web/coverage/` |
-| Landing page | `pnpm --filter @vaultly-control/landing test:coverage` | `apps/landing/coverage/` |
+| API | `pnpm --filter @restobase/api test:coverage` | `apps/api/coverage/` |
+| Web app | `pnpm --filter @restobase/web test:coverage` | `apps/web/coverage/` |
+| Landing page | `pnpm --filter @restobase/landing test:coverage` | `apps/landing/coverage/` |
 | Tests only, no coverage | `pnpm test` | No `coverage` folder. |
 
 Each package writes the same set of files into its `coverage/` folder, which is git-ignored:
@@ -321,8 +321,8 @@ thresholds: { statements: 26, branches: 27, functions: 24, lines: 27 },
 You can try a floor without editing anything. Each of these exits with code 1 and names the metric that fell short:
 
 ```bash
-pnpm --filter @vaultly-control/web exec vitest run --coverage --coverage.thresholds.lines=90
-pnpm --filter @vaultly-control/api exec jest --coverage '--coverageThreshold={"global":{"lines":90}}'
+pnpm --filter @restobase/web exec vitest run --coverage --coverage.thresholds.lines=90
+pnpm --filter @restobase/api exec jest --coverage '--coverageThreshold={"global":{"lines":90}}'
 ```
 
 The first prints `ERROR: Coverage for lines (27.91%) does not meet global threshold (90%)`, the second `Jest: Coverage for lines (52.93%) does not meet "global" threshold (90%)`. The second command is written for Git Bash; PowerShell needs the JSON quoted differently, so use the config file there.

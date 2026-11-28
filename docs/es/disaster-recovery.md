@@ -2,7 +2,7 @@
 
 > 🇬🇧 English version: [../en/disaster-recovery.md](../en/disaster-recovery.md)
 
-Este documento establece el procedimiento oficial para reconstruir la plataforma EnVault Management y recuperar el acceso a las bases de datos gestionadas ante pérdidas catastróficas de infraestructura.
+Este documento establece el procedimiento oficial para reconstruir la plataforma Restobase y recuperar el acceso a las bases de datos gestionadas ante pérdidas catastróficas de infraestructura.
 
 ---
 
@@ -12,7 +12,7 @@ Los siguientes objetivos definen los límites operativos del servicio:
 
 | Componente | RPO (Punto Máximo de Pérdida) | RTO (Tiempo Máximo de Retorno) | Estrategia |
 |---|---|---|---|
-| **Base de Control (`envault`)** | 1 hora (con WAL archiving) o 24 horas (con dump diario) | 30 minutos | Restore de dump offsite o reproducción de WALs |
+| **Base de Control (`restobase`)** | 1 hora (con WAL archiving) o 24 horas (con dump diario) | 30 minutos | Restore de dump offsite o reproducción de WALs |
 | **Bases Gestionadas (PostgreSQL / MySQL)** | Determinado por la frecuencia del cronjob en R2 | 15 a 45 minutos (según tamaño del dump) | Descarga de R2, validación SHA-256 y restore transaccional |
 | **Instancia Web y API** | 0 minutos (sin estado persistente local) | 10 minutos | Re-despliegue de contenedores Docker |
 
@@ -29,7 +29,7 @@ Para reconstruir la plataforma desde cero, el equipo de operaciones debe custodi
 3. **Credenciales de Cloudflare R2**
    `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET_NAME`. Permiten acceder al almacenamiento de los volcados y manifiestos.
 4. **`DATABASE_URL`**
-   Cadena de conexión hacia la base de datos PostgreSQL 16+ dedicada para el control de EnVault.
+   Cadena de conexión hacia la base de datos PostgreSQL 16+ dedicada para el control de Restobase.
 
 Conserve estos secretos en un gestor corporativo seguro (como 1Password, HashiCorp Vault o AWS Secrets Manager) con acceso restringido al personal de guardia.
 
@@ -37,15 +37,15 @@ Conserve estos secretos en un gestor corporativo seguro (como 1Password, HashiCo
 
 ## 3. Procedimiento de Arranque en Frío (Cold Bootstrap)
 
-Siga este orden estricto cuando deba levantar una instalación limpia de EnVault tras la destrucción total del servidor o cluster previo:
+Siga este orden estricto cuando deba levantar una instalación limpia de Restobase tras la destrucción total del servidor o cluster previo:
 
 ### Paso 1. Aprovisionar la Base de Datos de Control
 Cree una instancia nueva de PostgreSQL versión 16 o superior. Configure un usuario dedicado con permisos para crear tablas y esquemas:
 
 ```sql
-CREATE DATABASE envault;
-CREATE USER envault_user WITH ENCRYPTED PASSWORD 'contraseña_segura';
-GRANT ALL PRIVILEGES ON DATABASE envault TO envault_user;
+CREATE DATABASE restobase;
+CREATE USER restobase_user WITH ENCRYPTED PASSWORD 'contraseña_segura';
+GRANT ALL PRIVILEGES ON DATABASE restobase TO restobase_user;
 ```
 
 ### Paso 2. Configurar el Entorno
@@ -54,13 +54,13 @@ Cree el archivo de variables `.env` inyectando los secretos custodiados. Verifiq
 ```bash
 NODE_ENV=production
 PORT=3000
-DATABASE_URL=postgresql://envault_user:contraseña_segura@db.internal:5432/envault
+DATABASE_URL=postgresql://restobase_user:contraseña_segura@db.internal:5432/restobase
 ENCRYPTION_KEY=clave_hex_de_64_caracteres_previamente_custodiada
 BETTER_AUTH_SECRET=secreto_de_autenticacion_custodiado
-BETTER_AUTH_URL=https://api.envault.ejemplo.com
-BETTER_AUTH_ADMIN_EMAIL=admin@envault.ejemplo.com
+BETTER_AUTH_URL=https://api.restobase.ejemplo.com
+BETTER_AUTH_ADMIN_EMAIL=admin@restobase.ejemplo.com
 BETTER_AUTH_ADMIN_PASSWORD=contraseña_inicial_temporal
-CORS_ORIGIN=https://app.envault.ejemplo.com
+CORS_ORIGIN=https://app.restobase.ejemplo.com
 R2_ACCOUNT_ID=cuenta_cloudflare_r2
 R2_ACCESS_KEY_ID=clave_acceso_r2
 R2_SECRET_ACCESS_KEY=secreto_acceso_r2
@@ -74,17 +74,17 @@ Despliegue el contenedor de la API. Durante el inicio, NestJS ejecuta automátic
 
 ```bash
 docker run -d \
-  --name envault-api \
+  --name restobase-api \
   --restart unless-stopped \
   -p 3000:3000 \
   --env-file .env \
-  envault-management-api:latest
+  restobase-api:latest
 ```
 
 Verifique los registros de arranque para confirmar que las migraciones se aplicaron sin errores:
 
 ```bash
-docker logs envault-api
+docker logs restobase-api
 ```
 
 ### Paso 4. Desplegar la Interfaz Web
@@ -92,12 +92,12 @@ Inicie el contenedor web vinculando la dirección del backend mediante la variab
 
 ```bash
 docker run -d \
-  --name envault-web \
+  --name restobase-web \
   --restart unless-stopped \
   -p 80:80 \
   -e API_UPSTREAM=api.internal:3000 \
   -e CSP_HEADER_NAME=Content-Security-Policy \
-  envault-management-web:latest
+  restobase-web:latest
 ```
 
 ### Paso 5. Comprobar la Salud del Sistema
@@ -114,14 +114,14 @@ La respuesta debe indicar código 200 y reportar el estado de la base de datos y
 ## 4. Escenarios de Recuperación
 
 ### Escenario A. Restauración de la Base de Control desde Copia Offsite
-Si dispone de una copia de seguridad reciente de la base `envault`:
+Si dispone de una copia de seguridad reciente de la base `restobase`:
 
-1. Detenga temporalmente el contenedor `envault-api`.
+1. Detenga temporalmente el contenedor `restobase-api`.
 2. Restaure el volcado en la base limpia:
    ```bash
-   pg_restore -h db.internal -p 5432 -U envault_user -d envault --clean --if-exists copia_control_offsite.dump
+   pg_restore -h db.internal -p 5432 -U restobase_user -d restobase --clean --if-exists copia_control_offsite.dump
    ```
-3. Inicie el contenedor `envault-api`.
+3. Inicie el contenedor `restobase-api`.
 4. Inicie sesión y verifique que las conexiones y los cronjobs aparezcan en el panel.
 
 ### Escenario B. Reconstrucción Forense Directamente desde R2
@@ -152,13 +152,13 @@ Para recuperar la información:
      }
    }
    ```
-3. Registre nuevamente la conexión en la interfaz de EnVault utilizando el mismo motor y nombre de base de datos indicado en el manifiesto.
+3. Registre nuevamente la conexión en la interfaz de Restobase utilizando el mismo motor y nombre de base de datos indicado en el manifiesto.
 4. Concurra a la sección de restauración, seleccione el volcado correspondiente desde R2 y ejecute la recuperación hacia un entorno no productivo para certificar los datos.
 
 ### Escenario C. Restauración de una Base de Datos Gestionada Destruida
 Cuando una base de datos operativa sufre un incidente grave:
 
-1. Ingrese a la interfaz de EnVault Management con rol de administrador.
+1. Ingrese a la interfaz de Restobase con rol de administrador.
 2. Diríjase al módulo de Restauración y localice el volcado más reciente de la conexión afectada.
 3. Seleccione una conexión destino de entorno no productivo (DEV o SQA).
 4. El sistema descargará el volcado, validará su digest criptográfico SHA-256 en memoria antes de escribir en el motor destino y comprobará la integridad estructural del archivo.

@@ -1,14 +1,14 @@
-# QA Report — EnVault Management
+# QA Report — Restobase
 
 > 🇪🇸 Versión en español: [../es/qa-report.md](../es/qa-report.md)
 
-This report presents the quality assurance (QA) work done on EnVault with an automated test suite built on [Playwright](https://playwright.dev): what was tested, how, what was found, how far the results can be trusted and what is still open. It describes the branch `feat/e2e-playwright-suite` at commit `60fe003`, on 2026-10-15, after the fixes of D17 and D18. Some evidence was gathered on earlier commits and says so where it is reported: the first reliability study and the clean-clone check ran at `9902fee`, and the performance reference run predates every defect fix. Every numbered section is written to stand on its own, so it can be copied alone into another document.
+This report presents the quality assurance (QA) work done on Restobase with an automated test suite built on [Playwright](https://playwright.dev): what was tested, how, what was found, how far the results can be trusted and what is still open. It describes the branch `feat/e2e-playwright-suite` at commit `60fe003`, on 2026-10-15, after the fixes of D17 and D18. Some evidence was gathered on earlier commits and says so where it is reported: the first reliability study and the clean-clone check ran at `9902fee`, and the performance reference run predates every defect fix. Every numbered section is written to stand on its own, so it can be copied alone into another document.
 
 ---
 
 ## 1. Summary
 
-EnVault is a self-hosted application that backs up PostgreSQL and MySQL databases to object storage and restores them. Its quality was checked with an automated suite written with Playwright, a testing tool that sends HTTP requests to an API and drives a real web browser, run against a complete copy of the application in Docker. The work was done for a university QA course whose assignment was to take one of your own projects and write automated tests for it with a tool of your choice.
+Restobase is a self-hosted application that backs up PostgreSQL and MySQL databases to object storage and restores them. Its quality was checked with an automated suite written with Playwright, a testing tool that sends HTTP requests to an API and drives a real web browser, run against a complete copy of the application in Docker. The work was done for a university QA course whose assignment was to take one of your own projects and write automated tests for it with a tool of your choice.
 
 | Item | Result |
 |------|--------|
@@ -29,21 +29,21 @@ Verdict: within the conditions tested (one Windows machine, the Chromium browser
 
 ## 2. Context and choice of tool
 
-The assignment of the university QA course was to take one of your own projects and write automated tests for it with a tool of your choice. The project chosen is EnVault, a self-hosted application that backs up and restores PostgreSQL and MySQL databases. The tool chosen is Playwright 1.63.0, an open-source test framework for web applications.
+The assignment of the university QA course was to take one of your own projects and write automated tests for it with a tool of your choice. The project chosen is Restobase, a self-hosted application that backs up and restores PostgreSQL and MySQL databases. The tool chosen is Playwright 1.63.0, an open-source test framework for web applications.
 
-Before this work EnVault already had white-box unit tests: tests written by someone who sees the source code, each one checking a small piece in isolation, with its database and other dependencies replaced by fakes. They use Jest in the API and Vitest in the web app and the landing page, and they stay in place. What EnVault did not have was black-box testing (tests that only use the public interfaces, HTTP and the browser, without looking at the code), an environment with real databases and real object storage to run them against, or any performance measurement. Playwright was used to add those three things.
+Before this work Restobase already had white-box unit tests: tests written by someone who sees the source code, each one checking a small piece in isolation, with its database and other dependencies replaced by fakes. They use Jest in the API and Vitest in the web app and the landing page, and they stay in place. What Restobase did not have was black-box testing (tests that only use the public interfaces, HTTP and the browser, without looking at the code), an environment with real databases and real object storage to run them against, or any performance measurement. Playwright was used to add those three things.
 
 | Reason for Playwright | What it made possible in this project |
 |-----------------------|---------------------------------------|
 | One tool for API and browser tests | API tests use its built-in HTTP client (the `request` context); browser tests drive Chromium. Both share one runner, one report and the same helpers. |
 | A real browser | The interface tests run in Chromium, the engine of Chrome and Edge, not in a simulated page. |
 | Projects | One configuration splits the suite into the projects `setup`, `api`, `pipeline` and `ui-chromium`, each with its own timeouts; a second configuration holds the performance suite so it never runs by accident. |
-| One sign-in for the whole run | The `setup` project signs in once and saves the session to a file (`storageState`); every other test reuses it. This was required because EnVault accepts only 3 sign-ins per 10 seconds from one address. |
+| One sign-in for the whole run | The `setup` project signs in once and saves the session to a file (`storageState`); every other test reuses it. This was required because Restobase accepts only 3 sign-ins per 10 seconds from one address. |
 | Control of the browser's network | `page.route` answers chosen requests with prepared responses, to show error states (the API unreachable, an empty list) that a shared environment cannot guarantee. |
 | Known defects kept as tests | `test.fail` marks a test that is expected to fail because of a known defect: the run stays green while the defect exists and turns red when it is fixed, which is the signal to remove the mark. |
 | Parallel workers and repetition | Workers are separate processes that run tests at the same time; `--workers` sets how many and `--repeat-each` runs every test several times. Both made the reliability study of this report possible. |
 | Diagnostics | An HTML report of every run, and a trace and a screenshot kept for each failed test. An opt-in evidence mode (`pnpm test:e2e:evidence`) keeps a screenshot of every UI test and a trace of every test, with the HTTP requests and responses of the API and pipeline specs. |
-| TypeScript | The same language as EnVault, so the tests follow the conventions of the code they test. |
+| TypeScript | The same language as Restobase, so the tests follow the conventions of the code they test. |
 
 Playwright does not measure code coverage (that stays with Jest and Vitest) and is not a load-testing tool, so neither of those is claimed for it in this report.
 
@@ -51,7 +51,7 @@ Playwright does not measure code coverage (that stays with Jest and Vitest) and 
 
 ## 3. The system under test
 
-EnVault is a self-hosted web application for database backups. An administrator registers database connections (PostgreSQL and MySQL), takes backups (dumps) of production databases, keeps them in object storage (Cloudflare R2 in production, a service compatible with Amazon S3) and restores them into development or QA databases. A restore into a production database is refused by design, because a restore overwrites the target.
+Restobase is a self-hosted web application for database backups. An administrator registers database connections (PostgreSQL and MySQL), takes backups (dumps) of production databases, keeps them in object storage (Cloudflare R2 in production, a service compatible with Amazon S3) and restores them into development or QA databases. A restore into a production database is refused by design, because a restore overwrites the target.
 
 | Part | Technology | Role |
 |------|------------|------|
@@ -69,13 +69,13 @@ The risky parts, and therefore the focus of the tests, are the stored database p
 
 ## 4. Test environment
 
-All the tests in this report run against a complete copy of EnVault started with Docker Compose. The environment is hermetic: everything it needs runs on the local machine, nothing outside it is called, and every run starts from the same known state. It is defined in `docker-compose.e2e.yml`, which is added on top of the production compose file, and configured by `.env.e2e`, a copy of `.env.e2e.example`.
+All the tests in this report run against a complete copy of Restobase started with Docker Compose. The environment is hermetic: everything it needs runs on the local machine, nothing outside it is called, and every run starts from the same known state. It is defined in `docker-compose.e2e.yml`, which is added on top of the production compose file, and configured by `.env.e2e`, a copy of `.env.e2e.example`.
 
 | Service | Image | Role in the tests |
 |---------|-------|-------------------|
 | `api` | Built from `apps/api`, production target | The system under test |
 | `web` | Built from `apps/web`, production target (nginx) | The system under test; the entry point is `http://localhost:5173` |
-| `db` | `postgres:16-alpine` | EnVault's own database |
+| `db` | `postgres:16-alpine` | Restobase's own database |
 | `redis` | `redis:7-alpine` | The BullMQ queues |
 | `db-test-pg` | `postgres:18-alpine` (changeable with `E2E_PG_IMAGE`) | PostgreSQL databases to back up and to restore into |
 | `db-test-mysql` | `mysql:8.0` | MySQL databases to back up and to restore into |
@@ -86,7 +86,7 @@ All the tests in this report run against a complete copy of EnVault started with
 |----------|-----|
 | Production images, not the development ones | The development setup swaps in development builds and mounted source folders, which would distort the behavior and the timings being measured. |
 | MinIO instead of Cloudflare R2 | The API had the R2 address written into its code, so it could not run without a real cloud account. A small product change (commit `e0146d0`) added an optional `R2_ENDPOINT` variable: when it is set the API talks to that S3-compatible address, and when it is not set nothing changes, so production is unaffected. |
-| A Compose project of its own (`envault-e2e`) and its own ports | The test stack can never touch another stack's containers or data; only port 5173 is shared with the development stack. |
+| A Compose project of its own (`restobase-e2e`) and its own ports | The test stack can never touch another stack's containers or data; only port 5173 is shared with the development stack. |
 | Test-only credentials | `.env.e2e.example` contains values made for this environment: no cloud key or real secret is needed. |
 | MySQL binary log turned off (`--skip-log-bin`) | One full performance run had left about 7.5 GB of MySQL logs on disk. |
 | Two commands | `pnpm docker:e2e` builds, starts and waits until every service is healthy; `pnpm docker:e2e:down` removes the containers and all their data. |
@@ -107,7 +107,7 @@ Start-up times observed: the first build takes about 3 minutes (194.5 s); a star
 
 ## 5. Test strategy and test types
 
-EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) was tested at two levels. Black-box tests use only the public interfaces, HTTP and the browser, as a user or another program would, against the complete hermetic Docker environment; they were written with Playwright. White-box tests look inside the code, check one piece at a time with fakes in place of the database and other services, and were already in the project (Jest and Vitest).
+Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) was tested at two levels. Black-box tests use only the public interfaces, HTTP and the browser, as a user or another program would, against the complete hermetic Docker environment; they were written with Playwright. White-box tests look inside the code, check one piece at a time with fakes in place of the database and other services, and were already in the project (Jest and Vitest).
 
 | Type | Level | Command | Tests | What it checks |
 |------|-------|---------|------:|----------------|
@@ -144,7 +144,7 @@ The test counts come from `playwright test --list` on commit `60fe003` (function
 
 ### API tests
 
-What they do: they call the API over HTTP with Playwright's request context, as any client program would, and check status codes and response bodies. Example: one test creates a database connection and checks that no response ever contains its password, neither as typed nor encrypted; another table of tests calls every admin-only endpoint without a session (it must answer 401, "not signed in") and as a regular user (it must answer 403, "not allowed"). The cron job tests cover scheduled backups, the backups EnVault starts on its own from a cron expression (a timetable written in the standard cron notation): they create one, rename it and check that it stays scheduled with a next run time, change its expression and check that the next run moves, pause and resume it, ask for one that does not exist (404), and send `null` for a required field (400). Their expressions fire only on 1 January and 1 July, so no backup starts while the suite runs. Why it matters: the API is the contract every other part depends on, and security rules are best checked where they are enforced.
+What they do: they call the API over HTTP with Playwright's request context, as any client program would, and check status codes and response bodies. Example: one test creates a database connection and checks that no response ever contains its password, neither as typed nor encrypted; another table of tests calls every admin-only endpoint without a session (it must answer 401, "not signed in") and as a regular user (it must answer 403, "not allowed"). The cron job tests cover scheduled backups, the backups Restobase starts on its own from a cron expression (a timetable written in the standard cron notation): they create one, rename it and check that it stays scheduled with a next run time, change its expression and check that the next run moves, pause and resume it, ask for one that does not exist (404), and send `null` for a required field (400). Their expressions fire only on 1 January and 1 July, so no backup starts while the suite runs. Why it matters: the API is the contract every other part depends on, and security rules are best checked where they are enforced.
 
 ### Interface tests
 
@@ -152,7 +152,7 @@ What they do: they open the web app in a real Chromium browser and act as a pers
 
 ### Backup and restore pipeline tests
 
-What they do: each test creates its own database, fills it with 3000 rows of awkward data (empty values, accents, Chinese characters, an emoji, quotes, backslashes, decimals) and 300 rows that reference them, registers it in EnVault, asks for a backup and waits until the job is completed. It then downloads the dump and checks its size and its SHA-256 (a fingerprint of the file that changes if a single byte changes) against what EnVault recorded, restores it into an empty database and checks that tables, constraints, indexes, row counts and a SHA-256 over every row are equal to the original. Everything is deleted at the end, even when the test fails. Why it matters: a backup tool is only as good as its restores, and only an end-to-end test (one that crosses every part of the system: API, queue, dump tools, storage and databases) can prove that the data comes back identical.
+What they do: each test creates its own database, fills it with 3000 rows of awkward data (empty values, accents, Chinese characters, an emoji, quotes, backslashes, decimals) and 300 rows that reference them, registers it in Restobase, asks for a backup and waits until the job is completed. It then downloads the dump and checks its size and its SHA-256 (a fingerprint of the file that changes if a single byte changes) against what Restobase recorded, restores it into an empty database and checks that tables, constraints, indexes, row counts and a SHA-256 over every row are equal to the original. Everything is deleted at the end, even when the test fails. Why it matters: a backup tool is only as good as its restores, and only an end-to-end test (one that crosses every part of the system: API, queue, dump tools, storage and databases) can prove that the data comes back identical.
 
 ### Performance tests
 
@@ -166,7 +166,7 @@ What they do: they check functions, services and components one by one, with the
 
 ## 6. Test design techniques
 
-The black-box tests of EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) were designed with the techniques below. Only techniques that are actually present in the suite are listed.
+The black-box tests of Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) were designed with the techniques below. Only techniques that are actually present in the suite are listed.
 
 | Technique | What it means | Where it is used |
 |-----------|---------------|------------------|
@@ -178,7 +178,7 @@ The black-box tests of EnVault (a self-hosted application that backs up and rest
 | Data-integrity checks | The result is compared with an independent reference, not just accepted | SHA-256 of the downloaded dump against the recorded one; row counts and a SHA-256 over every row of the restored database against the source |
 | Test isolation | Tests never depend on each other or on leftover data | Unique names in every test, cleanup that always runs, one database per pipeline test; this is what allows parallel runs |
 | Test doubles in the browser | A prepared answer replaces a real one, only where the real state cannot be guaranteed | `page.route` returns an empty list, a rate-limit error or a network failure; all other traffic is real |
-| One sign-in per run | The session is created once and shared | The `setup` project saves it with `storageState`, because EnVault accepts only 3 sign-ins per 10 seconds from one address |
+| One sign-in per run | The session is created once and shared | The `setup` project saves it with `storageState`, because Restobase accepts only 3 sign-ins per 10 seconds from one address |
 | Known defects as executable tests | A test asserts the correct behavior and is marked as expected to fail | `test.fail` was used on the 4 D8 tests while the defect was open; when it was fixed they became normal tests and no `test.fail` remains in the suite |
 | Checking that the tests can fail | The code or the expectation is broken on purpose, to prove the test notices | While the API, interface, pipeline and performance suites were written, expectations were broken on purpose (for example a wrong checksum or a wrong status); every defect fix was checked by restoring the old code and seeing the new tests fail; for D17 and D18 the new API tests were also run against a test environment built from the code before the fix, where they failed, and passed once the fix was in |
 
@@ -186,7 +186,7 @@ The black-box tests of EnVault (a self-hosted application that backs up and rest
 
 ## 7. Defects found
 
-Writing and running the tests of EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) uncovered 18 defects, numbered D1 to D18 in the order they were found. A severity is shown only where one was recorded when the defect was found; the others were not formally rated. Commits are on the branch `feat/e2e-playwright-suite`.
+Writing and running the tests of Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) uncovered 18 defects, numbered D1 to D18 in the order they were found. A severity is shown only where one was recorded when the defect was found; the others were not formally rated. Commits are on the branch `feat/e2e-playwright-suite`.
 
 | Id | Defect | Severity (as recorded) | How it was found | Status |
 |----|--------|------------------------|------------------|--------|
@@ -232,12 +232,12 @@ How every fix was made (test-driven development, TDD: the test is written before
 | D11 | `00b4e11` | 3 of 6 sign-in page tests failed |
 | D9 | `4741c9d` | 5 of 18 route tests failed (with the catch-all route renamed) |
 | D10 | `999b710` | 1 of 3 connection page tests failed |
-| D2 | `7dadbc2` | Before the fix the test environment refused to start with `envault-e2e-web-1 is unhealthy` |
+| D2 | `7dadbc2` | Before the fix the test environment refused to start with `restobase-e2e-web-1 is unhealthy` |
 | D15 | `23eedc4` | 3 of 36 connection tests failed, and 1 of 8 repository tests |
 | D17 | `7d4d4e4` | 6 of 13 scheduled-backup tests failed (with the old repository and service restored) |
 | D18 | `60fe003` | 15 of 39 tests failed (with the old update rules restored) |
 
-The last two fixes in detail. D17: when a scheduled backup (cron job) was updated, the data layer handed back only the fields that had been sent, so after a rename the service found no "active" value, treated the cron job as paused, removed it from the scheduler and cleared its next run time; it came back only when the API restarted. The fix loads the stored cron job, saves the merged version and returns all of it, and an unknown id now answers 404 (not found). D18: the rules that validate an update (the update DTOs, data transfer objects) marked every field as optional, and in the validation library EnVault uses an optional field skips validation for `null` as well as for a missing value, so `null` reached the database and the API answered 500 (an internal error); for the expression of a cron job it answered 400 only by accident, with an internal JavaScript error message in the body. The fix skips validation only for a missing field, so `null` now answers 400 with the standard error body. The retention limits of a cron job still accept `null` on purpose, because that is how a limit is removed. Unit tests went from red to green for both (D17: 6 failed and 7 passed before the fix, 13 of 13 after; D18: 15 failed before the fix, 75 of 75 after for the connections and cron jobs modules), and the new Playwright tests, in `cronjobs.api.spec.ts` (a new file with 13 tests) and `connections.api.spec.ts` (8 more `null` cases), were run against a test environment built from the code before each fix, where the tests aimed at the defect failed (4 for D17, the `null` cases for D18), and passed after it.
+The last two fixes in detail. D17: when a scheduled backup (cron job) was updated, the data layer handed back only the fields that had been sent, so after a rename the service found no "active" value, treated the cron job as paused, removed it from the scheduler and cleared its next run time; it came back only when the API restarted. The fix loads the stored cron job, saves the merged version and returns all of it, and an unknown id now answers 404 (not found). D18: the rules that validate an update (the update DTOs, data transfer objects) marked every field as optional, and in the validation library Restobase uses an optional field skips validation for `null` as well as for a missing value, so `null` reached the database and the API answered 500 (an internal error); for the expression of a cron job it answered 400 only by accident, with an internal JavaScript error message in the body. The fix skips validation only for a missing field, so `null` now answers 400 with the standard error body. The retention limits of a cron job still accept `null` on purpose, because that is how a limit is removed. Unit tests went from red to green for both (D17: 6 failed and 7 passed before the fix, 13 of 13 after; D18: 15 failed before the fix, 75 of 75 after for the connections and cron jobs modules), and the new Playwright tests, in `cronjobs.api.spec.ts` (a new file with 13 tests) and `connections.api.spec.ts` (8 more `null` cases), were run against a test environment built from the code before each fix, where the tests aimed at the defect failed (4 for D17, the `null` cases for D18), and passed after it.
 
 Why some defects stay open: D3 is the hard-coded default of the sign-in library, and making it configurable is a security design choice; D14 depends on how a job that is about to be retried should be reported. D16 is a suspicion from reading the code that has not been proven. Details are in [e2e-testing.md](e2e-testing.md#known-defects).
 
@@ -245,7 +245,7 @@ Why some defects stay open: D3 is the hard-coded default of the sign-in library,
 
 ## 8. White-box coverage
 
-Code coverage is the share of the code that the unit tests actually execute: statements (instructions), branches (each outcome of an `if`, a `switch` or a logical operator), functions and lines. EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) measures it with `pnpm test:coverage` over its three packages: the API (Jest, with the Istanbul counter) and the web app and landing page (Vitest, with the V8 counter). The baseline was taken on 2026-10-13 (commit `e1612c4`), before any defect fix; the second measurement on 2026-10-14 (commit `23eedc4`), after the first eleven fixes; the third on 2026-10-15 (commit `60fe003`), after the fixes of D17 and D18. Each fix added unit tests. Each cell reads baseline → after eleven fixes → after thirteen.
+Code coverage is the share of the code that the unit tests actually execute: statements (instructions), branches (each outcome of an `if`, a `switch` or a logical operator), functions and lines. Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) measures it with `pnpm test:coverage` over its three packages: the API (Jest, with the Istanbul counter) and the web app and landing page (Vitest, with the V8 counter). The baseline was taken on 2026-10-13 (commit `e1612c4`), before any defect fix; the second measurement on 2026-10-14 (commit `23eedc4`), after the first eleven fixes; the third on 2026-10-15 (commit `60fe003`), after the fixes of D17 and D18. Each fix added unit tests. Each cell reads baseline → after eleven fixes → after thirteen.
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 |---------|-------|-----------:|---------:|----------:|------:|
@@ -270,7 +270,7 @@ The black-box suite found defects that coverage could not show: D6 lived in a mo
 
 ## 9. Performance results
 
-The performance suite of EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) times backups and restores, the job queue, page loads and API responses against the hermetic Docker environment, with object storage provided by MinIO on the same machine. The reference run used here was taken on 2026-10-13 (UTC) at commit `490f42eba8` plus the then-uncommitted performance-suite work (later committed as `235b64d`). That is before all thirteen defect fixes (D17 and D18 included) and before the MySQL binary log was turned off in the test environment; this report makes no claim about whether those changes affect the figures.
+The performance suite of Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) times backups and restores, the job queue, page loads and API responses against the hermetic Docker environment, with object storage provided by MinIO on the same machine. The reference run used here was taken on 2026-10-13 (UTC) at commit `490f42eba8` plus the then-uncommitted performance-suite work (later committed as `235b64d`). That is before all thirteen defect fixes (D17 and D18 included) and before the MySQL binary log was turned off in the test environment; this report makes no claim about whether those changes affect the figures.
 
 How to read the figures:
 
@@ -310,7 +310,7 @@ Backup and restore, one job at a time:
 
 When a job is alone, the median queue wait is 5 ms for a backup and 2 ms for a restore. The suite checks that every restored table has the same row count as its source, and no case failed. The slowest step is the MySQL restore, about 23 MiB/s against about 125 MiB/s for the MySQL backup; relaxing the database's disk-flush settings changed it by only about 5%, so disk flushing is not what limits it.
 
-The queue: EnVault runs at most 2 backups and 1 restore at the same time. To show this, K backups of K different connections (medium dataset) were requested together. The makespan is the time from the first request to the last completion.
+The queue: Restobase runs at most 2 backups and 1 restore at the same time. To show this, K backups of K different connections (medium dataset) were requested together. The makespan is the time from the first request to the last completion.
 
 | Simultaneous backups (K) | PostgreSQL makespan p50 (s) | PostgreSQL queue wait by start order, median (s) | MySQL makespan p50 (s) |
 |-------------------------:|----------------------------:|--------------------------------------------------|-----------------------:|
@@ -345,7 +345,7 @@ Repeatability of the measurements: two full runs during development agreed withi
 
 ## 10. Reliability evidence
 
-A test suite is only useful if its result can be trusted: a red run must mean a real problem, and a green run must not be luck. A flaky test is one that passes or fails on the same code without any change, usually because of timing, shared data or the order of the tests. The evidence comes from three checks on two commits. First study: to measure this, the whole Playwright functional suite of EnVault (256 tests: API, browser and backup/restore) was run 13 times in a row on 2026-10-15, at commit `9902fee`, against one hermetic Docker environment started once with `pnpm docker:e2e` (24.9 s with images already built). Retries are set to 0 on purpose: Playwright can rerun a failed test automatically, which would hide a flaky test, so here a single failure turns the run red. By default Playwright used 8 workers (parallel processes) on this machine.
+A test suite is only useful if its result can be trusted: a red run must mean a real problem, and a green run must not be luck. A flaky test is one that passes or fails on the same code without any change, usually because of timing, shared data or the order of the tests. The evidence comes from three checks on two commits. First study: to measure this, the whole Playwright functional suite of Restobase (256 tests: API, browser and backup/restore) was run 13 times in a row on 2026-10-15, at commit `9902fee`, against one hermetic Docker environment started once with `pnpm docker:e2e` (24.9 s with images already built). Retries are set to 0 on purpose: Playwright can rerun a failed test automatically, which would hide a flaky test, so here a single failure turns the run red. By default Playwright used 8 workers (parallel processes) on this machine.
 
 | Run | Command | Why this variation | Result | Playwright time |
 |-----|---------|--------------------|--------|-----------------|
@@ -386,7 +386,7 @@ Totals of this check: 6 runs, 2214 test executions, 2206 passed, 8 skipped by de
 
 ## 11. Limitations and threats to validity
 
-The results of this QA work on EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases, tested with Playwright, Jest and Vitest) hold under the conditions listed here. A threat to validity is a reason a result might not hold elsewhere.
+The results of this QA work on Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases, tested with Playwright, Jest and Vitest) hold under the conditions listed here. A threat to validity is a reason a result might not hold elsewhere.
 
 | Limitation | Consequence |
 |------------|-------------|
@@ -408,7 +408,7 @@ The results of this QA work on EnVault (a self-hosted application that backs up 
 
 ## 12. How to reproduce
 
-Every result in this QA report on EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) can be reproduced from the repository with the commands below, run from its root. Requirements: Node.js 22.23.4 or a later 22.x release (pinned in `.nvmrc`), pnpm 10 or newer, Docker with Compose, and the ports 5173, 3000, 5435, 3307, 9000 and 9001 free.
+Every result in this QA report on Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases) can be reproduced from the repository with the commands below, run from its root. Requirements: Node.js 22.23.4 or a later 22.x release (pinned in `.nvmrc`), pnpm 10 or newer, Docker with Compose, and the ports 5173, 3000, 5435, 3307, 9000 and 9001 free.
 
 | Goal | Commands |
 |------|----------|
@@ -428,7 +428,7 @@ Full instructions, the variants of each command and the troubleshooting table ar
 
 ## 13. Conclusions and next steps
 
-Conclusions of the QA work on EnVault (a self-hosted application that backs up and restores PostgreSQL and MySQL databases), tested with a Playwright black-box suite and the existing Jest and Vitest unit tests:
+Conclusions of the QA work on Restobase (a self-hosted application that backs up and restores PostgreSQL and MySQL databases), tested with a Playwright black-box suite and the existing Jest and Vitest unit tests:
 
 - Playwright was enough to cover the API, the browser interface and the whole backup and restore path with one tool, and to measure performance with the same tool.
 - The black-box suite found 18 defects; 15 were fixed with a test written first, among them one security defect (D6), one safety defect (D12), one data-integrity defect (D15) and one that dropped scheduled backups from the scheduler (D17); D6 and D12 were in code that the unit tests did not reach or did not run with the input that breaks it.

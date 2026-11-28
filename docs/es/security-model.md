@@ -35,7 +35,7 @@ La razón: una conexión PROD es la fuente de verdad. Modificarla desde la app a
 
 **Límite de intentos fallidos.** 5 contraseñas incorrectas por admin en 15 minutos responden `429` con `Retry-After`, sin volver a comprobar la contraseña. Las contraseñas correctas no cuentan, y las comprobaciones de un mismo admin se ejecutan de una en una, así que las peticiones en paralelo no pueden ejecutar más de 5 comprobaciones. El contador vive en la memoria del proceso de la API: se reinicia al reiniciar la API, y cada instancia lleva el suyo (el despliegue soportado usa una sola réplica).
 
-**Qué hace una eliminación.** Es un soft delete (`isActive = false`) del registro propio de EnVault: quita los metadatos y el acceso de la conexión en la app, y nunca se conecta a la base de datos de producción ni la modifica. Los dumps que ya están en R2 bajo el slug de la conexión siguen en el bucket, pero la app ya no puede restaurarlos: un restore busca el origen del dump por slug entre las conexiones activas y lo rechaza con `403`. Una conexión nueva nunca reutiliza el slug de una eliminada.
+**Qué hace una eliminación.** Es un soft delete (`isActive = false`) del registro propio de Restobase: quita los metadatos y el acceso de la conexión en la app, y nunca se conecta a la base de datos de producción ni la modifica. Los dumps que ya están en R2 bajo el slug de la conexión siguen en el bucket, pero la app ya no puede restaurarlos: un restore busca el origen del dump por slug entre las conexiones activas y lo rechaza con `403`. Una conexión nueva nunca reutiliza el slug de una eliminada.
 
 ### 1.2 Los backups solo pueden originarse en PROD
 
@@ -67,7 +67,7 @@ Esta es **la regla más crítica**. Restaurar sobre PROD destruiría datos en vi
 - **Cuándo se lee.** Al crear una conexión PROD, y se guarda. Para las PROD creadas antes de existir la huella, se lee y se guarda la primera vez que un restore la necesita.
 - **Cuándo se compara.** Al crear el restore (también en dry run) y de nuevo justo antes de ejecutarlo, porque un nombre de host puede apuntar a otro sitio desde la petición.
 - **Si no se puede leer.** Si hay una huella PROD con la que comparar y el destino no puede identificarse (sin conexión o sin permiso sobre `pg_control_system()`), el restore se rechaza: no saber no es motivo para seguir. Una conexión PROD que no puede leerse se omite y se registra una advertencia.
-- **Límites.** Una réplica o un clon con otro identificador de servidor no se reconoce como PROD, y un clon del directorio de datos comparte identificador. Esta comprobación no sustituye controlar a qué servidores puede llegar la red de EnVault.
+- **Límites.** Una réplica o un clon con otro identificador de servidor no se reconoce como PROD, y un clon del directorio de datos comparte identificador. Esta comprobación no sustituye controlar a qué servidores puede llegar la red de Restobase.
 
 > **Nota histórica:** Existió un `NoProdRestoreGuard` a nivel controller. Se eliminó porque inspeccionaba `body.targetEnvironment`, pero el DTO tiene `targetConnectionId` (UUID). El guard nunca encontraba el campo y siempre dejaba pasar — protección falsa. La protección real vive y siempre vivió en el service, donde se resuelve la conexión y se lee su environment de DB. Ver `docs/scheduler-architecture.md` para el patrón equivalente.
 
@@ -267,7 +267,7 @@ Combinado con `class-validator` en cada DTO (`@IsString`, `@IsUUID`, `@IsEnum`, 
 
 | Amenaza | Mitigación |
 |---------|------------|
-| Usuario con sesión válida borra una DB de PROD por error | Bloqueado: eliminar una conexión nunca toca la base de datos a la que apunta; es un soft delete del registro de EnVault y, para PROD, requiere la confirmación reforzada de un admin (nombre exacto + contraseña actual). Editar una conexión PROD o reclasificar una conexión como PROD lanza 403. Ver §1.1 |
+| Usuario con sesión válida borra una DB de PROD por error | Bloqueado: eliminar una conexión nunca toca la base de datos a la que apunta; es un soft delete del registro de Restobase y, para PROD, requiere la confirmación reforzada de un admin (nombre exacto + contraseña actual). Editar una conexión PROD o reclasificar una conexión como PROD lanza 403. Ver §1.1 |
 | Sesión de admin robada usada para eliminar una conexión PROD | Mitigado: la eliminación requiere la contraseña actual del admin, comprobada en el servidor; 5 contraseñas incorrectas por admin en 15 minutos responden 429 (contador en memoria del proceso, se reinicia al reiniciar). Ver §1.1 |
 | Usuario maliciosamente restaura un dump viejo sobre PROD | Bloqueado: `restore` lanza 403 si target environment=PROD |
 | Dump exfiltrado vía URL de R2 | Mitigado: bucket privado, acceso vía credenciales R2 (no público) |

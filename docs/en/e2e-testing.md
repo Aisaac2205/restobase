@@ -1,8 +1,8 @@
-# E2E Testing — EnVault Management
+# E2E Testing — Restobase
 
 > 🇪🇸 Versión en español: [../es/e2e-testing.md](../es/e2e-testing.md)
 
-End-to-end (E2E) tests that exercise EnVault from the outside, the way a user or an API client would, against a production-like Docker stack. They use [Playwright](https://playwright.dev) and live in the `e2e/` workspace package (`@vaultly-control/e2e`).
+End-to-end (E2E) tests that exercise Restobase from the outside, the way a user or an API client would, against a production-like Docker stack. They use [Playwright](https://playwright.dev) and live in the `e2e/` workspace package (`@restobase/e2e`).
 
 This is **black-box** testing: the suite only talks HTTP and drives a real browser. The **white-box** unit tests stay where they were, in Jest (`apps/api`) and Vitest (`apps/web`, `apps/landing`), and run with `pnpm test`; their coverage is measured with `pnpm test:coverage` (see [testing-coverage.md](testing-coverage.md)). E2E specs are never collected by `pnpm test`; they have their own command, `pnpm test:e2e`. The performance suite is a separate benchmark with its own command, `pnpm test:e2e:perf`, and is never part of `pnpm test:e2e` either.
 
@@ -429,7 +429,7 @@ The tests load the repository-root `.env.e2e`, the same file that configures the
 | Sign-in fails with `INVALID_ORIGIN` | `E2E_BASE_URL` uses `127.0.0.1`. | Use `localhost`. |
 | Sign-in fails with `INVALID_EMAIL_OR_PASSWORD`, or the stack boots with surprising values | A variable exported in your shell overrides `.env.e2e` (for Compose and for the tests). | Unset the variable in that shell. |
 | `Expected to fail, but passed` on a spec marked `test.fail` | A known defect was fixed. | Delete the `test.fail` wrapper and the row in [Known defects](#known-defects). |
-| Accounts named `e2e-user-...@envault.local` remain after an aborted run | The non-admin test user is removed when its worker ends; a killed run skips that. | `pnpm docker:e2e:down` deletes them with the rest of the data. |
+| Accounts named `e2e-user-...@restobase.local` remain after an aborted run | The non-admin test user is removed when its worker ends; a killed run skips that. | `pnpm docker:e2e:down` deletes them with the rest of the data. |
 | You need a clean slate | Data from a previous run is still in the volumes. | `pnpm docker:e2e:down` deletes the volumes; the next `pnpm docker:e2e` starts empty. |
 | Restores fail with `unrecognized configuration parameter "transaction_timeout"` | The API image predates the multi-client change: it ships only `pg_restore` 18 and the target PostgreSQL is older than 17. | Rebuild the API image (`pnpm docker:e2e` builds it); the current one restores with the `pg_restore` of the target's major (see [PostgreSQL older than 17 (D1)](#postgresql-older-than-17-d1)). |
 | `Cannot reach the source PostgreSQL (localhost:5435) from the host` (or the MySQL one) | The stack is down, or a port was changed in Compose but not in `.env.e2e`, so the tests still look at the default. | Run `pnpm docker:e2e`, and set `E2E_PG_PORT` / `E2E_MYSQL_PORT` in `.env.e2e`, where both Compose and the tests read them. |

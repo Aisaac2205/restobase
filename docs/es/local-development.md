@@ -1,4 +1,4 @@
-# Entorno Local — EnVault Management
+# Entorno Local — Restobase
 
 > 🇬🇧 English version: [../en/local-development.md](../en/local-development.md)
 
@@ -59,10 +59,10 @@ API en `http://localhost:3000` · Frontend en `http://localhost:5173`.
 
 ```bash
 # Solo API
-pnpm --filter @vaultly-control/api dev
+pnpm --filter @restobase/api dev
 
 # Solo Web
-pnpm --filter @vaultly-control/web dev
+pnpm --filter @restobase/web dev
 
 # Typecheck
 pnpm typecheck
@@ -78,7 +78,7 @@ pnpm build
 
 ```bash
 # API con inspector de Node
-NODE_OPTIONS="--inspect" pnpm --filter @vaultly-control/api dev
+NODE_OPTIONS="--inspect" pnpm --filter @restobase/api dev
 # Conectar debugger en puerto 9229
 ```
 
@@ -102,7 +102,7 @@ Equivale a:
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-La api y el web de desarrollo usan sus propias imágenes locales (`envault-management-api:dev` y `envault-management-web:dev`), que se reconstruyen desde el target `dev` en cada `up` y nunca descargan las imágenes publicadas.
+La api y el web de desarrollo usan sus propias imágenes locales (`restobase-api:dev` y `restobase-web:dev`), que se reconstruyen desde el target `dev` en cada `up` y nunca descargan las imágenes publicadas.
 
 | Servicio | URL |
 |----------|-----|
@@ -123,7 +123,7 @@ Equivale a:
 docker compose -f docker-compose.yml -f docker-compose.build.yml up --build
 ```
 
-Construye los targets de producción desde su copia del repositorio como `envault-management-api:local` y `envault-management-web:local`, de modo que un build local nunca toma las etiquetas de las imágenes publicadas. Para ejecutar las imágenes publicadas, vea [deployment-self-host.md](deployment-self-host.md#docker-compose-con-las-imágenes-publicadas).
+Construye los targets de producción desde su copia del repositorio como `restobase-api:local` y `restobase-web:local`, de modo que un build local nunca toma las etiquetas de las imágenes publicadas. Para ejecutar las imágenes publicadas, vea [deployment-self-host.md](deployment-self-host.md#docker-compose-con-las-imágenes-publicadas).
 
 | Servicio | URL |
 |----------|-----|

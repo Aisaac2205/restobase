@@ -1,4 +1,4 @@
-# Architecture — EnVault Management
+# Architecture — Restobase
 
 > 🇪🇸 Versión en español: [../es/architecture.md](../es/architecture.md)
 
@@ -144,7 +144,7 @@ The hook handles:
 
 ## Asynchronous Queues and Background Processing (Redis + BullMQ)
 
-EnVault processes compute-intensive database dumps and network transfers through BullMQ and Redis 7, fully decoupling execution from the HTTP request lifecycle.
+Restobase processes compute-intensive database dumps and network transfers through BullMQ and Redis 7, fully decoupling execution from the HTTP request lifecycle.
 
 ### 1. Decoupled Job Lifecycle
 Backup creation and database restore requests return immediately with an HTTP 202 Accepted status code. The API records the job in a PENDING state, publishes the payload to Redis, and delegates processing to dedicated workers. Clients observe real-time progress via Server-Sent Events.
@@ -153,20 +153,20 @@ Backup creation and database restore requests return immediately with an HTTP 20
 Every job inspects active tasks for the target database. When an existing job is in a PENDING or RUNNING state for the same database, the API rejects the request with an HTTP 409 Conflict error to prevent lock contention and resource exhaustion.
 
 ### 3. Direct Multipart Streaming to Cloudflare R2
-Native dump streams pipe directly into Cloudflare R2 without staging intermediate files on local container storage. The stream processor divides data into 32MB chunks with four concurrent part uploads. If an error occurs or a user cancels the task, EnVault issues an immediate abort signal to delete incomplete parts in object storage.
+Native dump streams pipe directly into Cloudflare R2 without staging intermediate files on local container storage. The stream processor divides data into 32MB chunks with four concurrent part uploads. If an error occurs or a user cancels the task, Restobase issues an immediate abort signal to delete incomplete parts in object storage.
 
 ### 4. Two-Stage Coordinated Purge
-The purge process operates in two coordinated stages to prevent orphan files in cloud storage and inconsistent entries in the control database. First, EnVault issues the physical deletion command to the object storage bucket. Once the cloud provider confirms remote object removal, the platform purges the corresponding job record from the control database.
+The purge process operates in two coordinated stages to prevent orphan files in cloud storage and inconsistent entries in the control database. First, Restobase issues the physical deletion command to the object storage bucket. Once the cloud provider confirms remote object removal, the platform purges the corresponding job record from the control database.
 
 Rolling up comes first, in the same statement. Every delete of `backup_jobs` rows (retention, reconcile and failed-job hygiene) is one SQL statement that deletes the rows and adds their COMPLETED and FAILED counts, the size of the completed ones and the duration of each completed one to `backup_daily_rollups`, keyed by connection and UTC day. Because the delete and the rollup commit together, and `DELETE ... RETURNING` hands each row to exactly one statement, a row is rolled up exactly once even when two purges run at the same time. PENDING and RUNNING rows are deleted without being counted. `/jobs/analytics/daily` merges the live rows with the rollup, so its history, counts and percentiles survive a purge; storage-by-connection stays live-only because it tracks what is still stored. History purged before the rollup existed cannot be recovered.
 
 ### 5. Non-Destructive Dry-Run Simulation
-To validate retention policies before executing irreversible deletions, EnVault supports dry-run simulation mode. This operation computes configured retention rules and reports the exact list of candidate dumps, their IDs, and the total storage volume to be reclaimed, without modifying or deleting any remote objects.
+To validate retention policies before executing irreversible deletions, Restobase supports dry-run simulation mode. This operation computes configured retention rules and reports the exact list of candidate dumps, their IDs, and the total storage volume to be reclaimed, without modifying or deleting any remote objects.
 
 ### 6. Storage Capacity and Cloudflare R2 Limits
 Cloudflare R2 integration provides a generous free tier of ten gigabytes of monthly storage at zero cost with zero egress bandwidth fees. In addition, it includes one million Class A write operations and ten million Class B read operations every month without charge.
 
-The maximum individual object size supported by Cloudflare R2 is five terabytes. EnVault streams dumps using 32MB multipart parts, enabling single continuous archive streams of up to 320 GB without exceeding the ten thousand part ceiling of the S3 protocol.
+The maximum individual object size supported by Cloudflare R2 is five terabytes. Restobase streams dumps using 32MB multipart parts, enabling single continuous archive streams of up to 320 GB without exceeding the ten thousand part ceiling of the S3 protocol.
 
 For restores requiring local decompression and processing, the staging service validates that local storage maintains a safety margin of twenty percent above the dump size plus a minimum floor of 50 MB, blocking execution early if available disk space is insufficient to prevent disk exhaustion errors (ENOSPC).
 

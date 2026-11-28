@@ -2,7 +2,7 @@
 
 > 🇬🇧 English version: [../en/devops-runbook.md](../en/devops-runbook.md)
 
-Guía operativa para correr EnVault Management en producción. Cubre qué monitorear, qué backupear, cómo rotar, cómo responder a incidentes comunes. Inclinada hacia "hacé esto el día uno, te vas a agradecer el día noventa".
+Guía operativa para correr Restobase en producción. Cubre qué monitorear, qué backupear, cómo rotar, cómo responder a incidentes comunes. Inclinada hacia "hacé esto el día uno, te vas a agradecer el día noventa".
 
 ---
 
@@ -12,16 +12,16 @@ Antes de pasar a producción, confirmá:
 
 ### Infraestructura
 
-- [ ] La API y Web de EnVault Management corren en una sola réplica cada una (multi-réplica rompe el scheduler — ver [scheduler-architecture.md](scheduler-architecture.md))
+- [ ] La API y Web de Restobase corren en una sola réplica cada una (multi-réplica rompe el scheduler — ver [scheduler-architecture.md](scheduler-architecture.md))
 - [ ] La DB PostgreSQL de control es **dedicada** (no compartida con otras apps)
-- [ ] La DB de control tiene backups automáticos configurados (EnVault Management NO se backupea a sí mismo)
+- [ ] La DB de control tiene backups automáticos configurados (Restobase NO se backupea a sí mismo)
 - [ ] HTTPS está terminado delante del service web (Railway lo hace solo; para self-host, usar Caddy/nginx/Traefik)
 - [ ] `CORS_ORIGIN` está seteado al dominio exacto del frontend (sin wildcards)
 - [ ] `NODE_ENV=production` está seteado en el service de la API
 
 ### Secretos
 
-- [ ] Las credenciales de R2 son **dedicadas** para EnVault Management (no compartidas con otras apps)
+- [ ] Las credenciales de R2 son **dedicadas** para Restobase (no compartidas con otras apps)
 - [ ] El bucket R2 tiene **versionado habilitado** (defensa contra borrado accidental)
 - [ ] `BETTER_AUTH_SECRET` está en un secrets manager, no en `.env`
 - [ ] No hay archivos `.env` commiteados (`git log --all --full-history -- '*.env'` debería estar vacío)
@@ -48,7 +48,7 @@ Antes de pasar a producción, confirmá:
 
 | Métrica | Threshold | Por qué |
 |---------|-----------|---------|
-| Status de `/health` de la API | No-200 por > 2 min | EnVault Management está caído |
+| Status de `/health` de la API | No-200 por > 2 min | Restobase está caído |
 | Cantidad de conexiones de la DB de control | > 80% de `max_connections` | Leak de conexiones o issue de escala |
 | Tasa de errores 4xx de R2 | Sostenida > 5 min | Credenciales revocadas, bucket mal configurado |
 | Tasa de fallo de backup jobs | > 20% en la última hora | Patrón de fallas, no un caso aislado |
@@ -70,7 +70,7 @@ Antes de pasar a producción, confirmá:
 - Conexiones activas por environment
 - Últimas entradas del audit log con filtro por usuario
 
-Para stacks de Prometheus/Grafana, EnVault Management **no** expone `/metrics` actualmente. Trackeá en la capa de infra (stats del container, pg_stat_*).
+Para stacks de Prometheus/Grafana, Restobase **no** expone `/metrics` actualmente. Trackeá en la capa de infra (stats del container, pg_stat_*).
 
 ---
 
@@ -78,9 +78,9 @@ Para stacks de Prometheus/Grafana, EnVault Management **no** expone `/metrics` a
 
 ### 3.1 Agregar una nueva conexión a DB gestionada
 
-1. Verificar conectividad desde el host de EnVault Management (`nc -zv <host> <port>`) — ver [troubleshooting §2](troubleshooting.md).
+1. Verificar conectividad desde el host de Restobase (`nc -zv <host> <port>`) — ver [troubleshooting §2](troubleshooting.md).
 2. Crear un usuario DB dedicado con permisos mínimos ([flow-database-management.md §permisos](flow-database-management.md)).
-3. Registrar la conexión desde la UI de EnVault Management.
+3. Registrar la conexión desde la UI de Restobase.
 4. Testear la conexión desde la UI.
 5. Disparar un backup manual; verificar que aparezca en R2 y en el historial.
 6. Configurar el schedule del cronjob.
@@ -90,22 +90,22 @@ Para stacks de Prometheus/Grafana, EnVault Management **no** expone `/metrics` a
 Una conexión que no es PROD se puede editar directamente desde la UI. Una conexión PROD no (la edición está bloqueada por diseño, [security-model §1.1](security-model.md#11-las-conexiones-prod-son-inmutables-desde-la-api)) y no hay rotación built-in, así que credenciales nuevas o un host, puerto o base de datos incorrectos implican reemplazarla:
 
 1. En la DB origen, crear un usuario nuevo con los mismos permisos que el viejo (omitir este paso si solo el host es incorrecto).
-2. En EnVault Management: registrar una conexión PROD NUEVA con las credenciales nuevas o el host corregido. Recibe un slug nuevo.
+2. En Restobase: registrar una conexión PROD NUEVA con las credenciales nuevas o el host corregido. Recibe un slug nuevo.
 3. Migrar los cronjobs para apuntar a la conexión nueva (desde la UI). Eliminar una conexión no detiene sus cronjobs.
 4. Correr un backup de verificación.
-5. Una vez estable, eliminar la conexión vieja como admin: la UI pide su nombre exacto y la contraseña actual (confirmación reforzada; 5 contraseñas incorrectas en 15 minutos responden `429`). La eliminación es un soft delete en EnVault y nunca toca la DB origen. Los dumps bajo el slug viejo siguen en R2, pero la app ya no puede restaurarlos, así que conviene conservar la conexión vieja mientras todavía puedan necesitarse.
+5. Una vez estable, eliminar la conexión vieja como admin: la UI pide su nombre exacto y la contraseña actual (confirmación reforzada; 5 contraseñas incorrectas en 15 minutos responden `429`). La eliminación es un soft delete en Restobase y nunca toca la DB origen. Los dumps bajo el slug viejo siguen en R2, pero la app ya no puede restaurarlos, así que conviene conservar la conexión vieja mientras todavía puedan necesitarse.
 6. En la DB origen, eliminar el usuario viejo.
 
-### 3.3 Rotar el password de la DB propia de EnVault Management
+### 3.3 Rotar el password de la DB propia de Restobase
 
-1. En la DB de control: `ALTER USER envault_control WITH PASSWORD 'nuevo-password-fuerte';`
+1. En la DB de control: `ALTER USER restobase_control WITH PASSWORD 'nuevo-password-fuerte';`
 2. Actualizar `DATABASE_URL` en la config del service de la API.
 3. Redeploy (rolling restart está bien, una sola réplica).
 4. Confirmar que `/health` devuelve 200.
 
 ### 3.4 Rotar credenciales de R2
 
-1. En Cloudflare Dashboard → R2 → Manage R2 API Tokens → crear token nuevo con scope `Object Read & Write` sobre el bucket de EnVault Management.
+1. En Cloudflare Dashboard → R2 → Manage R2 API Tokens → crear token nuevo con scope `Object Read & Write` sobre el bucket de Restobase.
 2. Actualizar `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en la config del service de la API.
 3. Redeploy.
 4. Disparar un backup manual; confirmar que llega a R2.
@@ -113,7 +113,7 @@ Una conexión que no es PROD se puede editar directamente desde la UI. Una conex
 
 ### 3.5 Restaurar un dump a un target no-PROD
 
-1. Desde la UI de EnVault Management → Restore → elegir el dump de R2.
+1. Desde la UI de Restobase → Restore → elegir el dump de R2.
 2. Elegir la conexión target (debe ser DEV o SQA — PROD está bloqueado).
 3. Confirmar el prompt de type-to-confirm.
 4. Monitorear el restore job hasta `completed`.
@@ -123,22 +123,22 @@ Una conexión que no es PROD se puede editar directamente desde la UI. Una conex
 
 ## 4. Playbooks de respuesta a incidentes
 
-### 4.1 EnVault Management está totalmente caído
+### 4.1 Restobase está totalmente caído
 
 **Triaje en este orden**:
 
 1. **¿El container de la API está corriendo?**
    ```bash
-   docker ps | grep envault-api
+   docker ps | grep restobase-api
    # O en Railway: Service → Deployments → chequear status
    ```
 2. **¿Los logs dicen algo?**
    ```bash
-   docker logs --tail 200 envault-api
+   docker logs --tail 200 restobase-api
    ```
 3. **¿La DB de control es alcanzable desde la API?**
    ```bash
-   docker exec envault-api pg_isready -h <DB_HOST> -p <DB_PORT>
+   docker exec restobase-api pg_isready -h <DB_HOST> -p <DB_PORT>
    ```
 4. **¿Better Auth está respondiendo?**
    ```bash
@@ -177,14 +177,14 @@ Si 1 falla: reiniciar el container. Si 2 muestra que la API crasheó al arrancar
    SELECT * FROM audit_logs WHERE user_id = '<sospechoso>' ORDER BY created_at DESC LIMIT 100;
    ```
 2. Buscar patrones: intentos fallidos de modificar PROD (bien — los guards funcionaron), confirmaciones fallidas repetidas de `DELETE /connections/:id` sobre una conexión PROD (una sesión robada probando la contraseña del admin), intentos inusuales de restore-desde-PROD, creación masiva de conexiones.
-3. Si se comprometió una sesión: revocarla vía la API admin de Better Auth, o rotar `BETTER_AUTH_SECRET` para invalidar TODAS las sesiones simultáneamente. Rotar credenciales de R2 de EnVault Management como defensa en profundidad.
+3. Si se comprometió una sesión: revocarla vía la API admin de Better Auth, o rotar `BETTER_AUTH_SECRET` para invalidar TODAS las sesiones simultáneamente. Rotar credenciales de R2 de Restobase como defensa en profundidad.
 4. El audit log **no es criptográficamente inmutable** — un DBA con acceso a la DB de control puede editarlo ([security-model.md §3](security-model.md)). Exportá las filas sospechosas a un sistema separado antes de investigar, por si las adulteran.
 
 ---
 
 ## 5. Backup y Supervivencia de la DB de Control
 
-EnVault Management respalda sus bases de datos gestionadas, pero no se respalda a sí misma.
+Restobase respalda sus bases de datos gestionadas, pero no se respalda a sí misma.
 
 Si la base de datos de control se destruye, se pierde:
 - Cada conexión registrada (credenciales, hosts y nombres).
@@ -199,11 +199,11 @@ Consulte el procedimiento integral de reconstrucción en [disaster-recovery.md](
 Las contraseñas de las conexiones se guardan cifradas con AES-256-GCM. Un respaldo de la base de control resulta inútil sin la clave exacta de 64 caracteres hexadecimales configurada en `ENCRYPTION_KEY`. Guarde esta clave en un baúl de contraseñas externo y fuera de la infraestructura principal.
 
 ### Estrategia Mínima Aceptable
-- `pg_dump` diario de la base de control hacia un destino externo y aislado (nunca en el mismo bucket R2 que utiliza EnVault).
+- `pg_dump` diario de la base de control hacia un destino externo y aislado (nunca en el mismo bucket R2 que utiliza Restobase).
 - Retención mínima de 30 días para copias diarias.
 - Comando recomendado para volcado de control:
   ```bash
-  pg_dump -h db.internal -p 5432 -U envault_user -d envault -F c -f "envault_control_$(date +%Y%m%d_%H%M%S).dump"
+  pg_dump -h db.internal -p 5432 -U restobase_user -d restobase -F c -f "restobase_control_$(date +%Y%m%d_%H%M%S).dump"
   ```
 
 ### Estrategia de Grado de Producción

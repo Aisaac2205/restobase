@@ -1,4 +1,4 @@
-# Variables de entorno — EnVault Management
+# Variables de entorno — Restobase
 
 > 🇬🇧 English version: [../en/environment-variables.md](../en/environment-variables.md)
 
@@ -12,7 +12,7 @@ Variables validadas por `src/config/env.validation.ts`. Las marcadas como **requ
 
 ```bash
 # ── Database (required) ────────────────────────────────────────
-DATABASE_URL=postgresql://envault_control:changeme@localhost:5432/envault_control
+DATABASE_URL=postgresql://restobase_control:changeme@localhost:5432/restobase_control
 
 # ── Server ─────────────────────────────────────────────────────
 NODE_ENV=development
@@ -38,7 +38,7 @@ ENCRYPTION_KEY=<string-hex-de-64-chars>
 R2_ACCOUNT_ID=<your-cloudflare-account-id>
 R2_ACCESS_KEY_ID=<your-r2-access-key-id>
 R2_SECRET_ACCESS_KEY=<your-r2-secret-access-key>
-R2_BUCKET_NAME=envault-dumps
+R2_BUCKET_NAME=restobase-dumps
 R2_PUBLIC_BASE_URL=
 # Override opcional del endpoint para stores compatibles con S3 como MinIO.
 # Dejarlo sin setear para Cloudflare R2. Ver la nota debajo del bloque.
@@ -85,8 +85,8 @@ REDIS_TLS=false
 # guiones en identifiers unquoted.
 DB_HOST=localhost
 DB_PORT=5432
-DB_NAME=envault_control
-DB_USER=envault_control
+DB_NAME=restobase_control
+DB_USER=restobase_control
 DB_PASSWORD=changeme
 ```
 
@@ -122,7 +122,7 @@ VITE_APP_BASE_URL=http://localhost:5173
 
 > Se pasan como `ARG` en el Dockerfile y se queman en el build estático — la SPA no las puede volver a leer en runtime.
 >
-> La imagen publicada `ghcr.io/aisaac2205/envault-web` se construye con `VITE_API_URL` vacía, por lo que la SPA llama a `/api/*` de forma relativa. La CSP de su nginx (`connect-src 'self'`) bloquea cualquier otro origen, así que una instalación con orígenes separados requiere un build propio.
+> La imagen publicada `ghcr.io/aisaac2205/restobase-web` se construye con `VITE_API_URL` vacía, por lo que la SPA llama a `/api/*` de forma relativa. La CSP de su nginx (`connect-src 'self'`) bloquea cualquier otro origen, así que una instalación con orígenes separados requiere un build propio.
 >
 > El contenedor web también lee `API_UPSTREAM` — a dónde su nginx proxea `/api/*` — pero es un valor de runtime, no uno de build-time de Vite, así que no es parte de `apps/web/.env`. Ver la sección de Docker Compose de abajo y, para Railway, `docs/es/deployment-railway.md`.
 
@@ -138,11 +138,11 @@ Variables obligatorias para que `docker compose up` no aborte (fail-loud con `${
 # ── Imágenes (opcional) ────────────────────────────────────────
 # Versión de las imágenes publicadas de api y web que ejecuta docker-compose.yml.
 # Por defecto latest. Fije una para que las actualizaciones ocurran solo cuando la cambie.
-ENVAULT_VERSION=1.57.0
+RESTOBASE_VERSION=1.57.0
 
 # ── Database (obligatorias) ────────────────────────────────────
-DB_NAME=envault_control
-DB_USER=envault_control
+DB_NAME=restobase_control
+DB_USER=restobase_control
 DB_PASSWORD=  # ← REQUERIDA, sin default
 
 # ── Redis (obligatorias) ───────────────────────────────────────
@@ -150,7 +150,7 @@ REDIS_HOST=redis  # el servicio de compose; localhost no lo alcanza
 REDIS_PASSWORD=  # ← REQUERIDA, sin default (Redis arranca con --requirepass)
 
 # URL usada por la API para conectarse al servicio `db` interno
-DATABASE_URL=postgresql://envault_control:CHANGE_ME@db:5432/envault_control
+DATABASE_URL=postgresql://restobase_control:CHANGE_ME@db:5432/restobase_control
 
 # ── Server ─────────────────────────────────────────────────────
 NODE_ENV=production
@@ -175,7 +175,7 @@ BETTER_AUTH_ADMIN_PASSWORD=<password-fuerte>
 R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=envault-dumps
+R2_BUCKET_NAME=restobase-dumps
 R2_PUBLIC_BASE_URL=
 # R2_ENDPOINT=http://minio:9000  # solo stores compatibles con S3; sin setear para Cloudflare R2
 ```

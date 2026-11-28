@@ -1,4 +1,4 @@
-# Local Environment — EnVault Management
+# Local Environment — Restobase
 
 > 🇪🇸 Versión en español: [../es/local-development.md](../es/local-development.md)
 
@@ -60,10 +60,10 @@ API on `http://localhost:3000` · Frontend on `http://localhost:5173`.
 
 ```bash
 # API only
-pnpm --filter @vaultly-control/api dev
+pnpm --filter @restobase/api dev
 
 # Web only
-pnpm --filter @vaultly-control/web dev
+pnpm --filter @restobase/web dev
 
 # Typecheck
 pnpm typecheck
@@ -79,7 +79,7 @@ pnpm build
 
 ```bash
 # API with the Node inspector
-NODE_OPTIONS="--inspect" pnpm --filter @vaultly-control/api dev
+NODE_OPTIONS="--inspect" pnpm --filter @restobase/api dev
 # Attach the debugger on port 9229
 ```
 
@@ -103,7 +103,7 @@ Equivalent to:
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-The dev api and web run their own local images (`envault-management-api:dev`, `envault-management-web:dev`), rebuilt on every `up` from the `dev` target; they never pull the published images.
+The dev api and web run their own local images (`restobase-api:dev`, `restobase-web:dev`), rebuilt on every `up` from the `dev` target; they never pull the published images.
 
 | Service | URL |
 |---------|-----|
@@ -124,7 +124,7 @@ Equivalent to:
 docker compose -f docker-compose.yml -f docker-compose.build.yml up --build
 ```
 
-It builds the production targets from your checkout as `envault-management-api:local` and `envault-management-web:local`, so a local build never takes the published image tags. To run the published images instead, see [deployment-self-host.md](deployment-self-host.md#docker-compose-with-the-published-images).
+It builds the production targets from your checkout as `restobase-api:local` and `restobase-web:local`, so a local build never takes the published image tags. To run the published images instead, see [deployment-self-host.md](deployment-self-host.md#docker-compose-with-the-published-images).
 
 | Service | URL |
 |---------|-----|

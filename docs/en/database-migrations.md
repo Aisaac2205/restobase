@@ -80,7 +80,7 @@ Existing migrations are already defended with `hasColumn()` / `await queryRunner
 We need `ts-node` installed as a devDep so the TypeORM CLI can read `.entity.ts` files without compiling:
 
 ```bash
-pnpm --filter @vaultly-control/api add -D ts-node
+pnpm --filter @restobase/api add -D ts-node
 ```
 
 > The `migration:*` scripts in [`apps/api/package.json`](../../apps/api/package.json) and the [`apps/api/src/data-source.ts`](../../apps/api/src/data-source.ts) file are already in place.
@@ -94,7 +94,7 @@ The TypeORM CLI compares entities against the current DB state to compute the di
 Option A (fast, recommended): a separate temporary container:
 
 ```bash
-docker run --rm --name tmp-pg -e POSTGRES_PASSWORD=tmp -e POSTGRES_DB=envault_tmp -p 5433:5432 -d postgres:16-alpine
+docker run --rm --name tmp-pg -e POSTGRES_PASSWORD=tmp -e POSTGRES_DB=restobase_tmp -p 5433:5432 -d postgres:16-alpine
 ```
 
 > We use host port `5433` to avoid colliding with the main compose `db`.
@@ -105,10 +105,10 @@ Option B (with compose): `docker compose up db` with a clean volume (`docker vol
 
 ```bash
 # Point the env at the empty temporary DB
-$env:DATABASE_URL = "postgresql://postgres:tmp@localhost:5433/envault_tmp"
+$env:DATABASE_URL = "postgresql://postgres:tmp@localhost:5433/restobase_tmp"
 
 # Generate
-pnpm --filter @vaultly-control/api migration:generate src/database/migrations/InitialSchema
+pnpm --filter @restobase/api migration:generate src/database/migrations/InitialSchema
 ```
 
 This creates a file like `src/database/migrations/<timestamp>-InitialSchema.ts` with every `CREATE TABLE`, FK, enum, index and default derived from the 5 entities.
@@ -169,7 +169,7 @@ Once the initial migration exists, **any future schema change follows this flow*
 2. Bring up a DB with the current schema (the `docker compose up db` one is fine).
 3. Generate the new migration:
    ```bash
-   pnpm --filter @vaultly-control/api migration:generate src/database/migrations/<DescriptiveName>
+   pnpm --filter @restobase/api migration:generate src/database/migrations/<DescriptiveName>
    ```
 4. Review the generated SQL.
 5. Commit entity + migration **together, in the same PR**.
@@ -200,11 +200,11 @@ This migration adds the `backup_daily_rollups` table, which keeps the per-day ag
 
 | Command | Use |
 |---|---|
-| `pnpm --filter @vaultly-control/api migration:generate <path>` | Generates a migration with the diff between entities and the current DB |
-| `pnpm --filter @vaultly-control/api migration:create <path>` | Creates an empty migration file (for manual migrations like backfills) |
-| `pnpm --filter @vaultly-control/api migration:run` | Applies pending migrations (the app does this automatically with `migrationsRun: true`, but useful for debugging) |
-| `pnpm --filter @vaultly-control/api migration:revert` | Reverts the last applied migration |
-| `pnpm --filter @vaultly-control/api migration:show` | Lists which migrations are applied and which are pending |
+| `pnpm --filter @restobase/api migration:generate <path>` | Generates a migration with the diff between entities and the current DB |
+| `pnpm --filter @restobase/api migration:create <path>` | Creates an empty migration file (for manual migrations like backfills) |
+| `pnpm --filter @restobase/api migration:run` | Applies pending migrations (the app does this automatically with `migrationsRun: true`, but useful for debugging) |
+| `pnpm --filter @restobase/api migration:revert` | Reverts the last applied migration |
+| `pnpm --filter @restobase/api migration:show` | Lists which migrations are applied and which are pending |
 
 All require `DATABASE_URL` set in the environment.
 
@@ -236,7 +236,7 @@ This marks the migration as applied without executing it. Only applies to LEGACY
 
 **I pushed an image with a buggy migration. Do I overwrite the same tag or bump the version?**
 
-**Bump the version.** Docker image tags must be treated as immutable: once `envault-api:0.1.0` is published, that content must stay fixed forever. If anyone (a teammate, CI, a customer) already ran `docker pull` of that tag, their local cache has the broken version. Overwriting the tag in the registry does NOT update those caches — they keep running the old one until they pull again. By bumping to `0.1.1` (or `0.1.0-fix1` if you want to signal it's a hotfix), every environment that pulls it gets the new version, unambiguously. The general rule: **one version = one immutable content, forever**.
+**Bump the version.** Docker image tags must be treated as immutable: once `restobase-api:0.1.0` is published, that content must stay fixed forever. If anyone (a teammate, CI, a customer) already ran `docker pull` of that tag, their local cache has the broken version. Overwriting the tag in the registry does NOT update those caches — they keep running the old one until they pull again. By bumping to `0.1.1` (or `0.1.0-fix1` if you want to signal it's a hotfix), every environment that pulls it gets the new version, unambiguously. The general rule: **one version = one immutable content, forever**.
 
 **My web container is in a restart loop with `exit 127` saying `99-config.sh: not found` even though the file exists. What's going on?**
 

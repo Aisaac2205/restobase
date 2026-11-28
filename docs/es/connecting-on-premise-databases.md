@@ -2,36 +2,36 @@
 
 > 🇬🇧 English version: [../en/connecting-on-premise-databases.md](../en/connecting-on-premise-databases.md)
 
-Guía para DevOps cuyas bases de datos viven en **redes privadas** — data centers corporativos, VPCs aisladas, servers on-prem, ambientes air-gapped — donde la DB no tiene un endpoint público que EnVault Management pueda alcanzar directamente.
+Guía para DevOps cuyas bases de datos viven en **redes privadas** — data centers corporativos, VPCs aisladas, servers on-prem, ambientes air-gapped — donde la DB no tiene un endpoint público que Restobase pueda alcanzar directamente.
 
-> **Spoiler**: no existe una "URL mágica" para on-prem. Tenés que poner a EnVault Management y la DB en el mismo scope de alcance de red. Este doc muestra las cuatro formas prácticas de hacerlo.
+> **Spoiler**: no existe una "URL mágica" para on-prem. Tenés que poner a Restobase y la DB en el mismo scope de alcance de red. Este doc muestra las cuatro formas prácticas de hacerlo.
 
 ---
 
 ## 1. El problema central
 
-Las DBs cloud resuelven la conectividad o siendo direccionables públicamente (con SSL + allowlist) o viviendo en la misma VPC que quien llama. Las DBs on-prem típicamente **no se pueden hacer direccionables públicamente** por compliance, seguridad, o "el equipo de firewall no lo aprueba". Así que EnVault Management necesita meter mano en la red privada desde afuera.
+Las DBs cloud resuelven la conectividad o siendo direccionables públicamente (con SSL + allowlist) o viviendo en la misma VPC que quien llama. Las DBs on-prem típicamente **no se pueden hacer direccionables públicamente** por compliance, seguridad, o "el equipo de firewall no lo aprueba". Así que Restobase necesita meter mano en la red privada desde afuera.
 
 Los cuatro patrones prácticos, de más a menos común:
 
-1. **Self-hostear EnVault Management dentro de la red privada** — el más limpio, sin tunneling.
-2. **VPN site-to-site** — la red de EnVault Management se vuelve parte de la red corporativa.
+1. **Self-hostear Restobase dentro de la red privada** — el más limpio, sin tunneling.
+2. **VPN site-to-site** — la red de Restobase se vuelve parte de la red corporativa.
 3. **Túnel SSH vía bastion / jump host** — rápido de armar, requiere túnel externo.
 4. **Reverse proxy / SOCKS proxy** — nicho, pero funciona.
 
-EnVault Management **no** trae túnel SSH o cliente VPN nativos hoy. Todos los patrones de abajo asumen que el túnel/VPN se establece **fuera** del proceso de EnVault Management, a nivel OS o red. Ver [architecture-roadmap.md](architecture-roadmap.md) para el soporte nativo planificado.
+Restobase **no** trae túnel SSH o cliente VPN nativos hoy. Todos los patrones de abajo asumen que el túnel/VPN se establece **fuera** del proceso de Restobase, a nivel OS o red. Ver [architecture-roadmap.md](architecture-roadmap.md) para el soporte nativo planificado.
 
 ---
 
-## 2. Patrón A — Self-host EnVault Management dentro de la red privada (recomendado)
+## 2. Patrón A — Self-host Restobase dentro de la red privada (recomendado)
 
-La opción más simple y limpia: deployar EnVault Management **en un host que ya vive dentro de la red privada** donde están las DBs target.
+La opción más simple y limpia: deployar Restobase **en un host que ya vive dentro de la red privada** donde están las DBs target.
 
 ```
 ┌──────────── Red Corporativa / Privada ──────────────┐
 │                                                     │
 │   ┌──────────┐    TCP directo   ┌──────────────┐    │
-│   │ EnVault Management  │ ────────────────▶│  DB on-prem  │    │
+│   │ Restobase  │ ────────────────▶│  DB on-prem  │    │
 │   │ container│  (IPs privadas)  │ (10.0.x.y)   │    │
 │   └──────────┘                  └──────────────┘    │
 │        ▲                                            │
@@ -47,7 +47,7 @@ La opción más simple y limpia: deployar EnVault Management **en un host que ya
 
 - Un host Linux dentro de la red que pueda `nc -zv <db-host> <db-port>` con éxito.
 - Docker instalado en ese host (o Kubernetes).
-- Un reverse proxy con terminación HTTPS (nginx, Traefik, Caddy) delante del puerto web de EnVault Management.
+- Un reverse proxy con terminación HTTPS (nginx, Traefik, Caddy) delante del puerto web de Restobase.
 - Opcional: un WAF o gateway SSO para gatear el acceso desde la intranet corporativa.
 
 **Pros**:
@@ -57,22 +57,22 @@ La opción más simple y limpia: deployar EnVault Management **en un host que ya
 - Compliance-friendly (a los auditores les encanta).
 
 **Cons**:
-- Tenés que operar EnVault Management en infra interna (parches, monitoreo, log shipping).
+- Tenés que operar Restobase en infra interna (parches, monitoreo, log shipping).
 - Las convivencias cloud-native (auto-deploy de Railway) requieren un pipeline CI que empuje imágenes hacia adentro.
 
-**Cuándo elegirlo**: deploys de producción, industrias reguladas (banca, salud), o cualquier escenario donde podés correr EnVault Management on-prem.
+**Cuándo elegirlo**: deploys de producción, industrias reguladas (banca, salud), o cualquier escenario donde podés correr Restobase on-prem.
 
 ---
 
 ## 3. Patrón B — VPN site-to-site
 
-Establecés un túnel VPN permanente entre la red donde corre EnVault Management (una VPC cloud, la red de tu laptop, donde sea) y la red corporativa donde viven las DBs. EnVault Management ve la DB como si fuera local.
+Establecés un túnel VPN permanente entre la red donde corre Restobase (una VPC cloud, la red de tu laptop, donde sea) y la red corporativa donde viven las DBs. Restobase ve la DB como si fuera local.
 
 ```
-┌── Red EnVault Management ──────┐         ┌── Red Corporativa ────┐
+┌── Red Restobase ──────┐         ┌── Red Corporativa ────┐
 │                     │  VPN    │                       │
 │  ┌──────────┐       │ túnel   │  ┌────────────────┐   │
-│  │ EnVault Management  │ ◀═══════════════════▶ DB (10.0.x.y) │   │
+│  │ Restobase  │ ◀═══════════════════▶ DB (10.0.x.y) │   │
 │  └──────────┘       │  IPSec  │  └────────────────┘   │
 │                     │  /WG    │                       │
 └─────────────────────┘         └───────────────────────┘
@@ -83,9 +83,9 @@ Establecés un túnel VPN permanente entre la red donde corre EnVault Management
 - WireGuard (más ligero, moderno, más fácil de debuggear — `wg-quick`).
 - OpenVPN (legacy pero ubicuo).
 
-**Configuración del lado de EnVault Management**:
+**Configuración del lado de Restobase**:
 
-Al conectar desde EnVault Management, usá la **IP privada** de la DB (como se ve desde dentro de la red corporativa):
+Al conectar desde Restobase, usá la **IP privada** de la DB (como se ve desde dentro de la red corporativa):
 
 | Campo | Valor |
 |-------|-------|
@@ -99,30 +99,30 @@ Al conectar desde EnVault Management, usá la **IP privada** de la DB (como se v
 **Verificación antes de guardar la conexión**:
 
 ```bash
-# Desde el host que corre EnVault Management:
+# Desde el host que corre Restobase:
 ping 10.42.1.50                           # confirma ruta VPN
 nc -zv 10.42.1.50 5432                    # confirma alcanzabilidad TCP
 psql -h 10.42.1.50 -U backup_user -d corp # confirma credenciales
 ```
 
 **Pros**:
-- Long-lived, estable, transparente para EnVault Management.
+- Long-lived, estable, transparente para Restobase.
 - Múltiples DBs alcanzables por un solo túnel.
 - Gestionado centralmente por el equipo de red.
 
 **Cons**:
 - Requiere coordinación con el equipo de red corporativa.
-- Las caídas son invisibles para EnVault Management hasta que falla un intento de conexión.
+- Las caídas son invisibles para Restobase hasta que falla un intento de conexión.
 
 ---
 
 ## 4. Patrón C — Túnel SSH vía bastion / jump host
 
-Establecés un túnel SSH desde el host de EnVault Management a un jump host dentro de la red corporativa. El port forwarding local hace que la DB remota aparezca en `localhost:<port>` del host de EnVault Management.
+Establecés un túnel SSH desde el host de Restobase a un jump host dentro de la red corporativa. El port forwarding local hace que la DB remota aparezca en `localhost:<port>` del host de Restobase.
 
 ```
-┌── Host EnVault Management ──┐    ┌─ Jump Host ─┐    ┌── DB ──┐
-│ EnVault Management          │    │             │    │        │
+┌── Host Restobase ──┐    ┌─ Jump Host ─┐    ┌── DB ──┐
+│ Restobase          │    │             │    │        │
 │   │              │    │             │    │        │
 │   └─▶ localhost:5432  │             │    │        │
 │       │          │    │             │    │        │
@@ -131,25 +131,25 @@ Establecés un túnel SSH desde el host de EnVault Management a un jump host den
 └──────────────────┘    └─────────────┘    └────────┘
 ```
 
-**Setup en el host de EnVault Management** (fuera del proceso de EnVault Management):
+**Setup en el host de Restobase** (fuera del proceso de Restobase):
 
 ```bash
 # Túnel persistente (usá autossh o un systemd unit para producción)
 ssh -L 5432:db.internal.corp:5432 \
     -N -f \
-    -i ~/.ssh/envault_bastion_key \
-    envault@bastion.corp.example.com
+    -i ~/.ssh/restobase_bastion_key \
+    restobase@bastion.corp.example.com
 
 # O con autossh para auto-reconexión
 autossh -M 0 -f -N \
     -o "ServerAliveInterval=30" \
     -o "ServerAliveCountMax=3" \
     -L 5432:db.internal.corp:5432 \
-    -i ~/.ssh/envault_bastion_key \
-    envault@bastion.corp.example.com
+    -i ~/.ssh/restobase_bastion_key \
+    restobase@bastion.corp.example.com
 ```
 
-**Para EnVault Management en Docker**: el túnel tiene que terminar en el namespace de red del **host**, no dentro del container. Después en EnVault Management, registrá la conexión apuntando al host:
+**Para Restobase en Docker**: el túnel tiene que terminar en el namespace de red del **host**, no dentro del container. Después en Restobase, registrá la conexión apuntando al host:
 
 | Campo | Valor |
 |-------|-------|
@@ -160,26 +160,26 @@ autossh -M 0 -f -N \
 | Password | password DB |
 | DB Type | `postgres` o `mysql` |
 
-> **Importante**: el túnel SSH cifra el salto de EnVault Management al bastion. **No** cifra el salto bastion → DB. Si la red corporativa requiere cifrado end-to-end, activá SSL del lado de la DB y combiná con §3 (VPN) o esperá SSL nativo en EnVault Management.
+> **Importante**: el túnel SSH cifra el salto de Restobase al bastion. **No** cifra el salto bastion → DB. Si la red corporativa requiere cifrado end-to-end, activá SSL del lado de la DB y combiná con §3 (VPN) o esperá SSL nativo en Restobase.
 
 **Ejemplo de systemd unit** (para estabilidad de producción):
 
 ```ini
-# /etc/systemd/system/envault-ssh-tunnel.service
+# /etc/systemd/system/restobase-ssh-tunnel.service
 [Unit]
-Description=Túnel SSH de EnVault Management al Postgres corporativo
+Description=Túnel SSH de Restobase al Postgres corporativo
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=envault
+User=restobase
 ExecStart=/usr/bin/autossh -M 0 -N \
   -o "ServerAliveInterval=30" \
   -o "ServerAliveCountMax=3" \
   -o "ExitOnForwardFailure=yes" \
   -L 5432:db.internal.corp:5432 \
-  -i /home/envault/.ssh/bastion_key \
-  envault@bastion.corp.example.com
+  -i /home/restobase/.ssh/bastion_key \
+  restobase@bastion.corp.example.com
 Restart=always
 RestartSec=10
 
@@ -193,7 +193,7 @@ WantedBy=multi-user.target
 - Auditable (cada sesión SSH deja rastro).
 
 **Cons**:
-- Túnel gestionado fuera de EnVault Management — si se cae, las conexiones fallan hasta que se restaure.
+- Túnel gestionado fuera de Restobase — si se cae, las conexiones fallan hasta que se restaure.
 - Suma complejidad operativa (un servicio más que monitorear).
 - Single point of failure a menos que corras múltiples túneles.
 
@@ -206,10 +206,10 @@ Nicho, pero vale mencionarlo. Si la red corporativa tiene postura outbound-only 
 Herramientas: `frp`, `ngrok` (con caveats de compliance), `bore`, túneles de `cloudflared`.
 
 ```
-Red Corporativa (inicia)             Red EnVault Management
+Red Corporativa (inicia)             Red Restobase
 ┌─────────────────┐                  ┌──────────────┐
 │   DB            │                  │              │
-│   ▲             │                  │   EnVault Management    │
+│   ▲             │                  │   Restobase    │
 │   │             │                  │      ▲       │
 │   cliente reverse tunnel           │      │       │
 │   │             │ ──── outbound ─▶ │   server     │
@@ -223,7 +223,7 @@ Red Corporativa (inicia)             Red EnVault Management
 - SSH inbound está bloqueado.
 - Compliance permite el túnel outbound (muchas empresas prohíben herramientas tipo `ngrok` — chequear primero).
 
-En EnVault Management, registrás el endpoint público del túnel server como host.
+En Restobase, registrás el endpoint público del túnel server como host.
 
 ---
 
@@ -242,7 +242,7 @@ En EnVault Management, registrás el endpoint público del túnel server como ho
 
 ## 7. Checklist de troubleshooting de conectividad
 
-Antes de abrir un ticket "EnVault Management no conecta", corré esto desde el host donde corre EnVault Management:
+Antes de abrir un ticket "Restobase no conecta", corré esto desde el host donde corre Restobase:
 
 ```bash
 # 1. ¿Puedo resolver el hostname?
@@ -262,14 +262,14 @@ pg_isready -h db.internal.corp -p 5432
 PGPASSWORD='...' psql -h db.internal.corp -U backup_user -d corp -c '\conninfo'
 # (mysql: mysql -h ... -u ... -p ... -e 'SELECT 1')
 
-# 5. Desde dentro del container de EnVault Management, ¿puedo alcanzar el host?
-docker exec envault-api nc -zv host.docker.internal 5432
-docker exec envault-api nc -zv db.internal.corp 5432
+# 5. Desde dentro del container de Restobase, ¿puedo alcanzar el host?
+docker exec restobase-api nc -zv host.docker.internal 5432
+docker exec restobase-api nc -zv db.internal.corp 5432
 ```
 
 Si los pasos 1–4 funcionan desde el host pero el paso 5 falla, el problema es Docker networking — probablemente el túnel/VPN está en el host pero el container usa una bridge network que no lo alcanza. Soluciones:
 
-- Usar `--network host` para el container de EnVault Management (perdés algo de aislamiento).
+- Usar `--network host` para el container de Restobase (perdés algo de aislamiento).
 - Armar el túnel **dentro** del container como sidecar (requiere keys SSH montadas).
 - Correr el túnel como container separado en la misma red Docker.
 
@@ -294,7 +294,7 @@ Abrir los puertos 5432 o 3306 directamente a internet con usuario y contraseña 
 
 El servidor de base de datos debe escuchar únicamente en `127.0.0.1` o en la dirección IP asignada por el adaptador de red virtual privada.
 
-Ejemplo de configuración de interfaz WireGuard (`/etc/wireguard/wg0.conf`) para enlazar el servidor de base de datos con el host de EnVault:
+Ejemplo de configuración de interfaz WireGuard (`/etc/wireguard/wg0.conf`) para enlazar el servidor de base de datos con el host de Restobase:
 
 ```ini
 [Interface]
@@ -303,9 +303,9 @@ PrivateKey = CLAVE_PRIVADA_DEL_SERVIDOR_DB
 ListenPort = 51820
 
 [Peer]
-PublicKey = CLAVE_PUBLICA_DEL_HOST_ENVAULT
+PublicKey = CLAVE_PUBLICA_DEL_HOST_RESTOBASE
 AllowedIPs = 10.100.0.1/32
-Endpoint = ip.publica.envault:51820
+Endpoint = ip.publica.restobase:51820
 PersistentKeepalive = 25
 ```
 
@@ -323,4 +323,4 @@ sudo ufw deny 5432/tcp
 
 Ver [architecture-roadmap.md](architecture-roadmap.md) para el diseño planificado.
 
-Headline: una abstracción `Transport` en el código que va a dejar que EnVault Management gestione SSH tunnels y configuración SSL por conexión nativamente. Hasta entonces, tratá el tunneling como **preocupación operativa externa**, no como feature de EnVault Management.
+Headline: una abstracción `Transport` en el código que va a dejar que Restobase gestione SSH tunnels y configuración SSL por conexión nativamente. Hasta entonces, tratá el tunneling como **preocupación operativa externa**, no como feature de Restobase.

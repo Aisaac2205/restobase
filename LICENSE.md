@@ -1,4 +1,4 @@
-# EnVault Licensing Architecture
+# Restobase Licensing Architecture
 
 Copyright (c) 2026 Adán Isaac Sarceño Flores.
 
@@ -11,12 +11,12 @@ This repository is organized as a monorepo with distinct licensing terms for dif
 The following components are **PROPRIETARY** and all rights are strictly reserved by Adán Isaac Sarceño Flores:
 
 * **Landing Website**: Everything located in [`apps/landing/`](apps/landing/) (including code, design, styling, layout, canvas shaders/effects, and copywriting). See [`apps/landing/LICENSE.md`](apps/landing/LICENSE.md).
-* **Brand Assets & Identity**: The names "EnVault", "EnVault Management", official logos, icons, graphics, and trademarked visuals.
+* **Brand Assets & Identity**: The names "Restobase", "Restobase", official logos, icons, graphics, and trademarked visuals.
 
 ### Prohibitions:
 * You **may not** copy, replicate, clone, or redistribute the landing page or its visual design.
 * You **may not** host, deploy, or publish `apps/landing` on any domain, server, or cloud hosting service.
-* You **may not** use the EnVault brand, logos, or identity to promote third-party products, services, or forks.
+* You **may not** use the Restobase brand, logos, or identity to promote third-party products, services, or forks.
 
 ---
 
@@ -35,7 +35,7 @@ The core database backup and management platform is licensed under the **Functio
 
 Versions released before this change remain available under the license they were released with.
 
-To offer EnVault as a hosted, SaaS, or other commercial product or service, or for custom agreements, please contact the author via GitHub: https://github.com/Aisaac2205
+To offer Restobase as a hosted, SaaS, or other commercial product or service, or for custom agreements, please contact the author via GitHub: https://github.com/Aisaac2205
 
 ---
 

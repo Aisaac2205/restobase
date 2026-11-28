@@ -1,4 +1,4 @@
-# Infrastructure — EnVault Management
+# Infrastructure — Restobase
 
 > 🇪🇸 Versión en español: [../es/infrastructure.md](../es/infrastructure.md)
 

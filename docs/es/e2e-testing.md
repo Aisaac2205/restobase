@@ -1,8 +1,8 @@
-# Pruebas E2E — EnVault Management
+# Pruebas E2E — Restobase
 
 > 🇬🇧 English version: [../en/e2e-testing.md](../en/e2e-testing.md)
 
-Pruebas de extremo a extremo (E2E) que ejercitan EnVault desde afuera, como lo haría un usuario o un cliente de la API, contra un stack Docker similar al de producción. Usan [Playwright](https://playwright.dev) y viven en el paquete del workspace `e2e/` (`@vaultly-control/e2e`).
+Pruebas de extremo a extremo (E2E) que ejercitan Restobase desde afuera, como lo haría un usuario o un cliente de la API, contra un stack Docker similar al de producción. Usan [Playwright](https://playwright.dev) y viven en el paquete del workspace `e2e/` (`@restobase/e2e`).
 
 Es testing de **caja negra**: la suite solo habla HTTP y maneja un navegador real. Las pruebas unitarias de **caja blanca** siguen donde estaban, en Jest (`apps/api`) y Vitest (`apps/web`, `apps/landing`), y se ejecutan con `pnpm test`; su cobertura se mide con `pnpm test:coverage` (ver [testing-coverage.md](testing-coverage.md)). `pnpm test` nunca recoge las specs E2E; estas tienen su propio comando, `pnpm test:e2e`. La suite de rendimiento es un benchmark aparte, con su propio comando, `pnpm test:e2e:perf`, y tampoco forma parte de `pnpm test:e2e`.
 
@@ -429,7 +429,7 @@ Las pruebas cargan el `.env.e2e` de la raíz del repositorio, el mismo archivo q
 | El inicio de sesión falla con `INVALID_ORIGIN` | `E2E_BASE_URL` usa `127.0.0.1`. | Usa `localhost`. |
 | El inicio de sesión falla con `INVALID_EMAIL_OR_PASSWORD`, o el stack arranca con valores inesperados | Una variable exportada en tu shell sobrescribe `.env.e2e` (tanto para Compose como para las pruebas). | Elimina la variable en ese shell (`unset`). |
 | `Expected to fail, but passed` en una spec marcada con `test.fail` | Se corrigió un defecto conocido. | Borra el `test.fail` y la fila en [Defectos conocidos](#defectos-conocidos). |
-| Quedan cuentas `e2e-user-...@envault.local` tras una ejecución abortada | El usuario no admin de prueba se elimina cuando su worker termina; una ejecución cancelada se salta ese paso. | `pnpm docker:e2e:down` las borra junto con el resto de los datos. |
+| Quedan cuentas `e2e-user-...@restobase.local` tras una ejecución abortada | El usuario no admin de prueba se elimina cuando su worker termina; una ejecución cancelada se salta ese paso. | `pnpm docker:e2e:down` las borra junto con el resto de los datos. |
 | Necesitas empezar de cero | Los datos de una ejecución anterior siguen en los volúmenes. | `pnpm docker:e2e:down` borra los volúmenes; el siguiente `pnpm docker:e2e` arranca vacío. |
 | Los restores fallan con `unrecognized configuration parameter "transaction_timeout"` | La imagen de la API es anterior al cambio multi-cliente: trae solo `pg_restore` 18 y el PostgreSQL de destino es anterior a la versión 17. | Reconstruye la imagen de la API (`pnpm docker:e2e` la construye); la actual restaura con el `pg_restore` de la versión major del destino (ver [PostgreSQL anterior a la versión 17 (D1)](#postgresql-anterior-a-la-versión-17-d1)). |
 | `Cannot reach the source PostgreSQL (localhost:5435) from the host` (o el de MySQL) | El stack está apagado, o se cambió un puerto en Compose pero no en `.env.e2e`, así que las pruebas siguen mirando el valor por defecto. | Ejecuta `pnpm docker:e2e` y define `E2E_PG_PORT` / `E2E_MYSQL_PORT` en `.env.e2e`, donde los leen tanto Compose como las pruebas. |
