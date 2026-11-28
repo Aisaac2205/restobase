@@ -30,20 +30,29 @@ export class NotificationsRepository {
       return existing;
     }
 
-    const created = this.repository.create({
-      id: DEFAULT_NOTIFICATION_SETTINGS_ID,
-      enabled: true,
-      notifyAdmins: true,
-      recipients: [],
-      onBackupFailed: true,
-      onRestoreFailed: true,
-      onRestoreCompleted: false,
-      onRetentionFailed: true,
-      onHighSeverityAudit: false,
-      digestFrequency: 'off',
-      updatedBy: null,
+    await this.repository
+      .createQueryBuilder()
+      .insert()
+      .into(NotificationSettingsEntity)
+      .values({
+        id: DEFAULT_NOTIFICATION_SETTINGS_ID,
+        enabled: true,
+        notifyAdmins: true,
+        recipients: [],
+        onBackupFailed: true,
+        onRestoreFailed: true,
+        onRestoreCompleted: false,
+        onRetentionFailed: true,
+        onHighSeverityAudit: false,
+        digestFrequency: 'off',
+        updatedBy: null,
+      })
+      .orIgnore()
+      .execute();
+
+    return this.repository.findOneOrFail({
+      where: { id: DEFAULT_NOTIFICATION_SETTINGS_ID },
     });
-    return this.repository.save(created);
   }
 
   async saveSettings(

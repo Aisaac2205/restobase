@@ -56,6 +56,7 @@ export function useNotificationSettings(enabled: boolean) {
       return response.data;
     },
     enabled,
+    staleTime: 60_000,
   });
 }
 

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { RequirePermission } from '../../common/authorization';
 import {
   AuthUser,
@@ -33,6 +34,7 @@ export class NotificationsController {
   }
 
   @Post('test')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   sendTestEmail(
     @Body() dto: SendTestEmailDto,
     @CurrentUser() user: AuthUser,

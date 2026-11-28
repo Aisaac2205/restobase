@@ -14,7 +14,13 @@ export interface SendEmailJobPayload extends EmailMessage {
   eventType: string;
 }
 
-@Processor(NOTIFICATIONS_QUEUE_NAME, { concurrency: 2 })
+// Notifications are low-frequency background alerts, not latency-critical jobs:
+// longer drain/stalled intervals minimize idle Redis commands on managed plans.
+@Processor(NOTIFICATIONS_QUEUE_NAME, {
+  concurrency: 2,
+  stalledInterval: 300_000,
+  drainDelay: 30,
+})
 export class NotificationsProcessor extends WorkerHost {
   private readonly logger = new Logger(NotificationsProcessor.name);
 

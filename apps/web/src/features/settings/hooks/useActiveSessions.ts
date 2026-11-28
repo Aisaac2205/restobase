@@ -22,6 +22,7 @@ export function useActiveSessions(userId: string | undefined, sessionId: string 
   const query = useQuery({
     queryKey,
     enabled: Boolean(userId),
+    staleTime: 60_000,
     queryFn: async (): Promise<SessionItem[]> => {
       const result = await authClient.listSessions();
       return Array.isArray(result.data) ? (result.data as SessionItem[]) : [];

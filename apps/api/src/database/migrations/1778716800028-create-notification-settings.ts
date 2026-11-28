@@ -21,6 +21,11 @@ export class CreateNotificationSettings1778716800028 implements MigrationInterfa
         CONSTRAINT "PK_notification_settings_id" PRIMARY KEY ("id")
       )
     `);
+    await queryRunner.query(`
+      INSERT INTO "notification_settings" ("id")
+      VALUES ('default')
+      ON CONFLICT ("id") DO NOTHING
+    `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
