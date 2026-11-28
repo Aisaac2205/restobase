@@ -372,7 +372,7 @@ function TargetOnlyView({
       <ConnectionCard conn={targetConnection} label={t("dryRun.targetLabel")} />
 
       <p className="text-sm">
-        <span className="text-xs text-amber-600">({t("dryRun.noManifest")})</span>{" "}
+        <span className="text-xs text-warning-foreground">({t("dryRun.noManifest")})</span>{" "}
         {t("dryRun.currentTarget")}:{" "}
         <span className="font-mono font-semibold">
           {t("dryRun.targetSummary", { tables: target.tableCount, rows: formatNumber(target.estimatedRows) })}

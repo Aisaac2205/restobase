@@ -8,6 +8,8 @@
   "nav.users": "Users",
   "nav.audit": "Audit",
   "nav.settings": "Settings",
+  "nav.group.operations": "Operations",
+  "nav.group.admin": "Administration",
   "action.edit": "Edit",
   "action.delete": "Delete",
   "action.save": "Save changes",

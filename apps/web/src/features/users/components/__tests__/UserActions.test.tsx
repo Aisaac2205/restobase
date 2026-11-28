@@ -90,7 +90,7 @@ describe("UserActions phone menu", () => {
     expect(within(menu).getByRole("menuitem", { name: "Editar nombre" })).not.toHaveAttribute("aria-disabled");
     expect(within(menu).getByRole("menuitem", { name: "Cambiar contraseña" })).not.toHaveAttribute("aria-disabled");
     expect(
-      within(menu).getByRole("menuitem", { name: "No puedes eliminar tu propia cuenta de usuario" }),
+      within(menu).getByRole("menuitem", { name: "No puedes eliminar tu propia cuenta" }),
     ).toHaveAttribute("aria-disabled", "true");
   });
 });

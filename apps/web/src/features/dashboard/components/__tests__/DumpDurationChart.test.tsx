@@ -348,7 +348,7 @@ describe("DumpDurationChart", () => {
     render(<DumpDurationChart />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "No se pudo cargar la duración de los respaldos: Error desconocido",
+      "No se pudo cargar la duración de los respaldos: Ocurrió un error inesperado. Inténtalo de nuevo.",
     );
   });
 

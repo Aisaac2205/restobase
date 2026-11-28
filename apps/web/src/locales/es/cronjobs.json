@@ -51,7 +51,7 @@
   "toast.deleted": "Cronjob eliminado",
   "toast.activated": "Cronjob activado",
   "toast.paused": "Cronjob pausado",
-  "confirm.delete": "¿Deseas eliminar este cronjob?",
+  "confirm.delete": "¿Eliminar este cronjob?",
   "error.load": "Error al cargar cronjobs: {{message}}",
   "error.unexpected": "Error inesperado",
   "filter.searchLabel": "Buscar",
@@ -106,7 +106,7 @@
   "form.schedule.legacyNotice": "Este cronjob usa una programación avanzada que seguirá ejecutándose sin cambios, a menos que elijas una nueva.",
   "form.schedule.summaryLabel": "Resumen",
   "form.schedule.summaryIncomplete": "Elige los días de la semana para ver el resumen.",
-  "form.hint.dayOfMonth": "No se ofrecen los días 29 al 31 para que el respaldo se ejecute todos los meses.",
+  "form.hint.dayOfMonth": "Los días 29 al 31 no están disponibles para asegurar que el respaldo corra todos los meses.",
   "form.validation.nameRequired": "El nombre es obligatorio",
   "form.validation.connectionRequired": "La conexión es obligatoria",
   "form.validation.weekdaysRequired": "Selecciona al menos un día de la semana"

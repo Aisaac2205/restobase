@@ -21,12 +21,12 @@ interface HealthRowProps {
 function HealthRow({ label, count, severity }: HealthRowProps) {
   const icon =
     severity === "ok" ? (
-      <CheckCircle2 className="size-4 text-emerald-500" aria-hidden="true" />
+      <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
     ) : severity === "warning" ? (
-      <AlertCircle className="size-4 text-amber-500" aria-hidden="true" />
+      <AlertCircle className="size-4 text-warning" aria-hidden="true" />
     ) : (
       <AlertTriangle
-        className="size-4 text-destructive"
+        className="size-4 text-error"
         aria-hidden="true"
       />
     );
@@ -43,10 +43,10 @@ function HealthRow({ label, count, severity }: HealthRowProps) {
             <div
               className={`h-full rounded-full ${
                 severity === "critical"
-                  ? "bg-destructive"
+                  ? "bg-error"
                   : severity === "warning"
-                    ? "bg-amber-500"
-                    : "bg-emerald-500"
+                    ? "bg-warning"
+                    : "bg-success"
               }`}
               style={{ width: `${Math.min(count * 10, 100)}%` }}
             />
@@ -55,10 +55,10 @@ function HealthRow({ label, count, severity }: HealthRowProps) {
         <span
           className={`min-w-[2ch] text-right text-sm font-medium tabular-nums ${
             severity === "ok"
-              ? "text-emerald-600"
+              ? "text-success"
               : severity === "warning"
-                ? "text-amber-600"
-                : "text-destructive"
+                ? "text-warning-foreground"
+                : "text-error"
           }`}
         >
           {count}
@@ -106,7 +106,7 @@ export function ReconcilePanel() {
           </h3>
           <div
             role="alert"
-            className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="rounded-md border border-error-border bg-error-bg px-4 py-3 text-sm text-error-foreground"
           >
             {t("reconcile.errorAnalysis")}{" "}
             {error instanceof Error ? error.message : t("error.generic", { ns: "common" })}
@@ -133,7 +133,7 @@ export function ReconcilePanel() {
         {toClean === 0 ? (
           <div className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-4 py-3">
             <CheckCircle2
-              className="size-5 text-emerald-600"
+              className="size-5 text-success"
               aria-hidden="true"
             />
             <span className="text-sm font-medium text-text-primary">

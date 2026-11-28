@@ -19,7 +19,7 @@ const devConnection: Connection = {
 };
 
 function environmentOptions(): string[] {
-  const select = screen.getByLabelText("Ambiente");
+  const select = screen.getByLabelText("Entorno");
   return within(select)
     .getAllByRole("option")
     .map((option) => (option as HTMLOptionElement).value);

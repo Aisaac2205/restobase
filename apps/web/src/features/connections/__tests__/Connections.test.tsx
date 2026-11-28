@@ -235,7 +235,7 @@ describe("Connections page: deleting a non-PROD connection", () => {
 
     await user.click(within(await openRowMenu(user, "Orders QA")).getByRole("menuitem", { name: "Eliminar" }));
 
-    expect(confirm).toHaveBeenCalledWith("¿Deseas eliminar permanentemente esta conexión?");
+    expect(confirm).toHaveBeenCalledWith("¿Eliminar esta conexión de forma permanente?");
     expect(mutateAsync).toHaveBeenCalledWith({ id: "conn-2" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith("Conexión eliminada");
@@ -413,7 +413,7 @@ describe("Connections page: errors from the API", () => {
     });
     render(<Connections />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Error inesperado");
+    expect(screen.getByRole("alert")).toHaveTextContent("Ocurrió un error inesperado. Inténtalo de nuevo.");
   });
 });
 
@@ -522,8 +522,8 @@ describe("Connections page on wide screens", () => {
     render(<Connections />);
 
     const headers = within(screen.getByRole("table")).getAllByRole("columnheader").map((th) => th.textContent);
-    expect(headers).toEqual(["Nombre", "Ambiente", "Host", "BD", "Estado", "Acciones"]);
-    expect(screen.getByRole("columnheader", { name: "Ambiente" })).toHaveClass("@2xl/table:hidden");
+    expect(headers).toEqual(["Nombre", "Entorno", "Host", "BD", "Estado", "Acciones"]);
+    expect(screen.getByRole("columnheader", { name: "Entorno" })).toHaveClass("@2xl/table:hidden");
   });
 
   it("fixes every column but the name, which takes the rest of the width", () => {

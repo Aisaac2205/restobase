@@ -139,7 +139,7 @@ describe("LoginPage", () => {
       await submitCredentials(user);
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Credenciales inválidas",
+        "El correo o la contraseña no son correctos. Revísalos e inténtalo de nuevo.",
       );
     });
 

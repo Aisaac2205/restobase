@@ -23,8 +23,8 @@ export function PasswordCard() {
   } = usePasswordChange();
 
   return (
-    <Card variant="outlined" className="lg:col-span-5">
-      <CardContent className="space-y-6 p-5 sm:p-6">
+    <Card variant="outlined" className="min-w-0 lg:col-span-5">
+      <CardContent className="space-y-6 p-4 sm:p-6">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
             <Shield className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -86,7 +86,7 @@ export function PasswordCard() {
             <Button
               type="submit"
               size="sm"
-              className={PRIMARY_BUTTON_CLASS}
+              className={`w-full sm:w-auto ${PRIMARY_BUTTON_CLASS}`}
               disabled={!canSubmit}
             >
               {isSaving && <Loader2 className="size-3.5 animate-spin" />}

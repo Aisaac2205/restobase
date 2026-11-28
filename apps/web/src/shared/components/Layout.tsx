@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { Sidebar, SidebarContent, SidebarRoot } from "./Sidebar";
 import { SidebarProvider, useSidebar } from "./SidebarProvider";
 import { Topbar } from "./Topbar";
@@ -43,8 +44,11 @@ export function Layout({ children, user, sections, onLogout }: LayoutProps) {
 }
 
 function LayoutInner({ children, user, sections, onLogout }: LayoutProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const closeMobileSidebar = () => setSidebarOpen(false);
+  const [openedAtPathname, setOpenedAtPathname] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  const sidebarOpen = openedAtPathname === pathname;
+  const setSidebarOpen = (open: boolean) => setOpenedAtPathname(open ? pathname : null);
+  const closeMobileSidebar = () => setOpenedAtPathname(null);
   const { state } = useSidebar();
   const sidebarCollapsed = state === "collapsed";
 

@@ -380,7 +380,7 @@ export default function ConnectionForm({
 
           {/* Validation error */}
           {validationError && (
-            <div className="mt-3 rounded-md bg-error-bg px-3 py-2 text-sm text-error">
+            <div className="mt-3 rounded-md border border-error-border bg-error-bg px-3 py-2 text-sm text-error-foreground">
               {validationError}
             </div>
           )}
