@@ -171,7 +171,7 @@ describe('UUID path parameters', () => {
       route: 'POST /connections/:id/test',
       method: 'POST',
       path: (id) => `/connections/${id}/test`,
-      handler: ['connections', 'findById'],
+      handler: ['connections', 'findByIdSafe'],
     },
     {
       route: 'POST /backups/trigger/:connectionId',
