@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { Request } from 'express';
 import { RequirePermission } from '../../common/authorization';
+import { setAuditContext } from '../../common/audit/audit-context';
 import {
   AuthUser,
   CurrentUser,
@@ -29,7 +31,12 @@ export class NotificationsController {
   updateSettings(
     @Body() dto: UpdateNotificationSettingsDto,
     @CurrentUser() user: AuthUser,
+    @Req() req: Request,
   ): Promise<NotificationSettingsResponse> {
+    setAuditContext(req, {
+      environment: null,
+      resourceId: 'notification-settings',
+    });
     return this.notificationsService.updateSettings(dto, user);
   }
 
@@ -38,7 +45,12 @@ export class NotificationsController {
   sendTestEmail(
     @Body() dto: SendTestEmailDto,
     @CurrentUser() user: AuthUser,
+    @Req() req: Request,
   ): Promise<SendTestEmailResponse> {
+    setAuditContext(req, {
+      environment: null,
+      resourceId: 'notification-test',
+    });
     return this.notificationsService.sendTestEmail(user, dto.to);
   }
 }

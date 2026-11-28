@@ -1,22 +1,37 @@
-import { CallHandler, ExecutionContext } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Request } from 'express';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { Repository } from 'typeorm';
 import { AuditInterceptor } from './audit.interceptor';
 import { setAuditContext } from '../audit/audit-context';
 import { AuditLogEntity } from '../../database/entities/audit-log.entity';
 import { Environment } from '../../database/enums/environment.enum';
+import { NotificationsService } from '../../modules/notifications/notifications.service';
 
 interface SavedAuditLog {
   action: string;
+  userId: string;
+  username: string;
+  resourceType: string;
+  resourceId: string;
   metadata: Record<string, unknown>;
-  environment: Environment;
+  environment: Environment | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  outcome: 'success' | 'failure';
+  severity: 'low' | 'medium' | 'high' | 'critical';
 }
 
 function buildRequest(overrides: Partial<Request> = {}): Request {
   return {
     method: 'POST',
     path: '/connections',
+    originalUrl: '/api/connections',
+    headers: {},
     params: {},
     query: {},
     body: {},
@@ -95,5 +110,85 @@ describe('AuditInterceptor', () => {
     await firstValueFrom(interceptor.intercept(buildContext(request), nextHandler));
 
     expect(saved).toHaveLength(0);
+  });
+
+  it('skips /api/auth/* routes so AuthController never writes duplicate anonymous/dev rows', async () => {
+    const request = buildRequest({
+      method: 'POST',
+      path: '/api/auth/sign-in/email',
+      originalUrl: '/api/auth/sign-in/email',
+    });
+
+    await firstValueFrom(interceptor.intercept(buildContext(request), nextHandler));
+
+    expect(saved).toHaveLength(0);
+  });
+
+  it('leaves environment null instead of fabricating DEV and rejects invalid enum values from body', async () => {
+    const request = buildRequest({
+      body: { name: 'probe', environment: 'malicious-not-an-enum' },
+      ip: '127.0.0.1',
+      headers: { 'user-agent': 'Vitest/1.0' },
+    });
+
+    await firstValueFrom(interceptor.intercept(buildContext(request), nextHandler));
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      environment: null,
+      ipAddress: '127.0.0.1',
+      userAgent: 'Vitest/1.0',
+      outcome: 'success',
+      severity: 'low',
+    });
+  });
+
+  it('records failed mutations as outcome=failure with statusCode and dispatches high-severity alerts', async () => {
+    const notifyHighSeverityAudit = jest.fn().mockResolvedValue(undefined);
+    const repo = {
+      save: jest.fn((entity: SavedAuditLog) => {
+        saved.push(entity);
+        return Promise.resolve(entity);
+      }),
+    } as unknown as Repository<AuditLogEntity>;
+    const withNotifications = new AuditInterceptor(
+      repo,
+      { notifyHighSeverityAudit } as unknown as NotificationsService,
+    );
+
+    const request = buildRequest({
+      method: 'PATCH',
+      path: '/connections/conn-prod',
+      headers: { 'x-real-ip': '203.0.113.55', 'user-agent': 'curl/8.5' },
+    });
+    setAuditContext(request, {
+      environment: Environment.PROD,
+      resourceId: 'conn-prod',
+    });
+
+    const failingHandler: CallHandler = {
+      handle: () => throwError(() => new ForbiddenException('PROD is immutable')),
+    };
+
+    await expect(
+      firstValueFrom(withNotifications.intercept(buildContext(request), failingHandler)),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      environment: Environment.PROD,
+      outcome: 'failure',
+      severity: 'high',
+      ipAddress: '203.0.113.55',
+      userAgent: 'curl/8.5',
+      metadata: expect.objectContaining({ statusCode: 403 }),
+    });
+    expect(notifyHighSeverityAudit).toHaveBeenCalledWith({
+      action: 'PATCH /connections/conn-prod',
+      username: 'anonymous',
+      resourceType: 'ConnectionsController',
+      resourceId: 'conn-prod',
+      outcome: 'failure',
+    });
   });
 });
