@@ -85,17 +85,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: envault-api
+          - image: restobase-api
             dockerfile: apps/api/Dockerfile
-            title: EnVault API
-            description: EnVault API, the NestJS service that runs backups, restores and their schedules.
+            title: Restobase API
+            description: Restobase API, the NestJS service that runs backups, restores and their schedules.
           # Built without VITE_API_URL: the SPA calls the same-origin /api, and
           # nginx proxies it to API_UPSTREAM, which is read when the container
           # starts. One image therefore serves every install.
-          - image: envault-web
+          - image: restobase-web
             dockerfile: apps/web/Dockerfile
-            title: EnVault Web
-            description: EnVault web app, the React dashboard served by nginx, which proxies /api to the API.
+            title: Restobase Web
+            description: Restobase web app, the React dashboard served by nginx, which proxies /api to the API.
     steps:
       - name: Checkout the release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,14 +136,14 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ matrix.title }}
             org.opencontainers.image.description=${{ matrix.description }}
-            org.opencontainers.image.source=https://github.com/Aisaac2205/envault
-            org.opencontainers.image.url=https://github.com/Aisaac2205/envault
+            org.opencontainers.image.source=https://github.com/Aisaac2205/restobase
+            org.opencontainers.image.url=https://github.com/Aisaac2205/restobase
             org.opencontainers.image.licenses=FSL-1.1-ALv2
           annotations: |
             org.opencontainers.image.title=${{ matrix.title }}
             org.opencontainers.image.description=${{ matrix.description }}
-            org.opencontainers.image.source=https://github.com/Aisaac2205/envault
-            org.opencontainers.image.url=https://github.com/Aisaac2205/envault
+            org.opencontainers.image.source=https://github.com/Aisaac2205/restobase
+            org.opencontainers.image.url=https://github.com/Aisaac2205/restobase
             org.opencontainers.image.licenses=FSL-1.1-ALv2
 
       - name: Build and push
@@ -197,7 +197,7 @@ jobs:
           if [ "v$VERSION" = "$(highest "v${VERSION%.*}.*")" ]; then tags+=("${VERSION%.*}"); fi
           if [ "v$VERSION" = "$(highest 'v*')" ]; then tags+=(latest); fi
           [ "${#tags[@]}" -gt 0 ] || { echo "A newer release exists: X.Y and latest stay."; exit 0; }
-          for image in envault-api envault-web; do
+          for image in restobase-api restobase-web; do
             args=()
             for tag in "${tags[@]}"; do args+=(--tag "ghcr.io/aisaac2205/$image:$tag"); done
             # A single source index is copied as is (carbon copy), no rebuild.

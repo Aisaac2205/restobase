@@ -51,9 +51,9 @@ COPY tsconfig.base.json ./
 COPY apps/api/tsconfig.json ./apps/api/
 COPY apps/api/src ./apps/api/src
 
-RUN pnpm --filter @vaultly-control/api build
+RUN pnpm --filter @restobase/api build
 
-RUN pnpm --filter @vaultly-control/api --prod deploy /prod/api
+RUN pnpm --filter @restobase/api --prod deploy /prod/api
 
 # ── Stage 4: Production ────────────────────────────────────────
 FROM base AS production

@@ -20,7 +20,7 @@ overrides:
   qs: ^6.16.0
   undici: 7.30.1
   zod: ^4.6.6
-  '@vaultly-control/web>vite': ^7.3.7
+  '@restobase/web>vite': ^7.3.7
 
 importers:
 

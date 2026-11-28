@@ -1,4 +1,4 @@
-name: Release Vaultly Control
+name: Release Restobase
 
 on:
   push:

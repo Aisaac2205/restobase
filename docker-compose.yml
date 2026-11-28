@@ -1,10 +1,10 @@
 # Runs the images published to GHCR on every release. Pin a release with
-# ENVAULT_VERSION in .env (for example 1.57.0); unset, it uses `latest`.
+# RESTOBASE_VERSION in .env (for example 1.57.0); unset, it uses `latest`.
 #   docker compose up -d
 #
 # `pull_policy: missing` pulls an image only when it is not on the host, so a
 # restart never changes the running version. Upgrade on purpose: change
-# ENVAULT_VERSION (or run `docker compose pull`), then `docker compose up -d`.
+# RESTOBASE_VERSION (or run `docker compose pull`), then `docker compose up -d`.
 # A failed pull stops `up` with an error. There is
 # no build block here on purpose: with one, a failed pull would quietly build
 # this checkout under the published name. The overlays carry the build recipe
@@ -15,7 +15,7 @@
 
 services:
   api:
-    image: ghcr.io/aisaac2205/envault-api:${ENVAULT_VERSION:-latest}
+    image: ghcr.io/aisaac2205/restobase-api:${RESTOBASE_VERSION:-latest}
     pull_policy: missing
     env_file: .env
     depends_on:
@@ -37,7 +37,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ghcr.io/aisaac2205/envault-web:${ENVAULT_VERSION:-latest}
+    image: ghcr.io/aisaac2205/restobase-web:${RESTOBASE_VERSION:-latest}
     pull_policy: missing
     environment:
       # Sigue el PORT real de la API en vez de asumir 3000 si alguien
