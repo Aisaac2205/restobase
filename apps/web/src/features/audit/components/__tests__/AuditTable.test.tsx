@@ -97,6 +97,41 @@ describe("AuditTable", () => {
     expect(screen.getAllByText("Dev DB")).toHaveLength(2);
   });
 
+  it("resolves ConnectionLabel when backend persists ConnectionsController as resourceType", () => {
+    renderTable([
+      {
+        id: "log-ctrl",
+        action: "PATCH /connections/conn-1",
+        userId: "user-1",
+        username: "admin@restobase.dev",
+        resourceType: "ConnectionsController",
+        resourceId: "conn-1",
+        environment: "dev",
+        createdAt: "2026-06-13T12:30:00Z",
+      },
+    ]);
+
+    expect(screen.getAllByText("Dev DB")).toHaveLength(2);
+  });
+
+  it("displays targetEmail metadata for auth admin actions", () => {
+    renderTable([
+      {
+        id: "log-auth-admin",
+        action: "auth.admin.create-user",
+        userId: "admin-1",
+        username: "admin@restobase.dev",
+        resourceType: "Auth",
+        resourceId: "admin/create-user",
+        environment: null,
+        createdAt: "2026-06-13T12:45:00Z",
+        metadata: { targetEmail: "nuevo.operador@empresa.com", role: "user" },
+      },
+    ]);
+
+    expect(screen.getAllByText("nuevo.operador@empresa.com")).toHaveLength(2);
+  });
+
   it("leaves the raw payload to the detail page instead of nesting it in a cell", () => {
     renderTable();
 

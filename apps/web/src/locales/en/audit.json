@@ -17,6 +17,15 @@
   "filter.userPlaceholder": "username",
   "filter.environment": "Environment",
   "filter.resource": "Resource",
+  "filter.resourceOptions": {
+    "auth": "Authentication",
+    "backup": "Backups",
+    "restore": "Restores",
+    "connection": "Connections",
+    "cronjob": "Scheduled jobs",
+    "maintenance": "Maintenance",
+    "notifications": "Notifications"
+  },
   "filter.all": "All",
   "filter.from": "From",
   "filter.to": "To",

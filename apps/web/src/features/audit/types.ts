@@ -12,7 +12,14 @@ export type AuditAction =
   | "cronjob.deleted"
   | "cronjob.toggled";
 
-export type ResourceType = "backup" | "restore" | "connection" | "cronjob";
+export type ResourceType =
+  | "auth"
+  | "backup"
+  | "restore"
+  | "connection"
+  | "cronjob"
+  | "maintenance"
+  | "notifications";
 
 export type Environment = "prod" | "dev" | "qa";
 

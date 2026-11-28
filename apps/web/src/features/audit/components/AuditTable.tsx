@@ -20,6 +20,9 @@ import {
   LogIn,
   LogOut,
   KeyRound,
+  ShieldAlert,
+  UserPlus,
+  UserMinus,
   FileText,
   ClipboardList,
 } from "lucide-react";
@@ -48,7 +51,19 @@ const AUTH_ACTION_ICONS: Record<
 > = {
   "auth.sign-in.email": LogIn,
   "auth.sign-out": LogOut,
+  "auth.revoke-session": LogOut,
+  "auth.revoke-sessions": LogOut,
+  "auth.revoke-other-sessions": LogOut,
   "auth.change-password": KeyRound,
+  "auth.reset-password": KeyRound,
+  "auth.request-password-reset": KeyRound,
+  "auth.admin.set-user-password": KeyRound,
+  "auth.admin.create-user": UserPlus,
+  "auth.admin.remove-user": UserMinus,
+  "auth.delete-user": UserMinus,
+  "auth.admin.set-role": ShieldAlert,
+  "auth.admin.ban-user": ShieldAlert,
+  "auth.admin.impersonate-user": ShieldAlert,
 };
 
 const METHOD_ICONS: Record<
@@ -61,6 +76,12 @@ const METHOD_ICONS: Record<
   DELETE: Trash2,
 };
 
+function isConnectionResource(resourceType: string): boolean {
+  return (
+    resourceType === "connection" || resourceType === "ConnectionsController"
+  );
+}
+
 function formatResourceType(type: string): string {
   if (!type) return "";
   return type.replace(/([a-z])([A-Z])/g, "$1 $2");
@@ -71,13 +92,16 @@ function metadataNameOf(log: AuditLog): string | undefined {
   return (
     (typeof meta.name === "string" && meta.name) ||
     (typeof meta.connectionName === "string" && meta.connectionName) ||
+    (typeof meta.targetEmail === "string" && meta.targetEmail) ||
+    (typeof meta.targetName === "string" && meta.targetName) ||
+    (typeof meta.newEmail === "string" && meta.newEmail) ||
     undefined
   );
 }
 
 function hasResource(log: AuditLog): boolean {
   return Boolean(
-    log.resourceType === "connection" ||
+    isConnectionResource(log.resourceType) ||
       metadataNameOf(log) ||
       (log.resourceId && log.resourceId !== "unknown") ||
       formatResourceType(log.resourceType),
@@ -118,7 +142,7 @@ function MetadataCell({ log, muted = false }: { log: AuditLog; muted?: boolean }
 
   return (
     <div className={cn("inline-flex items-center justify-center gap-2 max-w-full py-0.5", muted && "min-w-0 justify-start py-0")}>
-      {log.resourceType === "connection" ? (
+      {isConnectionResource(log.resourceType) ? (
         <ConnectionLabel id={log.resourceId} name={metaName} className={cn("text-xs truncate font-medium", muted && nameTone)} />
       ) : metaName ? (
         <span className={cn("text-xs truncate", nameTone)} title={`${metaName} (${log.resourceId})`}>
