@@ -18,11 +18,11 @@ export function ActiveSessionsCard({ userId, sessionId }: ActiveSessionsCardProp
   );
 
   return (
-    <Card variant="outlined" className="lg:col-span-12">
-      <CardContent className="space-y-4 p-5 sm:p-6">
+    <Card variant="outlined" className="min-w-0 lg:col-span-12">
+      <CardContent className="space-y-4 p-4 sm:p-6">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-            <Laptop className="size-4 text-muted-foreground" aria-hidden="true" />
+            <Laptop className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             {t("settings:sessions.title")}
           </h3>
           <p className="text-xs text-muted-foreground">
@@ -44,22 +44,22 @@ export function ActiveSessionsCard({ userId, sessionId }: ActiveSessionsCardProp
               return (
                 <div
                   key={session.id}
-                  className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                  className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-text-primary">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-0 break-words text-sm font-medium text-text-primary sm:truncate">
                         {session.userAgent || t("settings:sessions.unknownDevice")}
                       </span>
                       {isCurrent && (
-                        <Badge variant="outline" size="sm" className="text-text-secondary">
+                        <Badge variant="outline" size="sm" className="shrink-0 text-text-secondary">
                           <BadgeDot tone="success" />
                           {t("settings:sessions.current")}
                         </Badge>
                       )}
                     </div>
                     {session.ipAddress && (
-                      <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                      <p className="mt-0.5 font-mono text-xs text-muted-foreground break-all">
                         {session.ipAddress}
                       </p>
                     )}
@@ -70,7 +70,7 @@ export function ActiveSessionsCard({ userId, sessionId }: ActiveSessionsCardProp
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="cursor-pointer"
+                      className="shrink-0 self-start cursor-pointer sm:self-center"
                       disabled={revokingToken === session.token}
                       onClick={() => void revokeSession(session.token)}
                     >
