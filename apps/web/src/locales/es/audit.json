@@ -17,6 +17,15 @@
   "filter.userPlaceholder": "nombre.usuario",
   "filter.environment": "Entorno",
   "filter.resource": "Recurso",
+  "filter.resourceOptions": {
+    "auth": "Autenticación",
+    "backup": "Respaldos",
+    "restore": "Restauraciones",
+    "connection": "Conexiones",
+    "cronjob": "Tareas programadas",
+    "maintenance": "Mantenimiento",
+    "notifications": "Notificaciones"
+  },
   "filter.all": "Todos",
   "filter.from": "Desde",
   "filter.to": "Hasta",

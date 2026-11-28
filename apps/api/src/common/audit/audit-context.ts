@@ -1,5 +1,6 @@
 import { Request } from 'express';
 import { Environment } from '../../database/enums/environment.enum';
+import type { AuditSeverity } from '../../auth/audit/auth-audit-event';
 
 /**
  * Symbol-based key so the audit context is invisible to
@@ -9,8 +10,9 @@ import { Environment } from '../../database/enums/environment.enum';
 const AUDIT_CTX = Symbol.for('app.auditContext');
 
 export interface AuditContext {
-  environment?: Environment;
+  environment?: Environment | null;
   resourceId?: string;
+  severity?: AuditSeverity;
   metadata?: Record<string, unknown>;
 }
 

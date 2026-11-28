@@ -15,12 +15,15 @@ const ENV_OPTIONS = [
   { value: "qa", label: "qa" },
 ];
 
-const RESOURCE_OPTIONS = [
-  { value: "backup", label: "backup" },
-  { value: "restore", label: "restore" },
-  { value: "connection", label: "connection" },
-  { value: "cronjob", label: "cronjob" },
-];
+const RESOURCE_KEYS = [
+  "auth",
+  "backup",
+  "restore",
+  "connection",
+  "cronjob",
+  "maintenance",
+  "notifications",
+] as const;
 
 function filtersToRecord(f: AuditFilters): Record<string, string> {
   const r: Record<string, string> = {};
@@ -50,6 +53,10 @@ export default function AuditFilters({
   onReset,
 }: AuditFiltersProps) {
   const { t } = useTranslation("audit");
+  const resourceOptions = RESOURCE_KEYS.map((key) => ({
+    value: key,
+    label: t(`filter.resourceOptions.${key}`, key),
+  }));
 
   const handleFiltersChange = useCallback(
     (next: Record<string, string>) => {
@@ -87,7 +94,7 @@ export default function AuditFilters({
         <Filters.Select
           filterKey="resourceType"
           label={t("filter.resource")}
-          options={RESOURCE_OPTIONS}
+          options={resourceOptions}
           placeholder={t("filter.all")}
         />
         <Filters.DateRange filterKey="from" label={t("filter.from")} />

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository, Between } from 'typeorm';
+import { Repository, Between, In } from 'typeorm';
 import { AuditRepository, AuditFilters } from './audit.repository';
 import { AuditLogEntity } from '../../database/entities/audit-log.entity';
 import { Environment } from '../../database/enums/environment.enum';
@@ -80,6 +80,18 @@ describe('AuditRepository', () => {
       const result = await auditRepo.findAll({}, { page: 1, pageSize: 25 });
 
       expect(result).toEqual({ data: [], total: 0 });
+    });
+
+    it('expands friendly resourceType aliases to match controller and hook class names', async () => {
+      mockRepo.findAndCount!.mockResolvedValue([[], 0]);
+
+      await auditRepo.findAll({ resourceType: 'connection' }, { page: 1, pageSize: 25 });
+
+      expect(mockRepo.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { resourceType: In(['connection', 'ConnectionsController']) },
+        }),
+      );
     });
   });
 

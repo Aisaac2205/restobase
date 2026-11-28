@@ -1,8 +1,11 @@
 import { betterAuth } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
+import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { admin } from 'better-auth/plugins';
 import { Pool } from 'pg';
-import { createAuthAuditHook } from './audit/auth-audit-hook';
+import {
+  createAuthAuditBeforeHook,
+  createAuthAuditHook,
+} from './audit/auth-audit-hook';
 import { toJsonRecord } from './audit/to-json-record';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './password-policy/password-policy';
 import { createPasswordPolicyHook } from './password-policy/password-policy-hook';
@@ -20,6 +23,18 @@ export const authPool = new Pool({
 const auditAuthEvent = createAuthAuditHook(async (sql, params) => {
   await authPool.query(sql, [...params]);
 });
+
+const captureAuthAuditActor = createAuthAuditBeforeHook(
+  async (ctx: Parameters<typeof getSessionFromCtx>[0]) => {
+    const session = await getSessionFromCtx(ctx, {
+      disableCookieCache: true,
+      disableRefresh: true,
+    });
+    return session?.user ?? null;
+  },
+);
+
+const enforcePasswordPolicy = createPasswordPolicyHook();
 
 export const auth = betterAuth({
   database: authPool,
@@ -42,9 +57,12 @@ export const auth = betterAuth({
   },
   plugins: [admin()],
   hooks: {
-    // Refuses a weak NEW password before any endpoint that sets one runs.
-    // Verifying an existing password (sign-in, verify-password) is untouched.
-    before: createPasswordPolicyHook(),
+    // Captures the signed-in caller before /sign-out deletes the session or an
+    // /admin/* check rejects, then enforces password policy on new passwords.
+    before: createAuthMiddleware(async (ctx) => {
+      await captureAuthAuditActor(ctx);
+      await enforcePasswordPolicy(ctx);
+    }),
     after: createAuthMiddleware(async (ctx) => {
       await auditAuthEvent({
         path: ctx.path,
@@ -53,6 +71,7 @@ export const auth = betterAuth({
         context: {
           returned: ctx.context.returned,
           newSession: ctx.context.newSession,
+          session: ctx.context.session,
         },
       });
     }),

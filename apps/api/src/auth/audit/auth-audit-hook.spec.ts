@@ -1,4 +1,7 @@
-import { createAuthAuditHook } from './auth-audit-hook';
+import {
+  createAuthAuditBeforeHook,
+  createAuthAuditHook,
+} from './auth-audit-hook';
 import type { AuthHookContext } from './auth-audit-hook';
 
 const headers = (values: Record<string, string>): Headers =>
@@ -62,5 +65,42 @@ describe('createAuthAuditHook', () => {
     });
 
     expect(rows).toHaveLength(0);
+  });
+
+  it('attributes /sign-out to the signed-in user captured before session deletion', async () => {
+    const { exec, rows } = createRecorder();
+    const beforeHook = createAuthAuditBeforeHook(async () => ({
+      id: 'user-7',
+      email: 'operator@example.com',
+    }));
+    const afterHook = createAuthAuditHook(exec);
+
+    // Same shared context object across before and after, mirroring Better Auth.
+    // By the time hooks.after runs on /sign-out, newSession and session are null.
+    const sharedContext = { returned: { success: true }, newSession: null, session: null };
+    const ctx: AuthHookContext = {
+      path: '/sign-out',
+      headers: headers({ 'x-forwarded-for': '198.51.100.12, 10.0.0.1' }),
+      context: sharedContext,
+    };
+
+    await beforeHook(ctx);
+    await afterHook(ctx);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain('auth.sign-out');
+    expect(rows[0]).toContain('user-7');
+    expect(rows[0]).toContain('operator@example.com');
+    expect(rows[0]).toContain('198.51.100.12');
+  });
+
+  it('skips session lookups on /sign-in/email and non-audited polling routes', async () => {
+    const resolver = jest.fn();
+    const beforeHook = createAuthAuditBeforeHook(resolver);
+
+    await beforeHook({ path: '/sign-in/email', context: {} });
+    await beforeHook({ path: '/get-session', context: {} });
+
+    expect(resolver).not.toHaveBeenCalled();
   });
 });

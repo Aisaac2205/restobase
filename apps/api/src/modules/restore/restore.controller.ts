@@ -33,17 +33,22 @@ export class RestoreController {
     @CurrentUser() user: AuthUser,
     @Req() req: Request,
   ): Promise<{ jobId: string; dryRunResult?: DryRunResult }> {
-    const result = await this.service.createRestore(dto, user);
+    // Resolve target environment BEFORE running createRestore so a rejected
+    // restore attempt against PROD is still audited under Environment.PROD.
     const connection = await this.connectionsService.findById(dto.targetConnectionId);
     setAuditContext(req, {
       environment: connection.environment,
-      resourceId: result.jobId,
+      resourceId: dto.targetConnectionId,
       metadata: {
         targetConnectionId: dto.targetConnectionId,
         sourceBackupId: dto.sourceBackupId,
         r2Key: dto.r2Key,
         isDryRun: dto.isDryRun,
       },
+    });
+    const result = await this.service.createRestore(dto, user);
+    setAuditContext(req, {
+      resourceId: result.jobId,
     });
     return result;
   }
@@ -55,12 +60,13 @@ export class RestoreController {
     @CurrentUser() user: AuthUser,
     @Req() req: Request,
   ) {
-    const result = await this.service.cancelRestore(id, user);
+    const existingJob = await this.service.getRestoreById(id).catch(() => null);
     setAuditContext(req, {
+      environment: existingJob?.targetEnvironment ?? null,
       resourceId: id,
       metadata: { action: 'cancel' },
     });
-    return result;
+    return this.service.cancelRestore(id, user);
   }
 
   @Get()

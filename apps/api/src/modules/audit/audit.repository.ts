@@ -1,8 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between } from 'typeorm';
+import { Repository, Between, In } from 'typeorm';
 import { AuditLogEntity } from '../../database/entities/audit-log.entity';
 import { Environment } from '../../database/enums/environment.enum';
+
+const RESOURCE_TYPE_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  auth: ['auth', 'Auth', 'AuthController'],
+  backup: ['backup', 'BackupController', 'BackupSettingsController'],
+  restore: ['restore', 'RestoreController'],
+  connection: ['connection', 'ConnectionsController'],
+  cronjob: ['cronjob', 'CronjobsController', 'BackupSettingsController'],
+  maintenance: ['maintenance', 'MaintenanceController'],
+  notifications: ['notifications', 'NotificationsController'],
+};
 
 export interface AuditFilters {
   userId?: string;
@@ -66,7 +76,8 @@ export class AuditRepository {
     }
 
     if (filters.resourceType) {
-      where.resourceType = filters.resourceType;
+      const aliases = RESOURCE_TYPE_ALIASES[filters.resourceType.toLowerCase()];
+      where.resourceType = aliases ? In([...aliases]) : filters.resourceType;
     }
 
     if (filters.from && filters.to) {

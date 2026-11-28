@@ -45,7 +45,9 @@ const defaultSleep = (ms: number): Promise<void> =>
 export async function runPendingMigrations(
   options: RunPendingMigrationsOptions = {},
 ): Promise<string[]> {
-  const url = options.databaseUrl ?? process.env.DATABASE_URL;
+  const url =
+    options.databaseUrl ??
+    (process.env.DATABASE_MIGRATION_URL?.trim() || process.env.DATABASE_URL);
   // Missing configuration is reported later by the ConfigModule validation,
   // with the full list of missing variables.
   if (!url) return [];

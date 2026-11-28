@@ -78,19 +78,31 @@ export class ConnectionsController {
   }
 
   @Post('test-raw')
-  testRaw(@Body() dto: TestRawConnectionDto) {
+  testRaw(@Body() dto: TestRawConnectionDto, @Req() req: Request) {
+    setAuditContext(req, {
+      environment: null,
+      resourceId: `${dto.host}:${dto.port}/${dto.database}`,
+    });
     return this.service.testRaw(dto);
   }
 
   @Post('test')
-  testWithBody(@Body() dto: TestConnectionDto) {
+  async testWithBody(@Body() dto: TestConnectionDto, @Req() req: Request) {
+    const existing = await this.service.findByIdSafe(dto.connectionId);
+    setAuditContext(req, {
+      environment: existing.environment,
+      resourceId: dto.connectionId,
+    });
     return this.service.testByConnectionId(dto.connectionId);
   }
 
   @Post(':id/test')
   async testById(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
-    const connection = await this.service.findById(id);
-    setAuditContext(req, { environment: connection.environment });
+    const existing = await this.service.findByIdSafe(id);
+    setAuditContext(req, {
+      environment: existing.environment,
+      resourceId: id,
+    });
     return this.service.testByConnectionId(id);
   }
 }

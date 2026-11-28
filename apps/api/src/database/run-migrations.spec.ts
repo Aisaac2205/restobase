@@ -46,12 +46,18 @@ const createOptions = (
 
 describe('runPendingMigrations', () => {
   const originalDatabaseUrl = process.env.DATABASE_URL;
+  const originalMigrationUrl = process.env.DATABASE_MIGRATION_URL;
 
   afterEach(() => {
     if (originalDatabaseUrl === undefined) {
       delete process.env.DATABASE_URL;
     } else {
       process.env.DATABASE_URL = originalDatabaseUrl;
+    }
+    if (originalMigrationUrl === undefined) {
+      delete process.env.DATABASE_MIGRATION_URL;
+    } else {
+      process.env.DATABASE_MIGRATION_URL = originalMigrationUrl;
     }
   });
 
@@ -119,6 +125,7 @@ describe('runPendingMigrations', () => {
   });
 
   it('reads DATABASE_URL from the environment when no url is passed', async () => {
+    delete process.env.DATABASE_MIGRATION_URL;
     process.env.DATABASE_URL = 'postgres://env-host/app';
     const calls: RecordedCall[] = [];
     const createDataSource = jest.fn(() => createFakeDataSource(calls));
@@ -127,6 +134,20 @@ describe('runPendingMigrations', () => {
     await runPendingMigrations({ createDataSource, logger, sleep });
 
     expect(createDataSource).toHaveBeenCalledWith('postgres://env-host/app');
+  });
+
+  it('prefers DATABASE_MIGRATION_URL over DATABASE_URL so runtime can use a least-privilege role', async () => {
+    process.env.DATABASE_URL = 'postgres://runtime_app:pass@env-host/app';
+    process.env.DATABASE_MIGRATION_URL = 'postgres://ddl_owner:pass@env-host/app';
+    const calls: RecordedCall[] = [];
+    const createDataSource = jest.fn(() => createFakeDataSource(calls));
+    const { logger, sleep } = createOptions();
+
+    await runPendingMigrations({ createDataSource, logger, sleep });
+
+    expect(createDataSource).toHaveBeenCalledWith(
+      'postgres://ddl_owner:pass@env-host/app',
+    );
   });
 
   it('logs how many migrations ran and their names', async () => {

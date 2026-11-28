@@ -18,6 +18,7 @@ import { createApiSecurityHeadersMiddleware } from './common/middleware/security
 import { registerFatalRuntimePolicy } from './common/runtime/fatal-runtime-policy';
 import { resolveLogLevels } from './config/logger.config';
 import { runPendingMigrations } from './database/run-migrations';
+import { verifyInstanceEnvironment } from './database/verify-instance-environment';
 
 // Safety net global: cualquier promise no atrapada (cronjobs, R2, pg_dump,
 // etc.) se loguea pero NO mata el proceso. Sin esto, Node 22 trata
@@ -35,6 +36,7 @@ async function bootstrap(): Promise<void> {
   // failed migration rejects here and stops the boot. migrationsRun stays on
   // in database.config.ts as a no-op safety net.
   await runPendingMigrations();
+  const { isProductionInstance } = await verifyInstanceEnvironment();
 
   // Loaded only now so that auth.config.ts sees the migrated schema.
   const { AppModule } = await import('./app.module');
@@ -121,7 +123,7 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: allowedOrigins, credentials: true });
   app.enableShutdownHooks();
 
-  if (config.get<string>('NODE_ENV') === 'development') {
+  if (config.get<string>('NODE_ENV') === 'development' && !isProductionInstance) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Restobase API')
       .setDescription('Database backup and restore management for Kubernetes environments')
