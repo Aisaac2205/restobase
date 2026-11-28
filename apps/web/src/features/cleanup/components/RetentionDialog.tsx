@@ -136,7 +136,7 @@ export function RetentionDialog({
                   </Badge>
                 )}
                 {hasSavedPolicy && !isDirty && (
-                  <span className="flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
+                  <span className="flex items-center gap-1 text-[11px] text-success font-medium">
                     <CheckCircle2 className="size-3" aria-hidden="true" />
                     {t("retention.policyApplied")}
                   </span>
@@ -267,12 +267,12 @@ export function RetentionDialog({
                                 </div>
                                 <div className="shrink-0">
                                   {candidate.isProtected ? (
-                                    <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-1">
+                                    <Badge variant="outline" className="text-[10px] border-success-border bg-success-bg text-success-foreground flex items-center gap-1">
                                       <ShieldCheck className="size-3" aria-hidden="true" />
                                       {t(`reason.${candidate.reason}`, { defaultValue: candidate.reason })}
                                     </Badge>
                                   ) : (
-                                    <Badge variant="secondary" className="text-[10px] text-amber-700 bg-amber-50 dark:bg-amber-950/30 dark:text-amber-300">
+                                    <Badge variant="outline" className="text-[10px] border-warning-border bg-warning-bg text-warning-foreground">
                                       {t(`reason.${candidate.reason}`, { defaultValue: candidate.reason })}
                                     </Badge>
                                   )}

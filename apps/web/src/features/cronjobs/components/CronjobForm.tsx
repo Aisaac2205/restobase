@@ -177,10 +177,10 @@ export default function CronjobForm({
                     })}
                   </select>
                   {hasDuplicateNames && (
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    <p className="text-[11px] text-warning-foreground">
                       {t("form.duplicateNamesHint")}{" "}
                       <Link to="/connections" className="underline">
-                        Connections
+                        {t("nav.connections", { ns: "common" })}
                       </Link>
                       .
                     </p>

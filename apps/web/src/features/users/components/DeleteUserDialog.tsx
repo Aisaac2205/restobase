@@ -54,7 +54,7 @@ export function DeleteUserDialog({
           </div>
         </div>
 
-        <Alert variant="destructive">
+        <Alert variant="warning">
           <AlertDescription>
             {t("deleteUser.warning")}
           </AlertDescription>

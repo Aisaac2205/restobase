@@ -317,7 +317,7 @@ function FiltersSelect({ filterKey, label, options, placeholder }: FiltersSelect
         <SelectPrimitive.Portal>
           <SelectPrimitive.Content
             position="popper"
-            className="z-50 min-w-[var(--radix-select-trigger-width)] max-h-60 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md"
+            className="z-50 min-w-[var(--radix-select-trigger-width)] max-h-60 overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md"
           >
             <SelectPrimitive.Viewport className="p-1">
               {options

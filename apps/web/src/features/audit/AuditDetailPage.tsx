@@ -18,9 +18,9 @@ const OUTCOME_VARIANT: Record<AuditOutcome, "default" | "destructive"> = {
 // leaves nothing for the events that actually warrant a second look.
 const SEVERITY_CLASS: Record<AuditSeverity, string> = {
   low: "text-muted-foreground",
-  medium: "text-amber-600 dark:text-amber-500",
-  high: "text-orange-600 dark:text-orange-500",
-  critical: "text-destructive",
+  medium: "text-warning-foreground",
+  high: "text-orange-600 dark:text-orange-400",
+  critical: "text-error",
 };
 
 async function fetchAuditLog(id: string): Promise<AuditLog> {
