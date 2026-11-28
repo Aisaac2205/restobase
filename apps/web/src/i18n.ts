@@ -13,6 +13,7 @@ import esConnections from './locales/es/connections.json'
 import esUsers from './locales/es/users.json'
 import esAudit from './locales/es/audit.json'
 import esNotFound from './locales/es/notFound.json'
+import esSettings from './locales/es/settings.json'
 
 import enCommon from './locales/en/common.json'
 import enAuth from './locales/en/auth.json'
@@ -25,6 +26,7 @@ import enConnections from './locales/en/connections.json'
 import enUsers from './locales/en/users.json'
 import enAudit from './locales/en/audit.json'
 import enNotFound from './locales/en/notFound.json'
+import enSettings from './locales/en/settings.json'
 
 void i18n
   .use(LanguageDetector)
@@ -45,6 +47,7 @@ void i18n
       'users',
       'audit',
       'notFound',
+      'settings',
     ],
     detection: {
       order: ['localStorage'],
@@ -66,6 +69,7 @@ void i18n
         users: esUsers,
         audit: esAudit,
         notFound: esNotFound,
+        settings: esSettings,
       },
       en: {
         common: enCommon,
@@ -79,6 +83,7 @@ void i18n
         users: enUsers,
         audit: enAudit,
         notFound: enNotFound,
+        settings: enSettings,
       },
     },
   })

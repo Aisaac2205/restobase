@@ -36,8 +36,8 @@ describe("Breadcrumbs", () => {
   });
 
   it("capitalizes unknown segments", () => {
-    renderWithRouter(<Breadcrumbs />, { route: "/settings" });
-    expect(screen.getByText("Settings")).toBeInTheDocument();
+    renderWithRouter(<Breadcrumbs />, { route: "/reports" });
+    expect(screen.getByText("Reports")).toBeInTheDocument();
   });
 
   it("has correct aria-label", () => {

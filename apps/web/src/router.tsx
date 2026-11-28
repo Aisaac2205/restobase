@@ -16,6 +16,7 @@ import {
   LazyConnections,
   LazyAudit,
   LazyAuditDetail,
+  LazySettings,
 } from "./shared/lib/lazy-routes";
 
 // eslint-disable-next-line react-refresh/only-export-components -- route-level lazy import, not a co-located constant
@@ -71,6 +72,7 @@ export const routes: RouteObject[] = [
   // An audit entry is part of the audit feature: whoever may not read the
   // trail may not open one entry of it either.
   { path: "/audit/:id", element: screen(<LazyAuditDetail />, "audit") },
+  { path: "/settings", element: screen(<LazySettings />) },
   {
     // Where a user with no granted section lands (see ProtectedRoute). It names
     // no feature: it is the one screen every signed-in user may open.

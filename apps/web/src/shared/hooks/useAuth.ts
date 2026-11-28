@@ -10,6 +10,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role: string;
+  image?: string | null;
 }
 
 interface UseAuthReturn {
@@ -63,6 +64,7 @@ export function useAuth(): UseAuthReturn {
         email: session.user.email,
         name: session.user.name,
         role: (session.user.role as string) ?? "user",
+        image: session.user.image ?? null,
       }
     : null;
 
