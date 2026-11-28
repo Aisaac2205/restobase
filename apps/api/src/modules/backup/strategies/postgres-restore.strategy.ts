@@ -260,7 +260,7 @@ export class PostgresRestoreStrategy implements RestoreStrategy {
       ];
 
       // The name tells the lock watcher which session is this restore's.
-      const applicationName = `envault-restore-${randomUUID()}`;
+      const applicationName = `restobase-restore-${randomUUID()}`;
       const pgRestore = spawn(pgRestoreBinary, args, {
         env: {
           ...process.env,

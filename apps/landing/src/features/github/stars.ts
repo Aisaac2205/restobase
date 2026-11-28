@@ -1,7 +1,7 @@
 import type { Locale } from '../i18n/types';
 
-export const REPOSITORY_URL = 'https://github.com/Aisaac2205/envault';
-export const REPOSITORY_API_URL = 'https://api.github.com/repos/Aisaac2205/envault';
+export const REPOSITORY_URL = 'https://github.com/Aisaac2205/restobase';
+export const REPOSITORY_API_URL = 'https://api.github.com/repos/Aisaac2205/restobase';
 
 /** Below this, a visible count reads as negative social proof, so the star button shows no number. */
 export const MIN_VISIBLE_STARS = 100;
@@ -37,7 +37,7 @@ export async function fetchStarCount({
   const request = async (): Promise<number | null> => {
     try {
       const response = await fetchImpl(REPOSITORY_API_URL, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'envault-landing' },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'restobase-landing' },
         signal: controller.signal,
       });
       if (!response.ok) return null;

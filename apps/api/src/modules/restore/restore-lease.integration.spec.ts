@@ -261,7 +261,7 @@ integration('restore lease PostgreSQL integration', () => {
   });
 
   it('does not sweep old staging while another replica holds execution ownership', async () => {
-    const stagingRoot = await mkdtemp(join(tmpdir(), 'vaultly-restore-staging-integration-'));
+    const stagingRoot = await mkdtemp(join(tmpdir(), 'restobase-restore-staging-integration-'));
     const stagingService = new RestoreStagingService(secondOwnershipService, stagingRoot);
     const staging = await stagingService.create(
       '00000000-0000-0000-0000-000000000111',

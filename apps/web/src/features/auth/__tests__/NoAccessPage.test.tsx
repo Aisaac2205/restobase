@@ -33,7 +33,7 @@ describe("NoAccessPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(authClient.useSession).mockReturnValue({
-      data: { user: { id: "u1", email: "ana@envault.local", name: "Ana", role: "user" } },
+      data: { user: { id: "u1", email: "ana@restobase.local", name: "Ana", role: "user" } },
       isPending: false,
     } as unknown as ReturnType<typeof authClient.useSession>);
   });

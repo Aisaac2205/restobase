@@ -511,7 +511,7 @@ describe('PostgresRestoreStrategy', () => {
       await jest.advanceTimersByTimeAsync(1_000);
 
       const applicationName = restoreEnv().PGAPPNAME;
-      expect(applicationName).toMatch(/^envault-restore-[0-9a-f-]{36}$/);
+      expect(applicationName).toMatch(/^restobase-restore-[0-9a-f-]{36}$/);
       expect(MockClient).toHaveBeenCalledWith(
         expect.objectContaining({
           host: 'localhost',

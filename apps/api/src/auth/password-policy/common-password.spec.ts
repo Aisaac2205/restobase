@@ -33,7 +33,7 @@ describe('isCommonPassword', () => {
     // Words that are themselves digits.
     '1234567890123',
     // The product's own name is the first guess against it.
-    'Envault2024!!!!',
+    'Restobase2024!!!!',
   ])('flags %j', (password) => {
     expect(isCommonPassword(password)).toBe(true);
   });

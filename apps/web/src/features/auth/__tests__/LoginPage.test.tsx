@@ -38,7 +38,7 @@ function renderLoginPage() {
 
 async function submitCredentials(
   user: ReturnType<typeof userEvent.setup>,
-  { email = "admin@envault.local", password = "s3cret-pass" } = {},
+  { email = "admin@restobase.local", password = "s3cret-pass" } = {},
 ) {
   await user.type(screen.getByLabelText("Correo electrónico"), email);
   await user.type(screen.getByLabelText("Contraseña"), password);
@@ -82,7 +82,7 @@ describe("LoginPage", () => {
       signInEmail.mockRejectedValue(new TypeError("Failed to fetch"));
       renderLoginPage();
 
-      await user.type(screen.getByLabelText("Email address"), "admin@envault.local");
+      await user.type(screen.getByLabelText("Email address"), "admin@restobase.local");
       await user.type(screen.getByLabelText("Password"), "s3cret-pass");
       await user.click(screen.getByRole("button", { name: "Sign in" }));
 
@@ -152,7 +152,7 @@ describe("LoginPage", () => {
 
       expect(await screen.findByText("Dashboard screen")).toBeInTheDocument();
       expect(signInEmail).toHaveBeenCalledWith({
-        email: "admin@envault.local",
+        email: "admin@restobase.local",
         password: "s3cret-pass",
       });
     });
@@ -174,7 +174,7 @@ describe("LoginPage", () => {
     beforeEach(() => {
       clearSessionRejected();
       vi.mocked(authClient.useSession).mockReturnValue({
-        data: { user: { id: "u1", email: "ana@envault.local", name: "Ana", role: "admin" } },
+        data: { user: { id: "u1", email: "ana@restobase.local", name: "Ana", role: "admin" } },
         isPending: false,
       } as unknown as ReturnType<typeof authClient.useSession>);
     });

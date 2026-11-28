@@ -8,7 +8,7 @@
  * It lives in `sessionStorage`, so it dies with the tab. Storage can be
  * blocked, in which case the note is simply not kept.
  */
-const KEY = "envault:session-rejected";
+const KEY = "restobase:session-rejected";
 
 export function markSessionRejected(): void {
   try {

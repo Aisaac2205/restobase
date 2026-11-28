@@ -304,11 +304,11 @@ describe("DumpDurationChart", () => {
 
       expect(analytics.useDailyAnalytics).toHaveBeenLastCalledWith(90, undefined);
       // It is the range control's own choice, so it is remembered like one.
-      expect(localStorage.getItem("vaultly:dashboard:duration-range")).toBe("90");
+      expect(localStorage.getItem("restobase:dashboard:duration-range")).toBe("90");
     });
 
     it("offers no wider range once it shows the 90 days", () => {
-      localStorage.setItem("vaultly:dashboard:duration-range", "90");
+      localStorage.setItem("restobase:dashboard:duration-range", "90");
       emptyMonth();
 
       render(<DumpDurationChart presence="active" />);

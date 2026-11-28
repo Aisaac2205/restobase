@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
-const STORAGE_KEY = "vaultly:theme";
+const STORAGE_KEY = "restobase:theme";
 
 /* ── module-level state (single source of truth) ── */
 

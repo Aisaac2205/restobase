@@ -47,7 +47,7 @@ class SignedInAsAdmin implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request & { user?: object }>();
     const id = String(request.headers['x-test-user'] ?? 'admin-1');
-    request.user = { id, email: `${id}@envault.dev`, name: 'Admin', role: 'admin' };
+    request.user = { id, email: `${id}@restobase.dev`, name: 'Admin', role: 'admin' };
     return true;
   }
 }

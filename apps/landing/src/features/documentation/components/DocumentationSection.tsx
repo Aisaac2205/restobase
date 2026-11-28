@@ -190,7 +190,7 @@ export function DocumentationSection({ locale = 'es' }: DocumentationSectionProp
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
               {isEn
-                ? 'Purging operates in two stages to prevent orphan files in cloud storage. First, EnVault issues physical deletion to the object storage bucket, and only after remote confirmation purges the record in the control database.'
+                ? 'Purging operates in two stages to prevent orphan files in cloud storage. First, Restobase issues physical deletion to the object storage bucket, and only after remote confirmation purges the record in the control database.'
                 : 'El proceso de purga opera en dos etapas coordinadas para garantizar que no permanezcan archivos huérfanos en la nube ni registros inconsistentes en la base de control. En primer lugar, se emite la orden de eliminación física hacia el bucket de almacenamiento de objetos, y una vez confirmada la supresión del archivo remoto, se purga el registro correspondiente en la base de datos de control.'}
             </p>
           </div>
@@ -206,8 +206,8 @@ export function DocumentationSection({ locale = 'es' }: DocumentationSectionProp
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
               {isEn
-                ? 'To validate retention policies before applying irreversible changes, EnVault runs dry-run simulations. This operation computes configured rules and reports candidate dumps and reclaimed volume without deleting any data.'
-                : 'Para validar el alcance de las políticas de retención antes de aplicar cambios irreversibles, EnVault permite ejecutar limpiezas en modo de simulación. Esta operación computa las reglas configuradas y reporta la relación exacta de copias candidatas a eliminación, sus identificadores y el volumen total de almacenamiento en bytes que se liberará, sin suprimir ningún dato del almacenamiento de objetos.'}
+                ? 'To validate retention policies before applying irreversible changes, Restobase runs dry-run simulations. This operation computes configured rules and reports candidate dumps and reclaimed volume without deleting any data.'
+                : 'Para validar el alcance de las políticas de retención antes de aplicar cambios irreversibles, Restobase permite ejecutar limpiezas en modo de simulación. Esta operación computa las reglas configuradas y reporta la relación exacta de copias candidatas a eliminación, sus identificadores y el volumen total de almacenamiento en bytes que se liberará, sin suprimir ningún dato del almacenamiento de objetos.'}
             </p>
           </div>
         </div>
@@ -218,8 +218,8 @@ export function DocumentationSection({ locale = 'es' }: DocumentationSectionProp
         <a
           href={
             isEn
-              ? 'https://github.com/Aisaac2205/envault/blob/main/docs/en/deployment-self-host.md'
-              : 'https://github.com/Aisaac2205/envault/blob/main/docs/es/deployment-self-host.md'
+              ? 'https://github.com/Aisaac2205/restobase/blob/main/docs/en/deployment-self-host.md'
+              : 'https://github.com/Aisaac2205/restobase/blob/main/docs/es/deployment-self-host.md'
           }
           target="_blank"
           rel="noopener noreferrer"

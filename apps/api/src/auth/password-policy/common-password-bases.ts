@@ -250,9 +250,7 @@ export const COMMON_PASSWORD_BASES: readonly string[] = [
   'apache',
   // The product itself is the first guess against it.
   'vault',
-  'envault',
-  'vaultly',
-  'vaultlycontrol',
+  'restobase',
 
   // Months, days and seasons: "Summer2024!" is a classic.
   'january',

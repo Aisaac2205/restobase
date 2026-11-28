@@ -2,7 +2,7 @@
 
 // Vendored from the @bklit registry (ui.bklit.com/r/heatmap-chart.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
-// Copied verbatim except for one block, tagged "envault:" below: bins flagged `hidden` are not drawn.
+// Copied verbatim except for one block, tagged "restobase:" below: bins flagged `hidden` are not drawn.
 
 import { Group } from "@visx/group";
 import { HeatmapRect } from "@visx/heatmap";
@@ -539,7 +539,7 @@ export const HeatmapCells = memo(function HeatmapCells({
                 return null;
               }
 
-              // envault: a day outside the range keeps its slot and draws nothing.
+              // restobase: a day outside the range keeps its slot and draws nothing.
               if (bin.hidden) {
                 return null;
               }

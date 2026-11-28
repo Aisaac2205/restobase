@@ -14,7 +14,7 @@ import { RUN_ID_VARIABLE } from './results';
 const run = promisify(execFile);
 
 const REPOSITORY = path.resolve(__dirname, '..', '..', '..');
-const COMPOSE_PROJECT = 'envault-e2e';
+const COMPOSE_PROJECT = 'restobase-e2e';
 
 async function read(command: string, args: string[], cwd?: string): Promise<string | undefined> {
   try {

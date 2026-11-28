@@ -22,7 +22,7 @@ const SidebarStateContext = createContext<SidebarContextValue | null>(null);
 /*  localStorage helpers                                                       */
 /* -------------------------------------------------------------------------- */
 
-const STORAGE_KEY = "vaultly:sidebar-state";
+const STORAGE_KEY = "restobase:sidebar-state";
 
 function readStoredState(): SidebarState {
   try {
@@ -40,7 +40,7 @@ function readStoredState(): SidebarState {
 
 /**
  * Provides collapse state to the entire layout shell.
- * Persists preference to localStorage under `vaultly:sidebar-state`.
+ * Persists preference to localStorage under `restobase:sidebar-state`.
  *
  * Renders nothing but a context provider — no DOM output.
  */

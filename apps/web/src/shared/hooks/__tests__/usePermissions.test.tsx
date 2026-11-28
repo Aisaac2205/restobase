@@ -21,7 +21,7 @@ function signInAs(role: string | null, id = "u1", sessionId = "s1") {
   vi.mocked(authClient.useSession).mockReturnValue({
     data: role
       ? {
-          user: { id, email: "ana@envault.local", name: "Ana", role },
+          user: { id, email: "ana@restobase.local", name: "Ana", role },
           session: { id: sessionId },
         }
       : null,

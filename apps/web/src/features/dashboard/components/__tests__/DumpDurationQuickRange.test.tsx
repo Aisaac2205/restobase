@@ -95,8 +95,8 @@ describe("DumpDurationChart quick ranges", () => {
   });
 
   it("opens on the range it was left on, kept under its own key", () => {
-    localStorage.setItem("vaultly:dashboard:duration-range", "90");
-    localStorage.setItem("vaultly:dashboard:health-range", "7");
+    localStorage.setItem("restobase:dashboard:duration-range", "90");
+    localStorage.setItem("restobase:dashboard:health-range", "7");
 
     render(<DumpDurationChart />);
 
@@ -105,7 +105,7 @@ describe("DumpDurationChart quick ranges", () => {
   });
 
   it("opens on 30d when the stored range is not one of the buttons", () => {
-    localStorage.setItem("vaultly:dashboard:duration-range", "15");
+    localStorage.setItem("restobase:dashboard:duration-range", "15");
 
     render(<DumpDurationChart />);
 
@@ -119,8 +119,8 @@ describe("DumpDurationChart quick ranges", () => {
 
     await user.click(within(quickRanges()).getByRole("button", { name: "7d" }));
 
-    expect(localStorage.getItem("vaultly:dashboard:duration-range")).toBe("7");
-    expect(localStorage.getItem("vaultly:dashboard:health-range")).toBeNull();
+    expect(localStorage.getItem("restobase:dashboard:duration-range")).toBe("7");
+    expect(localStorage.getItem("restobase:dashboard:health-range")).toBeNull();
   });
 
   it("keeps the button pressed when it is selected again", async () => {

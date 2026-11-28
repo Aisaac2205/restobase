@@ -302,7 +302,7 @@ describe('DataTable fixed layout', () => {
   }
 
   const entries: Entry[] = [
-    { id: 'e1', action: 'POST /api/backups/trigger', actor: 'ops@envault.local', size: '12 MB', resource: 'orders-db', origin: 'Cronjob' },
+    { id: 'e1', action: 'POST /api/backups/trigger', actor: 'ops@restobase.local', size: '12 MB', resource: 'orders-db', origin: 'Cronjob' },
   ];
 
   const fixedColumns: Column<Entry>[] = [
@@ -375,7 +375,7 @@ describe('DataTable fixed layout', () => {
       expect(screen.getByRole('columnheader', { name })).toHaveClass('text-left', '[&:not(:first-child)]:text-left');
       expect(screen.getByRole('columnheader', { name })).not.toHaveClass('[&:not(:first-child)]:text-center');
     }
-    expect(screen.getByText('ops@envault.local').closest('td')).toHaveClass('text-left', '[&:not(:first-child)]:text-left');
+    expect(screen.getByText('ops@restobase.local').closest('td')).toHaveClass('text-left', '[&:not(:first-child)]:text-left');
     expect(screen.getByRole('columnheader', { name: 'Tamaño' })).toHaveClass('text-right', '[&:not(:first-child)]:text-right');
     // Stacked rows keep their figures; the table lines them up digit by digit.
     expect(screen.getByText('12 MB').closest('td')).toHaveClass('text-right', '@2xl/table:tabular-nums');

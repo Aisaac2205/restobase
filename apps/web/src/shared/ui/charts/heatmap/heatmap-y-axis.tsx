@@ -2,7 +2,7 @@
 
 // Vendored from the @bklit registry (ui.bklit.com/r/heatmap-chart.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
-// Changes: the `cn` import points at @/shared/lib/cn. One prop, tagged "envault:" below: `labels`
+// Changes: the `cn` import points at @/shared/lib/cn. One prop, tagged "restobase:" below: `labels`
 // (the weekday names were fixed to English, Sunday first).
 
 import { memo, useEffect, useMemo, useState } from "react";
@@ -28,7 +28,7 @@ export interface HeatmapYAxisProps {
   /** Per-row label opacity — mirrors {@link HeatmapCells} `rowOpacity`. */
   rowOpacity?: number | readonly number[];
   /**
-   * envault: one label per display row, already in the language of the page and in
+   * restobase: one label per display row, already in the language of the page and in
    * the order of the rows (so they already start on the week start day). Default:
    * the registry's English names.
    */

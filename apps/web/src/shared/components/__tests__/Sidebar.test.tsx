@@ -8,7 +8,7 @@ import { APP_SECTIONS } from "@/shared/lib/sections";
 
 const mockUser: AuthUser = {
   id: "1",
-  email: "admin@vaultly.local",
+  email: "admin@restobase.local",
   name: "Admin",
   role: "admin",
 };
@@ -25,7 +25,7 @@ function renderWithProvider(
   { route = "/", storedState }: { route?: string; storedState?: string } = {},
 ) {
   if (storedState) {
-    localStorage.setItem("vaultly:sidebar-state", storedState);
+    localStorage.setItem("restobase:sidebar-state", storedState);
   }
   return render(
     <MemoryRouter initialEntries={[route]}>
@@ -91,9 +91,9 @@ describe("Sidebar", () => {
     expect(screen.getByText("Cerrar sesión")).toBeInTheDocument();
   });
 
-  it("renders EnVault Management branding", () => {
+  it("renders Restobase branding", () => {
     renderWithRouter(<Sidebar user={mockUser} sections={APP_SECTIONS} onLogout={mockLogout} />);
-    expect(screen.getByAltText("EnVault Management")).toBeInTheDocument();
+    expect(screen.getByAltText("Restobase")).toBeInTheDocument();
   });
 });
 
@@ -173,7 +173,7 @@ describe("SidebarContent", () => {
         <SidebarContent user={mockUser} sections={APP_SECTIONS} onLogout={mockLogout} />
       </SidebarRoot>,
     );
-    expect(screen.getByAltText("EnVault Management")).toBeInTheDocument();
+    expect(screen.getByAltText("Restobase")).toBeInTheDocument();
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
     expect(screen.getByText("Administrador")).toBeInTheDocument();
   });
@@ -278,7 +278,7 @@ describe("SidebarProvider", () => {
 
   it("state survives remount via localStorage", () => {
     // Pre-seed localStorage
-    localStorage.setItem("vaultly:sidebar-state", "collapsed");
+    localStorage.setItem("restobase:sidebar-state", "collapsed");
 
     const TestConsumer = () => {
       const { state } = useSidebar();
@@ -315,7 +315,7 @@ describe("Sidebar — collapsible icon mode", () => {
     // All labels should be visible
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
     expect(screen.getByText("Respaldos")).toBeInTheDocument();
-    expect(screen.getByAltText("EnVault Management")).toBeInTheDocument();
+    expect(screen.getByAltText("Restobase")).toBeInTheDocument();
     expect(screen.getByText("Administrador")).toBeInTheDocument();
   });
 
@@ -399,7 +399,7 @@ describe("Sidebar — collapsible offcanvas (mobile sheet)", () => {
 
     // Labels are always visible in offcanvas mode (collapsed computation is false)
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
-    expect(screen.getByAltText("EnVault Management")).toBeInTheDocument();
+    expect(screen.getByAltText("Restobase")).toBeInTheDocument();
     expect(screen.getByText("Administrador")).toBeInTheDocument();
   });
 });

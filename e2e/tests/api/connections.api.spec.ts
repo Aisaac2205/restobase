@@ -5,7 +5,7 @@ import { expect, test, type Connection, type ConnectionInput } from '../../suppo
 import { MYSQL_SOURCE, POSTGRES_SOURCE, type SourceDatabase } from '../../support/sources';
 import { uniqueId, uniqueName } from '../../support/unique';
 
-// Connections hold the credentials of the databases Envault backs up, so
+// Connections hold the credentials of the databases Restobase backs up, so
 // besides CRUD the contract that matters most is that a response never carries
 // the password, neither as typed nor in the encrypted form it is stored in
 // (iv:authTag:ciphertext, all hex).

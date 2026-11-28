@@ -8,7 +8,7 @@ export interface SeriesPathPoint {
   /**
    * `false` when the row has no value for this series. The path breaks there
    * instead of being drawn at y 0. Omitted means defined.
-   * (envault: added on top of the vendored bklit source.)
+   * (restobase: added on top of the vendored bklit source.)
    */
   defined?: boolean;
 }

@@ -9,7 +9,7 @@ function renderWithRouter(ui: React.ReactElement, { route = "/" } = {}) {
 }
 
 function clearStorage() {
-  localStorage.removeItem("vaultly:theme");
+  localStorage.removeItem("restobase:theme");
 }
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ describe("Topbar", () => {
   });
 
   it("shows Moon icon when resolved theme is dark", () => {
-    localStorage.setItem("vaultly:theme", "dark");
+    localStorage.setItem("restobase:theme", "dark");
     __internalReset();
     renderWithRouter(<Topbar />, { route: "/" });
     const btn = screen.getByLabelText("Toggle theme");
@@ -54,7 +54,7 @@ describe("Topbar", () => {
 
   it("clicking theme toggle button toggles data-theme on <html>", () => {
     // Start from light so first toggle goes light → dark
-    localStorage.setItem("vaultly:theme", "light");
+    localStorage.setItem("restobase:theme", "light");
     __internalReset();
     renderWithRouter(<Topbar />, { route: "/" });
     const btn = screen.getByLabelText("Toggle theme");

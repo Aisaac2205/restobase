@@ -1,14 +1,14 @@
 import { API_BASE_URL_TOKEN, type DocContent } from './types';
 
 export const es: DocContent = {
-  pageTitle: 'Documentación | EnVault Management',
+  pageTitle: 'Documentación | Restobase',
   pageDescription:
-    'Guía práctica para registrar bases de datos, programar copias de seguridad automáticas, configurar almacenamiento en Cloudflare R2 y restaurar volcados con seguridad en EnVault Management.',
+    'Guía práctica para registrar bases de datos, programar copias de seguridad automáticas, configurar almacenamiento en Cloudflare R2 y restaurar volcados con seguridad en Restobase.',
   breadcrumbLabel: 'Guía de Arquitectura y APIs',
   tocLabel: 'Tabla de contenidos',
   heroTitle: 'Documentación',
   heroSubtitle:
-    'Guía técnica para desplegar y operar EnVault Management. Registra conexiones a bases de datos, programa respaldos periódicos, supervisa trabajos en tiempo real y gestiona restauraciones controladas.',
+    'Guía técnica para desplegar y operar Restobase. Registra conexiones a bases de datos, programa respaldos periódicos, supervisa trabajos en tiempo real y gestiona restauraciones controladas.',
   copyCodeLabel: 'Copiar código',
   copiedLabel: '¡Copiado!',
   navGroups: [
@@ -43,16 +43,16 @@ export const es: DocContent = {
     {
       id: 'getting-started',
       navLabel: 'Visión general',
-      title: 'Qué hace EnVault Management',
+      title: 'Qué hace Restobase',
       blocks: [
         {
           type: 'paragraph',
-          text: 'EnVault Management es una plataforma autoalojada para respaldar bases de datos y restaurarlas cuando sea necesario. Permite registrar conexiones a PostgreSQL o MySQL, programar respaldos mediante expresiones cron con zona horaria definida y monitorizar la ejecución de cada tarea directamente en el navegador. Antes de ejecutar una restauración real, es posible correr una prueba de simulación que verifica conectividad y compatibilidad de esquema sin alterar los datos existentes.',
+          text: 'Restobase es una plataforma autoalojada para respaldar bases de datos y restaurarlas cuando sea necesario. Permite registrar conexiones a PostgreSQL o MySQL, programar respaldos mediante expresiones cron con zona horaria definida y monitorizar la ejecución de cada tarea directamente en el navegador. Antes de ejecutar una restauración real, es posible correr una prueba de simulación que verifica conectividad y compatibilidad de esquema sin alterar los datos existentes.',
         },
         { type: 'subheading', text: 'Requisitos de infraestructura' },
         {
           type: 'paragraph',
-          text: 'EnVault Management almacena su estado interno, incluyendo conexiones registradas, programaciones, credenciales cifradas y registros de auditoría, en una base de datos de control dedicada. Dicha base de datos de control requiere PostgreSQL 16 o superior debido al uso de bloqueos consultivos nativos y columnas estructuradas en formato JSONB.',
+          text: 'Restobase almacena su estado interno, incluyendo conexiones registradas, programaciones, credenciales cifradas y registros de auditoría, en una base de datos de control dedicada. Dicha base de datos de control requiere PostgreSQL 16 o superior debido al uso de bloqueos consultivos nativos y columnas estructuradas en formato JSONB.',
         },
         {
           type: 'table',
@@ -84,7 +84,7 @@ export const es: DocContent = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'EnVault mantiene su plano de control desacoplado de las bases de datos que custodia. Las credenciales de conexión se resguardan mediante cifrado autenticado AES-256-GCM antes de persistir en disco y nunca se exponen en texto plano en las respuestas del cliente.',
+          text: 'Restobase mantiene su plano de control desacoplado de las bases de datos que custodia. Las credenciales de conexión se resguardan mediante cifrado autenticado AES-256-GCM antes de persistir en disco y nunca se exponen en texto plano en las respuestas del cliente.',
         },
         { type: 'subheading', text: 'Garantías operativas' },
         {
@@ -104,7 +104,7 @@ export const es: DocContent = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Toda conexión registrada en EnVault queda adscrita a uno de tres entornos estandarizados, correspondientes a producción (prod), pruebas de calidad (qa) o desarrollo (dev). Esta delimitación refleja la convención más extendida en ingeniería de software para aislar credenciales operativas y aplicar salvaguardas diferenciadas según la criticidad de la información.',
+          text: 'Toda conexión registrada en Restobase queda adscrita a uno de tres entornos estandarizados, correspondientes a producción (prod), pruebas de calidad (qa) o desarrollo (dev). Esta delimitación refleja la convención más extendida en ingeniería de software para aislar credenciales operativas y aplicar salvaguardas diferenciadas según la criticidad de la información.',
         },
         { type: 'subheading', text: 'Salvaguardas de producción' },
         {
@@ -125,7 +125,7 @@ export const es: DocContent = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'El despliegue de EnVault y su base de datos de control PostgreSQL 16 puede realizarse mediante un archivo de composición declarativo. El volumen con nombre asegura la persistencia de las credenciales y programaciones ante reinicios de los contenedores.',
+          text: 'El despliegue de Restobase y su base de datos de control PostgreSQL 16 puede realizarse mediante un archivo de composición declarativo. El volumen con nombre asegura la persistencia de las credenciales y programaciones ante reinicios de los contenedores.',
         },
         {
           type: 'code',
@@ -135,26 +135,26 @@ export const es: DocContent = {
     image: postgres:16-alpine
     restart: always
     environment:
-      POSTGRES_DB: envault_control
-      POSTGRES_USER: envault
+      POSTGRES_DB: restobase_control
+      POSTGRES_USER: restobase
       POSTGRES_PASSWORD: \${CONTROL_DB_PASSWORD}
     volumes:
-      - envault_data:/var/lib/postgresql/data
+      - restobase_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U envault -d envault_control"]
+      test: ["CMD-SHELL", "pg_isready -U restobase -d restobase_control"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  envault-api:
-    image: ghcr.io/envault/api:latest
+  restobase-api:
+    image: ghcr.io/restobase/api:latest
     ports:
       - "3000:3000"
     environment:
       - NODE_ENV=production
       - CONTROL_DB_HOST=control-db
       - CONTROL_DB_PORT=5432
-      - CONTROL_DB_NAME=envault_control
+      - CONTROL_DB_NAME=restobase_control
       - STORAGE_BACKEND=r2
       - R2_BUCKET=prod-db-backups
     depends_on:
@@ -162,7 +162,7 @@ export const es: DocContent = {
         condition: service_healthy
 
 volumes:
-  envault_data:`,
+  restobase_data:`,
         },
       ],
     },
@@ -178,7 +178,7 @@ volumes:
         {
           type: 'callout',
           tone: 'info',
-          text: 'Conecta EnVault a una base de datos PostgreSQL exclusiva y aislada de los servidores que planeas respaldar. Mantener separada la base de control garantiza disponibilidad durante tareas de recuperación ante desastres.',
+          text: 'Conecta Restobase a una base de datos PostgreSQL exclusiva y aislada de los servidores que planeas respaldar. Mantener separada la base de control garantiza disponibilidad durante tareas de recuperación ante desastres.',
         },
       ],
     },
@@ -201,7 +201,7 @@ volumes:
         },
         {
           type: 'paragraph',
-          text: 'Cloudflare R2 incluye una capa gratuita de diez gigabytes de almacenamiento al mes sin costo alguno y sin cobro por transferencia de datos saliente hacia internet. El motor de EnVault aprovecha esta infraestructura transmitiendo en fragmentos de treinta y dos megabytes, lo que permite respaldar bases de datos de hasta trescientos veinte gigabytes en una sola transmisión continua sin rebasar el límite de diez mil partes del protocolo S3. Durante las operaciones de restauración, el sistema exige un margen de seguridad en disco del veinte por ciento sobre el tamaño del archivo con un mínimo de cincuenta megabytes para impedir desbordamientos de almacenamiento local.',
+          text: 'Cloudflare R2 incluye una capa gratuita de diez gigabytes de almacenamiento al mes sin costo alguno y sin cobro por transferencia de datos saliente hacia internet. El motor de Restobase aprovecha esta infraestructura transmitiendo en fragmentos de treinta y dos megabytes, lo que permite respaldar bases de datos de hasta trescientos veinte gigabytes en una sola transmisión continua sin rebasar el límite de diez mil partes del protocolo S3. Durante las operaciones de restauración, el sistema exige un margen de seguridad en disco del veinte por ciento sobre el tamaño del archivo con un mínimo de cincuenta megabytes para impedir desbordamientos de almacenamiento local.',
         },
         {
           type: 'table',
@@ -223,7 +223,7 @@ volumes:
               'Límite máximo por archivo individual resguardado en el bucket',
             ],
             [
-              'Segmentación multipart en EnVault',
+              'Segmentación multipart en Restobase',
               '32 MB por parte',
               'Permite transferencias continuas de hasta 320 GB dentro del límite de diez mil partes',
             ],
@@ -248,7 +248,7 @@ volumes:
         { type: 'subheading', text: 'Modelo de acceso cerrado' },
         {
           type: 'paragraph',
-          text: 'Por directriz de seguridad para infraestructuras empresariales, EnVault opera con registro público deshabilitado de forma intencional. La interfaz de usuario no ofrece mecanismos de autoregistro libre. El primer usuario administrador del sistema se genera de forma desatendida durante el arranque inicial mediante variables de entorno configuradas en el servidor.',
+          text: 'Por directriz de seguridad para infraestructuras empresariales, Restobase opera con registro público deshabilitado de forma intencional. La interfaz de usuario no ofrece mecanismos de autoregistro libre. El primer usuario administrador del sistema se genera de forma desatendida durante el arranque inicial mediante variables de entorno configuradas en el servidor.',
         },
         { type: 'subheading', text: 'Gestión y jerarquía de operadores' },
         {
@@ -291,7 +291,7 @@ volumes:
           type: 'code',
           language: 'shell',
           code: `curl -X POST "${API_BASE_URL_TOKEN}/backups" \\
-  -H "Authorization: Bearer $ENVAULT_API_TOKEN" \\
+  -H "Authorization: Bearer $RESTOBASE_API_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{
     "connectionId": "b2d4e6f8-1a2b-3c4d-5e6f-7a8b9c0d1e2f"
@@ -312,7 +312,7 @@ volumes:
           type: 'code',
           language: 'shell',
           code: `curl -X POST "${API_BASE_URL_TOKEN}/restores" \\
-  -H "Authorization: Bearer $ENVAULT_API_TOKEN" \\
+  -H "Authorization: Bearer $RESTOBASE_API_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{
     "sourceBackupId": "3f9c2b6e-4b1a-4e9d-9c2f-1a2b3c4d5e6f",
@@ -334,7 +334,7 @@ volumes:
         {
           type: 'code',
           language: 'shell',
-          code: `curl -N -H "Authorization: Bearer $ENVAULT_API_TOKEN" \\
+          code: `curl -N -H "Authorization: Bearer $RESTOBASE_API_TOKEN" \\
   "${API_BASE_URL_TOKEN}/restores/job_9412/stream"`,
         },
         {
@@ -356,7 +356,7 @@ volumes:
         {
           type: 'code',
           language: 'shell',
-          code: `curl -H "Authorization: Bearer $ENVAULT_API_TOKEN" \\
+          code: `curl -H "Authorization: Bearer $RESTOBASE_API_TOKEN" \\
   "${API_BASE_URL_TOKEN}/audit?environment=prod&resourceType=backup&pageSize=25"`,
         },
       ],
@@ -368,7 +368,7 @@ volumes:
       blocks: [
         {
           type: 'paragraph',
-          text: 'La interfaz HTTP de EnVault sigue convenciones REST estándar, lo que permite interactuar con la plataforma utilizando cualquier biblioteca o cliente HTTP.',
+          text: 'La interfaz HTTP de Restobase sigue convenciones REST estándar, lo que permite interactuar con la plataforma utilizando cualquier biblioteca o cliente HTTP.',
         },
         { type: 'subheading', text: 'Disparar una copia de seguridad desde tu propio código' },
         {
@@ -383,7 +383,7 @@ volumes:
               language: 'shell',
               label: 'curl',
               code: `curl -X POST "${API_BASE_URL_TOKEN}/backups" \\
-  -H "Authorization: Bearer $ENVAULT_API_TOKEN" \\
+  -H "Authorization: Bearer $RESTOBASE_API_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"connectionId": "b2d4e6f8-1a2b-3c4d-5e6f-7a8b9c0d1e2f"}'`,
             },
@@ -393,7 +393,7 @@ volumes:
               code: `const response = await fetch('${API_BASE_URL_TOKEN}/backups', {
   method: 'POST',
   headers: {
-    Authorization: \`Bearer \${process.env.ENVAULT_API_TOKEN}\`,
+    Authorization: \`Bearer \${process.env.RESTOBASE_API_TOKEN}\`,
     'Content-Type': 'application/json',
   },
   body: JSON.stringify({ connectionId: 'b2d4e6f8-1a2b-3c4d-5e6f-7a8b9c0d1e2f' }),
@@ -410,7 +410,7 @@ import requests
 
 response = requests.post(
     "${API_BASE_URL_TOKEN}/backups",
-    headers={"Authorization": f"Bearer {os.environ['ENVAULT_API_TOKEN']}"},
+    headers={"Authorization": f"Bearer {os.environ['RESTOBASE_API_TOKEN']}"},
     json={"connectionId": "b2d4e6f8-1a2b-3c4d-5e6f-7a8b9c0d1e2f"},
 )
 
@@ -428,7 +428,7 @@ print(job["jobId"])`,
       blocks: [
         {
           type: 'paragraph',
-          text: 'Cuando se ejecutan múltiples instancias de EnVault en paralelo para asegurar alta disponibilidad y balanceo de carga, la plataforma garantiza que cada cronjob programado, limpieza de retención y restauración se procese de forma estrictamente singular. La coordinación distribuida se apoya de forma nativa en los bloqueos consultivos de PostgreSQL, evitando la necesidad de operar motores de memoria externos adicionales.',
+          text: 'Cuando se ejecutan múltiples instancias de Restobase en paralelo para asegurar alta disponibilidad y balanceo de carga, la plataforma garantiza que cada cronjob programado, limpieza de retención y restauración se procese de forma estrictamente singular. La coordinación distribuida se apoya de forma nativa en los bloqueos consultivos de PostgreSQL, evitando la necesidad de operar motores de memoria externos adicionales.',
         },
         { type: 'subheading', text: 'Adquisición no bloqueante' },
         {
@@ -459,7 +459,7 @@ print(job["jobId"])`,
         { type: 'subheading', text: 'Simulación previa sin impacto destructivo' },
         {
           type: 'paragraph',
-          text: 'Para validar el alcance de las políticas de retención antes de aplicar cambios irreversibles, EnVault permite ejecutar limpiezas en modo de simulación. Esta operación computa las reglas configuradas y reporta la relación exacta de volcados candidatos a eliminación, sus identificadores y el volumen total de almacenamiento en bytes que se liberará, sin suprimir ningún dato del almacenamiento de objetos.',
+          text: 'Para validar el alcance de las políticas de retención antes de aplicar cambios irreversibles, Restobase permite ejecutar limpiezas en modo de simulación. Esta operación computa las reglas configuradas y reporta la relación exacta de volcados candidatos a eliminación, sus identificadores y el volumen total de almacenamiento en bytes que se liberará, sin suprimir ningún dato del almacenamiento de objetos.',
         },
       ],
     },

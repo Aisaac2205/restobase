@@ -31,7 +31,7 @@ function setMatchMedia(matches: boolean) {
 }
 
 function clearStorage() {
-  localStorage.removeItem("vaultly:theme");
+  localStorage.removeItem("restobase:theme");
 }
 
 beforeEach(() => {
@@ -68,7 +68,7 @@ describe("useTheme", () => {
 
   it("setTheme('light') updates state and removes data-theme from <html>", () => {
     // Start from dark
-    localStorage.setItem("vaultly:theme", "dark");
+    localStorage.setItem("restobase:theme", "dark");
     __internalReset();
     const { result } = renderHook(() => useTheme());
 
@@ -80,7 +80,7 @@ describe("useTheme", () => {
 
   it("toggleTheme cycles light → dark → system → light", () => {
     // Start from light
-    localStorage.setItem("vaultly:theme", "light");
+    localStorage.setItem("restobase:theme", "light");
     __internalReset();
     const { result } = renderHook(() => useTheme());
     expect(result.current.theme).toBe("light");
@@ -103,11 +103,11 @@ describe("useTheme", () => {
   it("persists theme preference in localStorage", () => {
     const { result } = renderHook(() => useTheme());
     act(() => result.current.setTheme("dark"));
-    expect(localStorage.getItem("vaultly:theme")).toBe("dark");
+    expect(localStorage.getItem("restobase:theme")).toBe("dark");
   });
 
   it("survives remount by reading from localStorage", () => {
-    localStorage.setItem("vaultly:theme", "dark");
+    localStorage.setItem("restobase:theme", "dark");
     __internalReset();
     const { result: first } = renderHook(() => useTheme());
     expect(first.current.theme).toBe("dark");
@@ -139,7 +139,7 @@ describe("useTheme", () => {
 
   it("does NOT react to system preference change when theme is explicit", () => {
     const mq = setMatchMedia(false);
-    localStorage.setItem("vaultly:theme", "dark");
+    localStorage.setItem("restobase:theme", "dark");
     __internalReset();
     const { result } = renderHook(() => useTheme());
     expect(result.current.theme).toBe("dark");
@@ -172,7 +172,7 @@ describe("useTheme", () => {
   });
 
   it("ignores invalid localStorage values", () => {
-    localStorage.setItem("vaultly:theme", "INVALID");
+    localStorage.setItem("restobase:theme", "INVALID");
     __internalReset();
     const { result } = renderHook(() => useTheme());
     expect(result.current.theme).toBe("system");

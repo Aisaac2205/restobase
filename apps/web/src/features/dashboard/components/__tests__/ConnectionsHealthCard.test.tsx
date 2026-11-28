@@ -443,8 +443,8 @@ describe("ConnectionsHealthCard", () => {
     });
 
     it("opens on the window it was left on, kept under its own key", () => {
-      localStorage.setItem("vaultly:dashboard:health-range", "90");
-      localStorage.setItem("vaultly:dashboard:duration-range", "7");
+      localStorage.setItem("restobase:dashboard:health-range", "90");
+      localStorage.setItem("restobase:dashboard:duration-range", "7");
       mockHealth({ data: health([SHOP]) });
 
       renderCard();
@@ -460,8 +460,8 @@ describe("ConnectionsHealthCard", () => {
       renderCard();
       await user.click(screen.getByRole("button", { name: "7d" }));
 
-      expect(localStorage.getItem("vaultly:dashboard:health-range")).toBe("7");
-      expect(localStorage.getItem("vaultly:dashboard:duration-range")).toBeNull();
+      expect(localStorage.getItem("restobase:dashboard:health-range")).toBe("7");
+      expect(localStorage.getItem("restobase:dashboard:duration-range")).toBeNull();
     });
   });
 

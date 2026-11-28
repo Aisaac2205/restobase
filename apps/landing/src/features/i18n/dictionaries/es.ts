@@ -4,18 +4,18 @@ export const es: Dictionary = {
   hero: {
     title: 'Respaldos programados para PostgreSQL y MySQL',
     subtitle:
-      'EnVault es una herramienta gratuita y autoalojada para respaldar PostgreSQL y MySQL, con copias programadas en tu propio bucket de Cloudflare R2. Lleva esos datos reales a tus bases de desarrollo y QA sin arriesgar la de producción.',
+      'Restobase es una herramienta gratuita y autoalojada para respaldar PostgreSQL y MySQL, con copias programadas en tu propio bucket de Cloudflare R2. Lleva esos datos reales a tus bases de desarrollo y QA sin arriesgar la de producción.',
     installCta: 'Instalar con Docker',
     docsCta: 'Ver documentación',
     sampleDataBadge: 'Datos de ejemplo',
     screenshotAlt:
-      'Panel de EnVault Management con la tasa de éxito, los respaldos de la semana, cuánto tardó cada uno y la última restauración',
+      'Panel de Restobase con la tasa de éxito, los respaldos de la semana, cuánto tardó cada uno y la última restauración',
   },
   backupProcess: {
     badge: 'Proceso',
     title: '¿Cómo crear una copia de seguridad de PostgreSQL y MySQL?',
     subtitle:
-      'EnVault automatiza el ciclo de vida de tus respaldos en 4 pasos sencillos. Configuras tus credenciales, programas la frecuencia y restauras en entornos seguros con validación previa.',
+      'Restobase automatiza el ciclo de vida de tus respaldos en 4 pasos sencillos. Configuras tus credenciales, programas la frecuencia y restauras en entornos seguros con validación previa.',
     step1Badge: 'Paso 1',
     step1Title: 'Registra tu base de datos',
     step1Desc:
@@ -27,7 +27,7 @@ export const es: Dictionary = {
     step3Badge: 'Paso 3',
     step3Title: 'Almacenamiento directo en Cloudflare R2',
     step3Desc:
-      'Cada copia se transmite mediante streaming directo a tu bucket de Cloudflare R2 o compatible con S3. Los datos nunca se almacenan en el disco del servidor de EnVault y las copias antiguas se depuran solas según tu política de retención.',
+      'Cada copia se transmite mediante streaming directo a tu bucket de Cloudflare R2 o compatible con S3. Los datos nunca se almacenan en el disco del servidor de Restobase y las copias antiguas se depuran solas según tu política de retención.',
     step4Badge: 'Paso 4',
     step4Title: 'Restaura a Dev o QA con simulación previa',
     step4Desc:
@@ -36,7 +36,7 @@ export const es: Dictionary = {
   features: {
     title: 'Copias de seguridad que simplemente funcionan, sin que tengas que estar encima',
     subtitle:
-      'Sin scripts frágiles ni listas de verificación manuales antes de cada restauración. EnVault gestiona el ciclo completo de tus bases de datos para que tu equipo trabaje con tranquilidad.',
+      'Sin scripts frágiles ni listas de verificación manuales antes de cada restauración. Restobase gestiona el ciclo completo de tus bases de datos para que tu equipo trabaje con tranquilidad.',
     feature1Title: 'Copias de seguridad en piloto automático',
     feature1Desc:
       'Elige el horario que quieras, por hora, diario, semanal o a medida, y olvídate del resto. Aunque tengas más de un servidor corriendo, solo uno hace la copia gracias al bloqueo distribuido.',
@@ -58,7 +58,7 @@ export const es: Dictionary = {
     badge: 'Primeros pasos',
     title: '¿Cómo instalar?',
     subtitle:
-      'Despliega EnVault en minutos en tu propia infraestructura, localmente o en la nube. Todo el stack queda bajo tu control.',
+      'Despliega Restobase en minutos en tu propia infraestructura, localmente o en la nube. Todo el stack queda bajo tu control.',
     tabLinux: 'Linux',
     tabWindows: 'Windows',
     tabDocker: 'Docker',
@@ -71,7 +71,7 @@ export const es: Dictionary = {
     sectionBadge: 'Despliegue Rápido',
     title: 'Listo para correr en tu propia infraestructura',
     subtitle:
-      'Despliega EnVault Management en minutos mediante Docker Compose o Railway. Control total sobre tus datos.',
+      'Despliega Restobase en minutos mediante Docker Compose o Railway. Control total sobre tus datos.',
     tabDocker: 'Docker Compose',
     tabApiDump: 'API: Crear Copia',
     tabApiRestore: 'API: Restaurar Base de Datos',

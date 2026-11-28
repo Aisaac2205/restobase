@@ -20,7 +20,7 @@ function signedIn(signedIn: boolean, isPending = false) {
   vi.mocked(authClient.useSession).mockReturnValue({
     data: signedIn
       ? {
-          user: { id: "u1", email: "ana@envault.local", name: "Ana", role: "user" },
+          user: { id: "u1", email: "ana@restobase.local", name: "Ana", role: "user" },
           session: { id: "s1" },
         }
       : null,

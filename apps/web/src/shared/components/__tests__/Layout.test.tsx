@@ -7,7 +7,7 @@ import { APP_SECTIONS } from "@/shared/lib/sections";
 
 const mockUser: AuthUser = {
   id: "1",
-  email: "admin@vaultly.local",
+  email: "admin@restobase.local",
   name: "Admin",
   role: "admin",
 };
@@ -68,7 +68,7 @@ describe("Layout", () => {
     expect(mobileHeader).toHaveClass("bg-bg", "md:hidden");
     expect(mobileHeader).not.toHaveClass("bg-sidebar");
     expect(mobileHeader?.querySelector("img")).toBeNull();
-    expect(mobileHeader).not.toHaveTextContent("EnVault Management");
+    expect(mobileHeader).not.toHaveTextContent("Restobase");
   });
 
   it("puts the menu button on the left and the language and theme toggles on the right of the mobile header", () => {

@@ -4,7 +4,7 @@ import { AnimatedThemeToggler } from "./animated-theme-toggler";
 import { __internalReset } from "@/shared/hooks/useTheme";
 
 beforeEach(() => {
-  localStorage.removeItem("vaultly:theme");
+  localStorage.removeItem("restobase:theme");
   __internalReset();
 });
 

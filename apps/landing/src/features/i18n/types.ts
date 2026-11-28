@@ -1,5 +1,5 @@
 /**
- * Type definitions for internationalization dictionary in EnVault Management
+ * Type definitions for internationalization dictionary in Restobase
  * Strict typing with TypeScript mapped types
  */
 

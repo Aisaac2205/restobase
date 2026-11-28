@@ -43,7 +43,7 @@ export const sseRedisProvider: Provider = {
   provide: SSE_REDIS,
   inject: [ConfigService],
   useFactory: (config: ConfigService): SseRedisClients => ({
-    publisher: createSseRedisClient(config, 'envault-sse-publisher'),
-    subscriber: createSseRedisClient(config, 'envault-sse-subscriber'),
+    publisher: createSseRedisClient(config, 'restobase-sse-publisher'),
+    subscriber: createSseRedisClient(config, 'restobase-sse-subscriber'),
   }),
 };

@@ -6,9 +6,9 @@ import {
 } from "../components/dump-duration/dump-duration-data";
 
 /** Where the dump duration chart keeps its range. */
-export const DURATION_RANGE_KEY = "vaultly:dashboard:duration-range";
+export const DURATION_RANGE_KEY = "restobase:dashboard:duration-range";
 /** Where the Connection status card keeps its window. */
-export const HEALTH_RANGE_KEY = "vaultly:dashboard:health-range";
+export const HEALTH_RANGE_KEY = "restobase:dashboard:health-range";
 
 /**
  * The stored range, when it is one of the quick ranges spelled exactly as this

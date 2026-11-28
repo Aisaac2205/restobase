@@ -12,7 +12,7 @@ export const SNIPPETS: Record<SnippetId, string> = {
   docker: `# docker-compose.yml (repo root)
 services:
   api:
-    image: envault-management-api:0.1.1
+    image: restobase-api:0.1.1
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: envault-management-web:0.1.1
+    image: restobase-web:0.1.1
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -69,7 +69,7 @@ volumes:
   railway: `# Railway: API, Web, Postgres & Redis
 # Reference variables auto-fill these at deploy
 
-# envault-api
+# restobase-api
 DB_HOST=\${{Postgres.PGHOST}}
 DB_PORT=\${{Postgres.PGPORT}}
 DB_NAME=\${{Postgres.PGDATABASE}}
@@ -83,9 +83,9 @@ BETTER_AUTH_URL=https://<web-domain>
 R2_ACCOUNT_ID=<cloudflare-account-id>
 R2_ACCESS_KEY_ID=<r2-access-key-id>
 R2_SECRET_ACCESS_KEY=<r2-secret-key>
-R2_BUCKET_NAME=envault-dumps
+R2_BUCKET_NAME=restobase-dumps
 
-# envault-web
+# restobase-web
 VITE_APP_BASE_URL=https://<public-domain>
 API_UPSTREAM=<api-private-domain>:3000`,
 
