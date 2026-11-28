@@ -367,7 +367,7 @@ describe("StorageByConnectionChart", () => {
       render(<StorageByConnectionChart />);
 
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "No se pudo cargar el almacenamiento por conexión: Error desconocido",
+        "No se pudo cargar el almacenamiento por conexión: Ocurrió un error inesperado. Inténtalo de nuevo.",
       );
     });
   });

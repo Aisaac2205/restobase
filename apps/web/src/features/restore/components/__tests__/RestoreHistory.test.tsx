@@ -98,8 +98,8 @@ describe("RestoreHistory", () => {
 
     const env = within(row).getByText("qa").closest("td") as HTMLElement;
     expect(env).toHaveClass("@max-2xl/table:order-6");
-    expect(within(env).getByText("Ambiente")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByRole("columnheader", { name: "Ambiente" })).toBeInTheDocument();
+    expect(within(env).getByText("Entorno")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("columnheader", { name: "Entorno" })).toBeInTheDocument();
   });
 
   it("keeps the cancel action a 44px target on phones with the same confirmation", async () => {
