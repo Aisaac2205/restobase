@@ -39,6 +39,7 @@ import { DryRunResult, DryRunSnapshot, DryRunDiff, DryRunConnectionInfo } from '
 import { DumpManifest } from '../backup/interfaces/dump-manifest.interface';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { SseService } from '../../shared/sse/sse.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   RestoreIncompatibleError,
   RestoreStrategy,
@@ -99,6 +100,8 @@ export class RestoreService implements OnApplicationBootstrap {
     private readonly restoreQueue?: Queue,
     @Optional()
     private readonly configService?: ConfigService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   /** Limit for the whole restore, from the moment it starts running. */
@@ -275,6 +278,7 @@ export class RestoreService implements OnApplicationBootstrap {
     let ownership: RestoreExecutionOwnership | null = null;
     let leaseRenewalTimer: NodeJS.Timeout | null = null;
     let deadlineTimer: NodeJS.Timeout | null = null;
+    let resolvedTarget: ConnectionEntity | undefined;
     const abortController = new AbortController();
     // Why the signal fired. The message of the job comes from this, never from
     // the error that reached the catch: every step rejects an aborted signal in
@@ -355,6 +359,7 @@ export class RestoreService implements OnApplicationBootstrap {
       const initialTarget = await this.connectionsService.findById(
         dto.targetConnectionId,
       );
+      resolvedTarget = initialTarget;
       const fileKey = await this.resolveSourceFileKey(dto, initialTarget);
 
       if (signal.aborted) {
@@ -486,6 +491,13 @@ export class RestoreService implements OnApplicationBootstrap {
         type: 'completed',
         payload: { jobId, completedAt },
       });
+
+      void this.notificationsService?.notifyRestoreCompleted({
+        jobId,
+        connectionName: targetConnection.name,
+        environment: targetConnection.environment,
+        triggeredBy: _user.email || _user.id,
+      });
     } catch (error) {
       const completedAt = new Date();
       const rawMessage = this.failureMessage(error, abortState.reason);
@@ -506,6 +518,15 @@ export class RestoreService implements OnApplicationBootstrap {
         type: 'failed',
         payload: { jobId, error: errorMessage },
       });
+
+      if (abortState.reason?.kind !== 'cancelled') {
+        void this.notificationsService?.notifyRestoreFailed({
+          jobId,
+          connectionName: resolvedTarget?.name ?? dto.targetConnectionId,
+          environment: resolvedTarget?.environment ?? 'unknown',
+          errorMessage,
+        });
+      }
     } finally {
       this.activeRestores.delete(jobId);
       if (deadlineTimer) {

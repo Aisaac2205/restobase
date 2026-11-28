@@ -13,6 +13,7 @@ import { validationPipeOptions } from './common/pipes/validation-pipe.options';
 import databaseConfig from './config/database.config';
 import r2Config from './config/r2.config';
 import redisConfig from './config/redis.config';
+import resendConfig from './config/resend.config';
 import { envValidationSchema } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
@@ -31,12 +32,13 @@ import { CronjobsModule } from './modules/cronjobs/cronjobs.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { HealthModule } from './health/health.module';
 import { QueueModule } from './modules/queue/queue.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig, r2Config, redisConfig],
+      load: [databaseConfig, r2Config, redisConfig, resendConfig],
       validationSchema: envValidationSchema,
     }),
     ScheduleModule.forRoot(),
@@ -64,6 +66,7 @@ import { QueueModule } from './modules/queue/queue.module';
     MaintenanceModule,
     HealthModule,
     QueueModule,
+    NotificationsModule,
   ],
   providers: [
     // Global rate limit. Per-IP by default; @SkipThrottle() opts out

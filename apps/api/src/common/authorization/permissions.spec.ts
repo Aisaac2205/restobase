@@ -40,6 +40,7 @@ describe('permission map', () => {
       'cleanup',
       'audit',
       'users',
+      'notifications',
     ]);
   });
 });

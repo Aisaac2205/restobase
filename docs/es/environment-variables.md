@@ -178,6 +178,12 @@ R2_SECRET_ACCESS_KEY=
 R2_BUCKET_NAME=restobase-dumps
 R2_PUBLIC_BASE_URL=
 # R2_ENDPOINT=http://minio:9000  # solo stores compatibles con S3; sin setear para Cloudflare R2
+
+# ── Notificaciones por correo con Resend (opcional) ────────────
+# Dejar vacío para operar sin alertas por correo. Ver docs/es/notifications.md.
+# RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxx
+# RESEND_FROM=Restobase <notifications@tudominio.com>
+# APP_URL=https://app.miempresa.com  # Opcional; usa BETTER_AUTH_URL por defecto
 ```
 
 Ver `.env.example` en la raíz para la plantilla completa con todas las claves y comentarios.
