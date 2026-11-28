@@ -1,7 +1,7 @@
 import { envValidationSchema } from './env.validation';
 
 const validEnvironment = {
-  DATABASE_URL: 'postgresql://user:password@localhost:5432/envault',
+  DATABASE_URL: 'postgresql://user:password@localhost:5432/restobase',
   BETTER_AUTH_SECRET: 'a-secure-test-secret',
   BETTER_AUTH_URL: 'http://localhost:3000',
   ENCRYPTION_KEY: 'a'.repeat(64),
@@ -225,7 +225,7 @@ describe('envValidationSchema CORS_ORIGIN', () => {
     '*',
     'http://localhost:5173,*',
     '*.example.com',
-    'https://app.envault.com, *',
+    'https://app.restobase.com, *',
   ])('rejects wildcard origin: %s', (corsOrigin) => {
     const { error } = envValidationSchema.validate({
       ...validEnvironment,
@@ -239,10 +239,10 @@ describe('envValidationSchema CORS_ORIGIN', () => {
   it('accepts explicit comma-separated origins without wildcards', () => {
     const { error, value } = envValidationSchema.validate({
       ...validEnvironment,
-      CORS_ORIGIN: 'http://localhost:5173,https://app.envault.com',
+      CORS_ORIGIN: 'http://localhost:5173,https://app.restobase.com',
     });
 
     expect(error).toBeUndefined();
-    expect(value.CORS_ORIGIN).toBe('http://localhost:5173,https://app.envault.com');
+    expect(value.CORS_ORIGIN).toBe('http://localhost:5173,https://app.restobase.com');
   });
 });

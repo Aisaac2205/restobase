@@ -77,7 +77,7 @@ describe('BackupService', () => {
 
   const mockUser = {
     id: 'user-1',
-    email: 'admin@vaultly.local',
+    email: 'admin@restobase.local',
     name: 'Admin',
     role: 'admin',
   };

@@ -132,7 +132,7 @@ describe('validatePassword', () => {
       'Contraseña123456',
       'ｐａｓｓｗｏｒｄ１２３４',
       'let me in 123456',
-      'Envault2024!!!!',
+      'Restobase2024!!!!',
     ])('rejects %j', (password) => {
       expectRejected(password, 'common_password');
     });

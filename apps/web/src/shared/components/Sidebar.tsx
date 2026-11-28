@@ -197,7 +197,7 @@ export function SidebarContent({
       <SidebarHeader>
         <img
           src="/logo.svg"
-          alt="EnVault Management"
+          alt="Restobase"
           className="h-4.5 w-auto object-contain invert dark:invert-0 transition-[filter] duration-200"
         />
       </SidebarHeader>

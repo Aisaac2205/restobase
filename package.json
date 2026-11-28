@@ -1,5 +1,5 @@
 {
-  "name": "vaultly-control",
+  "name": "restobase",
   "version": "0.0.0",
   "private": true,
   "license": "FSL-1.1-ALv2",
@@ -21,15 +21,15 @@
     "docker:db": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up db",
     "docker:db:test": "docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile test up db db-test-pg db-test-mysql",
     "docker:prod": "docker compose -f docker-compose.yml -f docker-compose.build.yml up --build",
-    "docker:e2e": "docker compose -p envault-e2e --env-file .env.e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait --wait-timeout 300",
-    "docker:e2e:down": "docker compose -p envault-e2e --env-file .env.e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v --remove-orphans",
-    "e2e:install": "pnpm --filter @vaultly-control/e2e exec playwright install chromium",
-    "test:e2e": "pnpm --filter @vaultly-control/e2e run test:e2e",
-    "test:e2e:evidence": "pnpm --filter @vaultly-control/e2e run test:e2e:evidence",
-    "test:e2e:evidence:report": "pnpm --filter @vaultly-control/e2e run test:e2e:evidence:report",
-    "test:e2e:perf": "pnpm --filter @vaultly-control/e2e run test:e2e:perf",
-    "test:e2e:perf:unit": "pnpm --filter @vaultly-control/e2e run test:e2e:perf:unit",
-    "test:e2e:report": "pnpm --filter @vaultly-control/e2e run test:e2e:report"
+    "docker:e2e": "docker compose -p restobase-e2e --env-file .env.e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait --wait-timeout 300",
+    "docker:e2e:down": "docker compose -p restobase-e2e --env-file .env.e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v --remove-orphans",
+    "e2e:install": "pnpm --filter @restobase/e2e exec playwright install chromium",
+    "test:e2e": "pnpm --filter @restobase/e2e run test:e2e",
+    "test:e2e:evidence": "pnpm --filter @restobase/e2e run test:e2e:evidence",
+    "test:e2e:evidence:report": "pnpm --filter @restobase/e2e run test:e2e:evidence:report",
+    "test:e2e:perf": "pnpm --filter @restobase/e2e run test:e2e:perf",
+    "test:e2e:perf:unit": "pnpm --filter @restobase/e2e run test:e2e:perf:unit",
+    "test:e2e:report": "pnpm --filter @restobase/e2e run test:e2e:report"
   },
   "devDependencies": {
     "@semantic-release/commit-analyzer": "^13.0.1",

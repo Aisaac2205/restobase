@@ -2,7 +2,7 @@
 
 // Vendored from the @bklit registry (ui.bklit.com/r/heatmap-chart.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
-// Copied verbatim except for two props, tagged "envault:" below: `formatLabel` may return a node
+// Copied verbatim except for two props, tagged "restobase:" below: `formatLabel` may return a node
 // and `formatHeader` replaces the English date header.
 
 import { memo, type ReactNode, useMemo } from "react";
@@ -24,10 +24,10 @@ import {
 } from "./heatmap-utils";
 
 export interface HeatmapTooltipProps {
-  /** Custom contribution line (bottom section). Default: `N contribution(s)`. envault: may return a node. */
+  /** Custom contribution line (bottom section). Default: `N contribution(s)`. restobase: may return a node. */
   formatLabel?: (count: number, date: Date) => ReactNode;
   /**
-   * envault: the header of the panel for a date, in the language of the page.
+   * restobase: the header of the panel for a date, in the language of the page.
    * Default: the registry's English `January 20th 2026` with the weekday under it.
    */
   formatHeader?: (date: Date) => ReactNode;

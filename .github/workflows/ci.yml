@@ -1,4 +1,4 @@
-name: Release Vaultly Control
+name: Release Restobase
 
 on:
   push:
@@ -11,6 +11,7 @@ permissions:
   contents: read
 
 jobs:
+  # Stage 1: Fast static & security checks (parallel)
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -35,7 +36,6 @@ jobs:
 
   typecheck:
     name: Typecheck
-    needs: [lint]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -56,9 +56,32 @@ jobs:
       - name: Run typecheck
         run: pnpm run typecheck
 
+  audit:
+    name: Production dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit production dependencies
+        run: pnpm run audit:production
+
+  # Stage 2: Verification (parallel after static checks pass)
   test:
     name: Test
-    needs: [typecheck]
+    needs: [lint, typecheck]
     runs-on: ubuntu-latest
     services:
       db-test-pg:
@@ -100,7 +123,7 @@ jobs:
 
   build:
     name: Build
-    needs: [test]
+    needs: [lint, typecheck]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -121,32 +144,10 @@ jobs:
       - name: Run build
         run: pnpm run build
 
-  audit:
-    name: Production dependency audit
-    needs: [lint]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Audit production dependencies
-        run: pnpm run audit:production
-
+  # Stage 3: Release (main only, after all verification and security checks pass)
   release:
     name: "Semantic Release"
-    needs: [build, audit]
+    needs: [test, build, audit]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

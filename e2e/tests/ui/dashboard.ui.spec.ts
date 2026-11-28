@@ -129,7 +129,7 @@ test.describe('dashboard of an empty system', () => {
     const dashboard = new DashboardPage(page);
     await dashboard.goto();
 
-    await expect(page.getByRole('heading', { name: 'Welcome to EnVault Management' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome to Restobase' })).toBeVisible();
     // Nothing finished, so there is no rate or duration to show, and no restore ran.
     await expect(dashboard.kpiValue('Success rate last 30 days')).toHaveText('—');
     await expect(dashboard.kpiValue('Backups last 7 days')).toHaveText('0');

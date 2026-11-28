@@ -1,4 +1,4 @@
-# Conventions — EnVault Management
+# Conventions — Restobase
 
 > 🇪🇸 Versión en español: [../es/conventions.md](../es/conventions.md)
 

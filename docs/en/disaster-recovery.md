@@ -2,7 +2,7 @@
 
 > 🇪🇸 Versión en español: [../es/disaster-recovery.md](../es/disaster-recovery.md)
 
-This runbook establishes the official operating procedure for rebuilding the EnVault Management platform and recovering access to managed databases during catastrophic infrastructure incidents.
+This runbook establishes the official operating procedure for rebuilding the Restobase platform and recovering access to managed databases during catastrophic infrastructure incidents.
 
 ---
 
@@ -12,7 +12,7 @@ The following operational metrics define service recovery thresholds:
 
 | Component | RPO (Recovery Point Objective) | RTO (Recovery Time Objective) | Strategy |
 |---|---|---|---|
-| **Control Database (`envault`)** | 1 hour (with WAL archiving) or 24 hours (with daily dump) | 30 minutes | Restore from offsite dump or replay WAL archives |
+| **Control Database (`restobase`)** | 1 hour (with WAL archiving) or 24 hours (with daily dump) | 30 minutes | Restore from offsite dump or replay WAL archives |
 | **Managed Databases (PostgreSQL / MySQL)** | Determined by the configured cronjob schedule in R2 | 15 to 45 minutes (depending on dump volume) | Download from R2, verify SHA-256 digest, and transactional restore |
 | **API and Web Containers** | 0 minutes (stateless containers) | 10 minutes | Redeploy container images |
 
@@ -23,7 +23,7 @@ The following operational metrics define service recovery thresholds:
 To reconstruct the platform from bare metal, operations teams must store the following secrets in an external credential vault:
 
 1. **`ENCRYPTION_KEY`**
-   A 64-character hexadecimal string (32 bytes). EnVault uses this key with AES-256-GCM to encrypt and decrypt database credentials in the `connections` table. If this key is lost or altered, stored credentials cannot be decrypted, leaving managed connections unrecoverable.
+   A 64-character hexadecimal string (32 bytes). Restobase uses this key with AES-256-GCM to encrypt and decrypt database credentials in the `connections` table. If this key is lost or altered, stored credentials cannot be decrypted, leaving managed connections unrecoverable.
 2. **`BETTER_AUTH_SECRET`**
    Secret key used to sign user authentication cookies and session tokens.
 3. **Cloudflare R2 Credentials**
@@ -37,15 +37,15 @@ Store these values in a hardened enterprise password manager (such as 1Password,
 
 ## 3. Cold Bootstrap Procedure
 
-Follow these sequential steps when standing up a fresh EnVault deployment after complete loss of prior compute resources:
+Follow these sequential steps when standing up a fresh Restobase deployment after complete loss of prior compute resources:
 
 ### Step 1. Provision the Control Database
 Provision a clean PostgreSQL instance running version 16 or newer. Create a dedicated database and user with privileges to create tables and schemas:
 
 ```sql
-CREATE DATABASE envault;
-CREATE USER envault_user WITH ENCRYPTED PASSWORD 'secure_password';
-GRANT ALL PRIVILEGES ON DATABASE envault TO envault_user;
+CREATE DATABASE restobase;
+CREATE USER restobase_user WITH ENCRYPTED PASSWORD 'secure_password';
+GRANT ALL PRIVILEGES ON DATABASE restobase TO restobase_user;
 ```
 
 ### Step 2. Configure Environment Variables
@@ -54,13 +54,13 @@ Create the production environment file by injecting the vaulted secrets. Ensure 
 ```bash
 NODE_ENV=production
 PORT=3000
-DATABASE_URL=postgresql://envault_user:secure_password@db.internal:5432/envault
+DATABASE_URL=postgresql://restobase_user:secure_password@db.internal:5432/restobase
 ENCRYPTION_KEY=pre_vaulted_64_character_hexadecimal_string
 BETTER_AUTH_SECRET=pre_vaulted_authentication_secret
-BETTER_AUTH_URL=https://api.envault.example.com
-BETTER_AUTH_ADMIN_EMAIL=admin@envault.example.com
+BETTER_AUTH_URL=https://api.restobase.example.com
+BETTER_AUTH_ADMIN_EMAIL=admin@restobase.example.com
 BETTER_AUTH_ADMIN_PASSWORD=temporary_initial_password
-CORS_ORIGIN=https://app.envault.example.com
+CORS_ORIGIN=https://app.restobase.example.com
 R2_ACCOUNT_ID=cloudflare_account_id
 R2_ACCESS_KEY_ID=r2_access_key
 R2_SECRET_ACCESS_KEY=r2_secret_key
@@ -74,17 +74,17 @@ Deploy the API container. Upon boot, NestJS runs TypeORM migrations, applying `I
 
 ```bash
 docker run -d \
-  --name envault-api \
+  --name restobase-api \
   --restart unless-stopped \
   -p 3000:3000 \
   --env-file .env \
-  envault-management-api:latest
+  restobase-api:latest
 ```
 
 Check the startup logs to ensure migrations completed cleanly:
 
 ```bash
-docker logs envault-api
+docker logs restobase-api
 ```
 
 ### Step 4. Deploy the Web Application
@@ -92,12 +92,12 @@ Start the web container, pointing the proxy configuration to the API backend usi
 
 ```bash
 docker run -d \
-  --name envault-web \
+  --name restobase-web \
   --restart unless-stopped \
   -p 80:80 \
   -e API_UPSTREAM=api.internal:3000 \
   -e CSP_HEADER_NAME=Content-Security-Policy \
-  envault-management-web:latest
+  restobase-web:latest
 ```
 
 ### Step 5. Verify System Health
@@ -114,14 +114,14 @@ The endpoint must return an HTTP 200 response with status confirmations for the 
 ## 4. Disaster Recovery Scenarios
 
 ### Scenario A. Recovering the Control Database from an Offsite Backup
-When a recent offsite dump of the `envault` control database is available:
+When a recent offsite dump of the `restobase` control database is available:
 
-1. Temporarily stop the `envault-api` container.
+1. Temporarily stop the `restobase-api` container.
 2. Restore the dump into the clean control database:
    ```bash
-   pg_restore -h db.internal -p 5432 -U envault_user -d envault --clean --if-exists offsite_control_backup.dump
+   pg_restore -h db.internal -p 5432 -U restobase_user -d restobase --clean --if-exists offsite_control_backup.dump
    ```
-3. Restart `envault-api`.
+3. Restart `restobase-api`.
 4. Log in to the web interface and confirm that connections and scheduled cronjobs appear properly.
 
 ### Scenario B. Forensic Reconstruction Directly from Cloudflare R2
@@ -152,16 +152,16 @@ To reconstruct operations:
      }
    }
    ```
-3. Re-register the database connection in EnVault using the matching database engine and database name found in the manifest.
+3. Re-register the database connection in Restobase using the matching database engine and database name found in the manifest.
 4. Navigate to the restore module, select the matching dump from R2, and restore it into a non-production target to validate data consistency.
 
 ### Scenario C. Restoring a Failed Managed Database
 When a production or staging database experiences corruption or accidental loss:
 
-1. Sign in to EnVault Management as an administrator.
+1. Sign in to Restobase as an administrator.
 2. Open the Restore section and locate the latest completed dump for the target connection.
 3. Choose a verified non-production target (DEV or SQA). Direct restores to production connections are blocked by design.
-4. EnVault downloads the dump, computes its cryptographic SHA-256 digest in flight, verifies it against the recorded manifest digest, and executes the structural preflight check before modifying the target database.
+4. Restobase downloads the dump, computes its cryptographic SHA-256 digest in flight, verifies it against the recorded manifest digest, and executes the structural preflight check before modifying the target database.
 5. After validation in the non-production environment, coordinate with application owners to execute the planned cutover.
 
 ---

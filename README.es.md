@@ -1,4 +1,4 @@
-# EnVault Management
+# Restobase
 
 > 🇬🇧 English version: [README.md](README.md)
 
@@ -6,15 +6,15 @@
 
 Respaldos programados en su propio bucket de Cloudflare R2, simulación antes de restaurar y producción bloqueada como destino.
 
-EnVault es una aplicación web autoalojada, con licencia [Fair Source](#licencia), para PostgreSQL y MySQL. Respalda sus bases de datos de producción en Cloudflare R2 y restaura esos volcados en sus bases de desarrollo y QA. Las conexiones etiquetadas como PROD se pueden respaldar, pero se rechazan como destino de una restauración.
+Restobase es una aplicación web autoalojada, con licencia [Fair Source](#licencia), para PostgreSQL y MySQL. Respalda sus bases de datos de producción en Cloudflare R2 y restaura esos volcados en sus bases de desarrollo y QA. Las conexiones etiquetadas como PROD se pueden respaldar, pero se rechazan como destino de una restauración.
 
-![Servicios de EnVault: envault-web, envault-api, PostgreSQL, Redis y BullMQ](docs/assets/architecture-preview.png)
+![Servicios de Restobase: restobase-web, restobase-api, PostgreSQL, Redis y Cloudflare R2 / S3](docs/assets/architecture-preview.webp)
 
-![Restauración de un respaldo de PROD en una base de DEV con EnVault: se eligen el volcado y el destino, se revisa la simulación previa, se escribe el nombre del destino para confirmar y se sigue la restauración hasta que termina](docs/assets/restore-flow.gif)
+![Restauración de un respaldo de PROD en una base de DEV con Restobase: se eligen el volcado y el destino, se revisa la simulación previa, se escribe el nombre del destino para confirmar y se sigue la restauración hasta que termina](docs/assets/restore-flow.gif)
 
 ---
 
-## Por qué EnVault
+## Por qué Restobase
 
 Cargar datos reales en desarrollo y QA debería ser una tarea rutinaria. En hosting de bajo costo, muchas veces no lo es:
 
@@ -22,7 +22,7 @@ Cargar datos reales en desarrollo y QA debería ser una tarea rutinaria. En host
 - **La recuperación a un punto en el tiempo es costosa.** El [complemento PITR de Supabase](https://supabase.com/docs/guides/platform/backups) parte de unos 100 USD al mes, además del plan Pro.
 - **Los accidentes ocurren.** Cargar un volcado sobre la base equivocada, o eliminar una base por error, es fácil cuando se ejecutan `pg_restore` o `mysql` a mano.
 
-EnVault reúne en un solo lugar los volcados programados de producción y su carga en desarrollo y QA, con salvaguardas alrededor de producción.
+Restobase reúne en un solo lugar los volcados programados de producción y su carga en desarrollo y QA, con salvaguardas alrededor de producción.
 
 > Los precios y límites de los planes se revisaron en octubre de 2026. Consulte la página de cada proveedor para conocer las condiciones vigentes.
 
@@ -43,7 +43,7 @@ EnVault reúne en un solo lugar los volcados programados de producción y su car
 
 - Restaure cualquier volcado en una conexión QA o DEV del mismo motor.
 - Ejecute primero una simulación opcional (dry run). Compara las tablas y la cantidad estimada de filas del volcado con las del destino, sin cambiar nada.
-- Antes de tocar el destino, EnVault:
+- Antes de tocar el destino, Restobase:
   - descarga el volcado a un área de staging, tras comprobar el espacio libre en disco;
   - compara el SHA-256 del volcado con el digest registrado, cuando existe uno;
   - rechaza las restauraciones que no pueden funcionar, como un volcado de PostgreSQL 17 en un servidor PostgreSQL 16.
@@ -73,13 +73,13 @@ EnVault reúne en un solo lugar los volcados programados de producción y su car
 - **Agencias pequeñas** que quieren un solo lugar para ver los respaldos y restauraciones de todos sus clientes.
 - **Equipos** cuyos respaldos de plataforma no pueden restaurar producción en otro entorno.
 
-> Empresas, freelancers y agencias pueden usar EnVault, incluso en trabajos para clientes. Ofrecerlo como un producto o servicio comercial competidor, como un SaaS alojado, requiere permiso. Consulte [Licencia](#licencia).
+> Empresas, freelancers y agencias pueden usar Restobase, incluso en trabajos para clientes. Ofrecerlo como un producto o servicio comercial competidor, como un SaaS alojado, requiere permiso. Consulte [Licencia](#licencia).
 
 ---
 
 ## Cuándo usar otra herramienta
 
-EnVault se enfoca en una tarea: llevar datos de producción a desarrollo y QA de forma segura. Genera volcados lógicos (`pg_dump`, `mysqldump`) y no ofrece recuperación a un punto en el tiempo.
+Restobase se enfoca en una tarea: llevar datos de producción a desarrollo y QA de forma segura. Genera volcados lógicos (`pg_dump`, `mysqldump`) y no ofrece recuperación a un punto en el tiempo.
 
 | Si necesita | Considere |
 | ----------- | --------- |
@@ -90,7 +90,7 @@ EnVault se enfoca en una tarea: llevar datos de producción a desarrollo y QA de
 
 ## Ejemplo de costos
 
-El autor opera EnVault por unos **5 USD al mes**:
+El autor opera Restobase por unos **5 USD al mes**:
 
 | Elemento | Configuración |
 | -------- | ------------- |
@@ -108,14 +108,14 @@ Es una configuración real, no una garantía. Su costo depende del tamaño de la
 
 - **Para ejecutarlo:** Docker y Docker Compose, un bucket de Cloudflare R2 y un token de API de R2.
 - **Para desarrollarlo:** Node.js 22 (22.23.4 o posterior) y pnpm 10.
-- **Base de datos de control** (el estado propio de EnVault: conexiones, auditoría, horarios, metadatos de los volcados): PostgreSQL 16 o posterior. No se admiten otros motores, y la [configuración de TypeORM](apps/api/src/config/database.config.ts) es exclusiva de PostgreSQL. El stack de Compose la provee, junto con Redis 7.
+- **Base de datos de control** (el estado propio de Restobase: conexiones, auditoría, horarios, metadatos de los volcados): PostgreSQL 16 o posterior. No se admiten otros motores, y la [configuración de TypeORM](apps/api/src/config/database.config.ts) es exclusiva de PostgreSQL. El stack de Compose la provee, junto con Redis 7.
 - **Bases de datos que se respaldan:** PostgreSQL o MySQL. Consulte [conexión a bases de datos en la nube](docs/es/connecting-cloud-databases.md) y [conexión a bases de datos on-premise](docs/es/connecting-on-premise-databases.md).
 
 ### Configurar
 
 ```bash
-git clone https://github.com/Aisaac2205/envault
-cd envault
+git clone https://github.com/Aisaac2205/restobase
+cd restobase
 cp .env.example .env
 ```
 
@@ -152,9 +152,9 @@ Para hot reload dentro de contenedores, use `pnpm docker:dev`, o `pnpm docker:de
 
 ## Seguridad en resumen
 
-- **Las conexiones PROD están bloqueadas.** No se pueden editar desde la API, y ninguna conexión se puede reclasificar hacia o desde PROD. Eliminar una requiere su nombre exacto y la contraseña actual del administrador; tras 5 contraseñas incorrectas en 15 minutos, los intentos siguientes se rechazan durante un tiempo. Una eliminación solo borra el registro de EnVault y nunca toca la base de datos.
+- **Las conexiones PROD están bloqueadas.** No se pueden editar desde la API, y ninguna conexión se puede reclasificar hacia o desde PROD. Eliminar una requiere su nombre exacto y la contraseña actual del administrador; tras 5 contraseñas incorrectas en 15 minutos, los intentos siguientes se rechazan durante un tiempo. Una eliminación solo borra el registro de Restobase y nunca toca la base de datos.
 - **PROD se rechaza como destino de restauración** al solicitar la restauración, al admitirla en la cola y otra vez en el worker, justo antes de escribir.
-- **EnVault confía en la etiqueta.** Todavía no detecta una conexión DEV o QA que apunte al mismo servidor y base de datos que una PROD. Una verificación del destino físico está en la [hoja de ruta](#hoja-de-ruta).
+- **Restobase confía en la etiqueta.** Todavía no detecta una conexión DEV o QA que apunte al mismo servidor y base de datos que una PROD. Una verificación del destino físico está en la [hoja de ruta](#hoja-de-ruta).
 - **La integridad del volcado se verifica cuando es posible.** El SHA-256 de cada volcado se compara al restaurar. Si ni el registro del trabajo ni el manifiesto tienen un digest, la restauración hoy se ejecuta sin esa comparación.
 - **Las credenciales se cifran en reposo** con AES-256-GCM y la API nunca las devuelve.
 - **El acceso se deniega por defecto.** Las sesiones por cookie (`httpOnly`) se validan contra la base de datos en cada solicitud, y un único mapa de permisos aplicado por la API decide quién puede usar qué. Las contraseñas nuevas requieren al menos 12 caracteres y se rechazan si son comunes o triviales.
@@ -199,7 +199,7 @@ Detalles completos, con referencias al código: [modelo de seguridad](docs/es/se
 ### Estructura del monorepo
 
 ```
-envault/
+restobase/
 ├── apps/
 │   ├── api/                   # NestJS, monolito modular          :3000
 │   ├── web/                   # React + Vite, vertical slices     :5173 (dev) / :80 (contenedor)
@@ -241,8 +241,8 @@ El monorepo usa **pnpm workspaces** sin Turborepo ni Nx. Workspaces: `apps/*` y 
 Por workspace:
 
 ```bash
-pnpm --filter @vaultly-control/api dev
-pnpm --filter @vaultly-control/web build
+pnpm --filter @restobase/api dev
+pnpm --filter @restobase/web build
 ```
 
 ### Enlaces rápidos para DevOps
@@ -312,4 +312,4 @@ pnpm --filter @vaultly-control/web build
 ## Licencia
 
 - **Plataforma principal (`apps/api`, `apps/web`, `e2e` y el workspace raíz)**: licenciada bajo la [Functional Source License 1.1, Apache 2.0 Future License (FSL-1.1-ALv2)](LICENSE.md), una licencia Fair Source. Puede usarla, modificarla y autoalojarla, incluso dentro de una empresa y en trabajos para clientes. No puede ofrecerla, ni ofrecer un producto o servicio sustancialmente similar, a terceros como producto o servicio comercial (por ejemplo, un SaaS alojado) sin permiso. Cada versión queda disponible bajo la Apache License 2.0 dos años después de su publicación.
-- **Landing page y marca (`apps/landing`, nombre y logos de EnVault)**: **Todos los derechos reservados**. Código propietario exclusivo; queda prohibida su copia, clonación o publicación en hosting público. Ver [`apps/landing/LICENSE.md`](apps/landing/LICENSE.md).
+- **Landing page y marca (`apps/landing`, nombre y logos de Restobase)**: **Todos los derechos reservados**. Código propietario exclusivo; queda prohibida su copia, clonación o publicación en hosting público. Ver [`apps/landing/LICENSE.md`](apps/landing/LICENSE.md).

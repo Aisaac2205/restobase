@@ -6,11 +6,11 @@
 #
 # `pull_policy: build` rebuilds on every `up` (BuildKit reuses unchanged
 # layers) and never pulls. The local image names keep a source build from
-# taking the published ghcr.io/aisaac2205/envault-* tags.
+# taking the published ghcr.io/aisaac2205/restobase-* tags.
 
 services:
   api:
-    image: envault-management-api:local
+    image: restobase-api:local
     pull_policy: build
     build:
       context: .
@@ -23,7 +23,7 @@ services:
       #   POSTGRES_CLIENT_VERSIONS: "16 17 18"
 
   web:
-    image: envault-management-web:local
+    image: restobase-web:local
     pull_policy: build
     build:
       context: .

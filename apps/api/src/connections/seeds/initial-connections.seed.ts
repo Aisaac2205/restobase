@@ -89,9 +89,9 @@ async function bootstrap(): Promise<void> {
     type: 'postgres',
     host: process.env.DB_HOST ?? 'localhost',
     port: parseInt(process.env.DB_PORT ?? '5432', 10),
-    database: process.env.DB_NAME ?? 'vaultly_control',
-    username: process.env.DB_USER ?? 'vaultly_control',
-    password: process.env.DB_PASSWORD ?? 'vaultly_control',
+    database: process.env.DB_NAME ?? 'restobase',
+    username: process.env.DB_USER ?? 'restobase',
+    password: process.env.DB_PASSWORD ?? 'restobase',
     entities: [ConnectionEntity],
     synchronize: false,
   });

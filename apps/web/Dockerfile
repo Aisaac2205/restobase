@@ -31,7 +31,7 @@ COPY apps/web/src ./apps/web/src
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 
-RUN pnpm --filter @vaultly-control/web build
+RUN pnpm --filter @restobase/web build
 
 # ── Stage 4: Production (nginx) ────────────────────────────────
 # Mainline nginx on Alpine (the image `nginx:alpine` pointed to), pinned by tag

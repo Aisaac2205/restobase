@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EnVault Management — Sandbox Restore Drill
+# Restobase — Sandbox Restore Drill
 #
 # Simulates and verifies the full disaster recovery restore pipeline against
 # isolated test containers (db-test-pg or db-test-mysql) defined in
@@ -56,13 +56,13 @@ trap cleanup EXIT
 # ------------------------------------------------------------------------------
 check_postgres_container() {
   log_info "Checking PostgreSQL sandbox container on port ${PG_PORT}..."
-  if ! docker ps --filter "name=envault-management-test-pg" --format "{{.Status}}" | grep -q "Up"; then
+  if ! docker ps --filter "name=restobase-test-pg" --format "{{.Status}}" | grep -q "Up"; then
     log_info "Starting sandbox containers via docker compose..."
     docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile test up -d db-test-pg
   fi
 
   local attempts=0
-  until docker exec envault-management-test-pg pg_isready -U "${PG_USER}" -d "${PG_DB}" > /dev/null 2>&1 || [[ $attempts -ge 15 ]]; do
+  until docker exec restobase-test-pg pg_isready -U "${PG_USER}" -d "${PG_DB}" > /dev/null 2>&1 || [[ $attempts -ge 15 ]]; do
     attempts=$((attempts + 1))
     sleep 1
   done
@@ -80,7 +80,7 @@ check_postgres_container() {
 run_postgres_drill() {
   check_postgres_container
 
-  DRILL_TEMP_DIR="$(mktemp -d -t envault-drill-XXXXXX)"
+  DRILL_TEMP_DIR="$(mktemp -d -t restobase-drill-XXXXXX)"
   local dump_file="${DRILL_TEMP_DIR}/drill.dump"
   local manifest_file="${DRILL_TEMP_DIR}/drill.manifest.json"
 
@@ -92,7 +92,7 @@ run_postgres_drill() {
     fi
   else
     log_info "Generating synthetic dataset and dump for baseline drill..."
-    docker exec -i envault-management-test-pg psql -U "${PG_USER}" -d "${PG_DB}" << 'EOSQL'
+    docker exec -i restobase-test-pg psql -U "${PG_USER}" -d "${PG_DB}" << 'EOSQL'
       DROP TABLE IF EXISTS drill_audit_log CASCADE;
       DROP TABLE IF EXISTS drill_customers CASCADE;
 
@@ -121,13 +121,13 @@ EOSQL
 
     log_info "Capturing source snapshot metadata..."
     local customer_rows
-    customer_rows=$(docker exec envault-management-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_customers;")
+    customer_rows=$(docker exec restobase-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_customers;")
     local audit_rows
-    audit_rows=$(docker exec envault-management-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_audit_log;")
+    audit_rows=$(docker exec restobase-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_audit_log;")
     local total_rows=$((customer_rows + audit_rows))
 
     log_info "Streaming pg_dump (-F c) to staging..."
-    docker exec envault-management-test-pg pg_dump -U "${PG_USER}" -d "${PG_DB}" -F c --no-password -t drill_customers -t drill_audit_log > "${dump_file}"
+    docker exec restobase-test-pg pg_dump -U "${PG_USER}" -d "${PG_DB}" -F c --no-password -t drill_customers -t drill_audit_log > "${dump_file}"
 
     local dump_bytes
     dump_bytes=$(wc -c < "${dump_file}" | tr -d ' ')
@@ -178,7 +178,7 @@ EOF
 
   # Step B: Structural TOC Preflight check
   log_info "Step B: Running structural TOC preflight check (pg_restore -l)..."
-  if ! docker exec -i envault-management-test-pg pg_restore -l < "${dump_file}" > "${DRILL_TEMP_DIR}/toc.txt"; then
+  if ! docker exec -i restobase-test-pg pg_restore -l < "${dump_file}" > "${DRILL_TEMP_DIR}/toc.txt"; then
     log_fail "Structural preflight check failed. The dump file is corrupt or truncated."
     exit 1
   fi
@@ -188,7 +188,7 @@ EOF
 
   # Step C: Execution of single-transaction restore
   log_info "Step C: Executing restore into sandbox with production flags (--single-transaction)..."
-  docker exec -i envault-management-test-pg pg_restore \
+  docker exec -i restobase-test-pg pg_restore \
     -U "${PG_USER}" \
     -d "${PG_DB}" \
     --no-owner \
@@ -201,9 +201,9 @@ EOF
   # Step D: Integrity verification against source snapshot
   log_info "Step D: Verifying post-restore table and row counts..."
   local restored_customers
-  restored_customers=$(docker exec envault-management-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_customers;")
+  restored_customers=$(docker exec restobase-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_customers;")
   local restored_audit
-  restored_audit=$(docker exec envault-management-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_audit_log;")
+  restored_audit=$(docker exec restobase-test-pg psql -U "${PG_USER}" -d "${PG_DB}" -t -A -c "SELECT count(*) FROM drill_audit_log;")
   local restored_total=$((restored_customers + restored_audit))
 
   log_info "Restored records: ${restored_customers} customers, ${restored_audit} audit rows (Total: ${restored_total})"
@@ -230,7 +230,7 @@ case "${ENGINE}" in
   mysql)
     log_info "MySQL drill selected. Target port: 3306"
     log_info "Validating MySQL container status..."
-    if ! docker ps --filter "name=envault-management-test-mysql" --format "{{.Status}}" | grep -q "Up"; then
+    if ! docker ps --filter "name=restobase-test-mysql" --format "{{.Status}}" | grep -q "Up"; then
       docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile test up -d db-test-mysql
     fi
     log_pass "MySQL container ready for drill"

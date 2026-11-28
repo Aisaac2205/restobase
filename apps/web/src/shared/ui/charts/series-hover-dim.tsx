@@ -10,7 +10,7 @@ interface SeriesHoverDimProps {
   enabled?: boolean;
   /**
    * Dim on chart hover and brush drags. Default: true. `false` keeps only the
-   * legend emphasis. (envault: added on top of the vendored bklit source.)
+   * legend emphasis. (restobase: added on top of the vendored bklit source.)
    */
   dimOnChartHover?: boolean;
   /** Opacity to fade to while the chart is being hovered. */
@@ -37,7 +37,7 @@ export function SeriesHoverDim({
   enabled = true,
   dimOnChartHover = true,
   dimOpacity = 0.5,
-  // envault: 0.2 s, not 0.4 s. A legend click should answer at once.
+  // restobase: 0.2 s, not 0.4 s. A legend click should answer at once.
   durationSec = 0.2,
   seriesIndex,
   children,
@@ -50,7 +50,7 @@ export function SeriesHoverDim({
     seriesIndex !== undefined &&
     legendHoveredIndex !== seriesIndex;
   const reducedMotion = useReducedMotion();
-  // envault: `enabled` turns every dim off. A chart can keep the legend dim
+  // restobase: `enabled` turns every dim off. A chart can keep the legend dim
   // without the chart hover dim through `dimOnChartHover={false}`.
   const opacity =
     enabled && ((dimOnChartHover && isChartHovering) || isLegendDimmed)

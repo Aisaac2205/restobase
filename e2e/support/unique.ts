@@ -11,7 +11,7 @@ export function uniqueName(label: string): string {
 }
 
 export function uniqueEmail(label: string): string {
-  return `${uniqueName(label)}@envault.local`;
+  return `${uniqueName(label)}@restobase.local`;
 }
 
 const issuedClientIps = new Set<string>();

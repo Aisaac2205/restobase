@@ -48,7 +48,7 @@ describe("useAuth", () => {
     clearSessionRejected();
     vi.mocked(authClient.useSession).mockReturnValue({
       data: {
-        user: { id: "u1", email: "ana@envault.local", name: "Ana", role: "admin" },
+        user: { id: "u1", email: "ana@restobase.local", name: "Ana", role: "admin" },
         session: { id: "s1" },
       },
       isPending: false,

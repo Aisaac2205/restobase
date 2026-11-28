@@ -1,6 +1,6 @@
 // Vendored from the @bklit registry (ui.bklit.com/r/heatmap-chart.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
-// Copied verbatim except for one function, tagged "envault:" below: the month a column is named
+// Copied verbatim except for one function, tagged "restobase:" below: the month a column is named
 // after ignores its hidden days.
 
 import type { HeatmapLevelStyles } from "./heatmap-colors";
@@ -153,7 +153,7 @@ export function resolveHeatmapWeekRange(
 export function getHeatmapColumnMonthAnchor(
   column: HeatmapColumn
 ): Date | null {
-  // envault: a hidden day is outside the range, so it does not name the month (the last
+  // restobase: a hidden day is outside the range, so it does not name the month (the last
   // week of a window that ends on the 28th would otherwise be labelled with the next month).
   const shown = column.bins.filter((bin) => !bin.hidden);
   for (const bin of shown) {

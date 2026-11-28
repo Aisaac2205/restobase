@@ -2,7 +2,7 @@
 
 > 🇪🇸 Versión en español: [../es/devops-runbook.md](../es/devops-runbook.md)
 
-Operational guide for running EnVault Management in production. Covers what to monitor, what to back up, how to rotate, how to respond to common incidents. Lean toward "do this on day one, you'll thank yourself on day ninety".
+Operational guide for running Restobase in production. Covers what to monitor, what to back up, how to rotate, how to respond to common incidents. Lean toward "do this on day one, you'll thank yourself on day ninety".
 
 ---
 
@@ -12,16 +12,16 @@ Before flipping the switch on a production deployment, confirm:
 
 ### Infrastructure
 
-- [ ] EnVault Management API and Web are running on a single replica each (multi-replica breaks the scheduler — see [scheduler-architecture.md](scheduler-architecture.md))
+- [ ] Restobase API and Web are running on a single replica each (multi-replica breaks the scheduler — see [scheduler-architecture.md](scheduler-architecture.md))
 - [ ] The control PostgreSQL DB is **dedicated** (not shared with other apps)
-- [ ] The control DB has automated backups configured (EnVault Management does NOT back up itself)
+- [ ] The control DB has automated backups configured (Restobase does NOT back up itself)
 - [ ] HTTPS is terminated in front of the web service (Railway does this automatically; for self-host, use Caddy/nginx/Traefik)
 - [ ] `CORS_ORIGIN` is set to the exact frontend domain (no wildcards)
 - [ ] `NODE_ENV=production` is set on the API service
 
 ### Secrets
 
-- [ ] R2 credentials are **dedicated** to EnVault Management (not shared with other apps)
+- [ ] R2 credentials are **dedicated** to Restobase (not shared with other apps)
 - [ ] R2 bucket has **versioning enabled** (defence against accidental deletion)
 - [ ] `BETTER_AUTH_SECRET` is stored in a secrets manager, not in `.env`
 - [ ] No `.env` files are committed (`git log --all --full-history -- '*.env'` should be empty)
@@ -48,7 +48,7 @@ Before flipping the switch on a production deployment, confirm:
 
 | Metric | Threshold | Why |
 |--------|-----------|-----|
-| API `/health` status | Non-200 for > 2 min | EnVault Management is down |
+| API `/health` status | Non-200 for > 2 min | Restobase is down |
 | Control DB connection count | At >80% of `max_connections` | Connection leak or scale issue |
 | R2 4xx error rate | Sustained for > 5 min | Credentials revoked, bucket misconfigured |
 | Backup job failure rate | > 20% in last hour | Pattern of failures, not a one-off |
@@ -70,7 +70,7 @@ Before flipping the switch on a production deployment, confirm:
 - Active connections by environment
 - Recent audit log entries with filter by user
 
-For Prometheus/Grafana stacks, EnVault Management does **not** currently expose `/metrics`. Track at the infra layer (container stats, DB pg_stat_*).
+For Prometheus/Grafana stacks, Restobase does **not** currently expose `/metrics`. Track at the infra layer (container stats, DB pg_stat_*).
 
 ---
 
@@ -78,9 +78,9 @@ For Prometheus/Grafana stacks, EnVault Management does **not** currently expose 
 
 ### 3.1 Add a new managed DB connection
 
-1. Verify connectivity from the EnVault Management host (`nc -zv <host> <port>`) — see [troubleshooting §2](troubleshooting.md#2-database-connections).
+1. Verify connectivity from the Restobase host (`nc -zv <host> <port>`) — see [troubleshooting §2](troubleshooting.md#2-database-connections).
 2. Create a dedicated DB user with minimum permissions ([flow-database-management.md §permissions](flow-database-management.md#minimum-user-permissions-per-engine)).
-3. Register the connection via the EnVault Management UI.
+3. Register the connection via the Restobase UI.
 4. Test the connection from the UI.
 5. Trigger one manual backup; verify it appears in R2 and in the backup history.
 6. Configure the cronjob schedule.
@@ -90,22 +90,22 @@ For Prometheus/Grafana stacks, EnVault Management does **not** currently expose 
 A non-PROD connection can simply be edited from the UI. A PROD connection cannot (edits are blocked by design, [security-model §1.1](security-model.md#11-prod-connections-are-immutable-from-the-api)), and there is no built-in rotation, so new credentials or a wrong host, port or database mean replacing it:
 
 1. On the source DB, create a new user with the same permissions as the old one (skip this when only the host is wrong).
-2. In EnVault Management: register a NEW PROD connection with the new credentials or the corrected host. It gets a new slug.
+2. In Restobase: register a NEW PROD connection with the new credentials or the corrected host. It gets a new slug.
 3. Migrate cronjobs to point at the new connection (via UI). Deleting a connection does not stop its cronjobs.
 4. Run a verification backup.
-5. Once stable, delete the old connection as an admin: the UI asks for its exact name and your current password (step-up confirmation; 5 wrong passwords in 15 minutes answer `429`). The delete is a soft delete in EnVault and never touches the source database. Dumps under the old slug stay in R2, but the app can no longer restore them, so keep the old connection while you may still need them.
+5. Once stable, delete the old connection as an admin: the UI asks for its exact name and your current password (step-up confirmation; 5 wrong passwords in 15 minutes answer `429`). The delete is a soft delete in Restobase and never touches the source database. Dumps under the old slug stay in R2, but the app can no longer restore them, so keep the old connection while you may still need them.
 6. On the source DB, drop the old user.
 
-### 3.3 Rotate EnVault Management's own DB password
+### 3.3 Rotate Restobase's own DB password
 
-1. In the control DB: `ALTER USER envault_control WITH PASSWORD 'new-strong-password';`
+1. In the control DB: `ALTER USER restobase_control WITH PASSWORD 'new-strong-password';`
 2. Update `DATABASE_URL` in the API service config.
 3. Redeploy (rolling restart fine, single replica).
 4. Confirm `/health` returns 200.
 
 ### 3.4 Rotate R2 credentials
 
-1. In Cloudflare Dashboard → R2 → Manage R2 API Tokens → create new token with `Object Read & Write` scope on the EnVault Management bucket.
+1. In Cloudflare Dashboard → R2 → Manage R2 API Tokens → create new token with `Object Read & Write` scope on the Restobase bucket.
 2. Update `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the API service config.
 3. Redeploy.
 4. Trigger a manual backup; confirm it lands in R2.
@@ -113,7 +113,7 @@ A non-PROD connection can simply be edited from the UI. A PROD connection cannot
 
 ### 3.5 Restore a dump to a non-PROD target
 
-1. From EnVault Management UI → Restore → pick the dump from R2.
+1. From Restobase UI → Restore → pick the dump from R2.
 2. Pick the target connection (must be DEV or SQA — PROD is blocked).
 3. Confirm the type-to-confirm prompt.
 4. Monitor the restore job until `completed`.
@@ -123,22 +123,22 @@ A non-PROD connection can simply be edited from the UI. A PROD connection cannot
 
 ## 4. Incident response playbooks
 
-### 4.1 EnVault Management is completely down
+### 4.1 Restobase is completely down
 
 **Triage in this order**:
 
 1. **Is the API container running?**
    ```bash
-   docker ps | grep envault-api
+   docker ps | grep restobase-api
    # Or on Railway: Service → Deployments → check status
    ```
 2. **Are the logs telling you something?**
    ```bash
-   docker logs --tail 200 envault-api
+   docker logs --tail 200 restobase-api
    ```
 3. **Is the control DB reachable from the API?**
    ```bash
-   docker exec envault-api pg_isready -h <DB_HOST> -p <DB_PORT>
+   docker exec restobase-api pg_isready -h <DB_HOST> -p <DB_PORT>
    ```
 4. **Is Better Auth responding?**
    ```bash
@@ -177,14 +177,14 @@ If 1 fails: restart the container. If 2 shows the API crashed on startup: check 
    SELECT * FROM audit_logs WHERE user_id = '<suspect>' ORDER BY created_at DESC LIMIT 100;
    ```
 2. Look for patterns: failed PROD modification attempts (good — the guards worked), repeated failed `DELETE /connections/:id` confirmations on a PROD connection (a stolen session guessing the admin password), unusual restore-from-PROD attempts, mass connection creation.
-3. If a session was compromised: revoke the session via the Better Auth admin API, or rotate `BETTER_AUTH_SECRET` to invalidate ALL sessions simultaneously. Rotate EnVault Management's R2 credentials as defence in depth.
+3. If a session was compromised: revoke the session via the Better Auth admin API, or rotate `BETTER_AUTH_SECRET` to invalidate ALL sessions simultaneously. Rotate Restobase's R2 credentials as defence in depth.
 4. The audit log is **not cryptographically immutable** — a DBA with control-DB access can edit it ([security-model.md §3](security-model.md#3-audit)). Export the suspicious rows to a separate system before investigating, in case they get tampered with.
 
 ---
 
 ## 5. Control Database Backup and Disaster Survival
 
-EnVault Management backs up your managed databases, but does not back up its own control database.
+Restobase backs up your managed databases, but does not back up its own control database.
 
 If the control database is lost, operations lose:
 - Every registered connection (credentials, hostnames, and identifiers).
@@ -199,11 +199,11 @@ Consult the comprehensive platform restoration procedures in [disaster-recovery.
 Database passwords are encrypted using AES-256-GCM. A backup of the control database is useless without the exact 64-character hexadecimal key stored in `ENCRYPTION_KEY`. Store this key in an external credential vault outside primary infrastructure.
 
 ### Minimum Acceptable Strategy
-- Daily `pg_dump` of the control database to an isolated external destination (never sharing the primary R2 bucket used by EnVault).
+- Daily `pg_dump` of the control database to an isolated external destination (never sharing the primary R2 bucket used by Restobase).
 - Minimum retention of 30 days for daily backups.
 - Recommended command for control database dumps:
   ```bash
-  pg_dump -h db.internal -p 5432 -U envault_user -d envault -F c -f "envault_control_$(date +%Y%m%d_%H%M%S).dump"
+  pg_dump -h db.internal -p 5432 -U restobase_user -d restobase -F c -f "restobase_control_$(date +%Y%m%d_%H%M%S).dump"
   ```
 
 ### Production-Grade Strategy

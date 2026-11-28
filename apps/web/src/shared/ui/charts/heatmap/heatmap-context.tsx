@@ -3,7 +3,7 @@
 // Vendored from the @bklit registry (ui.bklit.com/r/heatmap-chart.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
 // Changes: the `cn` import points at @/shared/lib/cn. HeatmapBin gets an optional `hidden`
-// flag (tagged "envault:" below).
+// flag (tagged "restobase:" below).
 
 import type { scaleLinear, scaleTime } from "@visx/scale";
 import type { Transition } from "motion/react";
@@ -37,7 +37,7 @@ export interface HeatmapBin {
   count: number;
   bin: number;
   date: Date;
-  // envault: a day outside the shown range (the empty days of the first and last week).
+  // restobase: a day outside the shown range (the empty days of the first and last week).
   // The grid keeps its slot, so the other days stay on their weekday row, but nothing is drawn.
   hidden?: boolean;
 }

@@ -17,7 +17,7 @@ services:
     # The base file names the published GHCR image. Without a local name and
     # `pull_policy: build`, Compose would pull that production image and run
     # the dev command in it, or tag this dev build with the published name.
-    image: envault-management-api:dev
+    image: restobase-api:dev
     pull_policy: build
     build:
       context: .
@@ -27,7 +27,7 @@ services:
       - ./apps/api/src:/app/apps/api/src
       - ./apps/api/tsconfig.json:/app/apps/api/tsconfig.json
       - ./tsconfig.base.json:/app/tsconfig.base.json
-    command: pnpm --filter @vaultly-control/api dev
+    command: pnpm --filter @restobase/api dev
     environment:
       - NODE_ENV=development
     # NestJS en watch mode recompila a cada cambio y puede tardar
@@ -38,7 +38,7 @@ services:
 
   web:
     # Same reason as api above.
-    image: envault-management-web:dev
+    image: restobase-web:dev
     pull_policy: build
     build:
       context: .
@@ -59,7 +59,7 @@ services:
       - ./apps/web/components.json:/app/apps/web/components.json
       - ./apps/web/index.html:/app/apps/web/index.html
       - ./apps/web/public:/app/apps/web/public
-    command: pnpm --filter @vaultly-control/web dev --host
+    command: pnpm --filter @restobase/web dev --host
     # `!override` reemplaza la lista de ports del compose principal en
     # lugar de concatenarla. Sin esto, el merge daría
     # ["5173:80", "5173:5173"] y los dos bindings pelean por el host
@@ -95,7 +95,7 @@ services:
   db-test-pg:
     profiles: ["test"]
     image: postgres:16-alpine
-    container_name: envault-management-test-pg
+    container_name: restobase-test-pg
     environment:
       POSTGRES_DB: testdb
       POSTGRES_USER: test_user
@@ -114,7 +114,7 @@ services:
   db-test-mysql:
     profiles: ["test"]
     image: mysql:8.0
-    container_name: envault-management-test-mysql
+    container_name: restobase-test-mysql
     environment:
       MYSQL_DATABASE: testdb
       MYSQL_USER: test_user

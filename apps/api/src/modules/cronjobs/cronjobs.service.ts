@@ -55,7 +55,7 @@ const MISSED_TICK_TOLERANCE = 1.5;
 
 const SYSTEM_USER: AuthUser = {
   id: 'system-cronjob',
-  email: 'system@vaultly.local',
+  email: 'system@restobase.local',
   name: 'System',
   role: 'admin',
 };

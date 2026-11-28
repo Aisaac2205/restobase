@@ -61,7 +61,7 @@ const SCREEN_AT: Record<string, string> = {
 function signInWith(features: string[] | null, role = "user") {
   vi.mocked(authClient.useSession).mockReturnValue({
     data: features
-      ? { user: { id: "u1", email: "ana@envault.local", name: "Ana", role } }
+      ? { user: { id: "u1", email: "ana@restobase.local", name: "Ana", role } }
       : null,
     isPending: false,
   } as unknown as ReturnType<typeof authClient.useSession>);

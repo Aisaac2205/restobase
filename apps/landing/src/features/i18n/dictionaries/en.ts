@@ -4,18 +4,18 @@ export const en: Dictionary = {
   hero: {
     title: 'Scheduled backups for PostgreSQL and MySQL',
     subtitle:
-      'EnVault is a free, self-hosted tool for backing up PostgreSQL and MySQL, with scheduled backups in your own Cloudflare R2 bucket. It brings that real data into your development and QA databases without risking production.',
+      'Restobase is a free, self-hosted tool for backing up PostgreSQL and MySQL, with scheduled backups in your own Cloudflare R2 bucket. It brings that real data into your development and QA databases without risking production.',
     installCta: 'Install with Docker',
     docsCta: 'Read the docs',
     sampleDataBadge: 'Sample data',
     screenshotAlt:
-      'EnVault Management dashboard showing the success rate, this week’s backups, how long each backup took, and the latest restore',
+      'Restobase dashboard showing the success rate, this week’s backups, how long each backup took, and the latest restore',
   },
   backupProcess: {
     badge: 'Process',
     title: 'How to back up PostgreSQL and MySQL',
     subtitle:
-      'EnVault automates your backup lifecycle in 4 straightforward steps. Register your credentials, set your schedule, and restore into safe environments with schema simulation.',
+      'Restobase automates your backup lifecycle in 4 straightforward steps. Register your credentials, set your schedule, and restore into safe environments with schema simulation.',
     step1Badge: 'Step 1',
     step1Title: 'Register your database',
     step1Desc:
@@ -27,7 +27,7 @@ export const en: Dictionary = {
     step3Badge: 'Step 3',
     step3Title: 'Direct storage to Cloudflare R2',
     step3Desc:
-      'Dumps stream directly to your Cloudflare R2 or S3-compatible bucket via multipart upload. Nothing is written to EnVault’s local disk, and aging files purge automatically according to your retention policy.',
+      'Dumps stream directly to your Cloudflare R2 or S3-compatible bucket via multipart upload. Nothing is written to Restobase’s local disk, and aging files purge automatically according to your retention policy.',
     step4Badge: 'Step 4',
     step4Title: 'Restore to Dev or QA with Dry Run',
     step4Desc:
@@ -36,7 +36,7 @@ export const en: Dictionary = {
   features: {
     title: 'Backups that just work, without the babysitting',
     subtitle:
-      'No more scripts to babysit or manual checklists before every restore. EnVault handles your database backups from start to finish, so nothing gets lost.',
+      'No more scripts to babysit or manual checklists before every restore. Restobase handles your database backups from start to finish, so nothing gets lost.',
     feature1Title: 'Backups on autopilot, even if you scale up',
     feature1Desc:
       'Set the schedule you want, hourly, daily, weekly, or custom cron, and forget about it. Distributed locking ensures only one server performs the dump even in multi-instance setups.',
@@ -58,7 +58,7 @@ export const en: Dictionary = {
     badge: 'Getting Started',
     title: 'How to install?',
     subtitle:
-      'Deploy EnVault in minutes on your own infrastructure, locally or in the cloud. Full sovereignty over your database assets.',
+      'Deploy Restobase in minutes on your own infrastructure, locally or in the cloud. Full sovereignty over your database assets.',
     tabLinux: 'Linux',
     tabWindows: 'Windows',
     tabDocker: 'Docker',
@@ -71,7 +71,7 @@ export const en: Dictionary = {
     sectionBadge: 'Rapid Deployment',
     title: 'Ready to run in your private infrastructure',
     subtitle:
-      'Deploy EnVault Management in minutes via Docker Compose or Railway. Keep complete sovereignty over your database credentials and dumps.',
+      'Deploy Restobase in minutes via Docker Compose or Railway. Keep complete sovereignty over your database credentials and dumps.',
     tabDocker: 'Docker Compose',
     tabApiDump: 'API: Trigger Backup',
     tabApiRestore: 'API: Restore Database',

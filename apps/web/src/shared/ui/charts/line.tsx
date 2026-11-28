@@ -60,7 +60,7 @@ export interface LineGlow {
 
 /**
  * Under-stroke in the surface color, so lines that cross stay separable.
- * (envault: added on top of the vendored bklit source.)
+ * (restobase: added on top of the vendored bklit source.)
  */
 export interface LineHalo {
   /** Halo color, normally the chart surface. */
@@ -110,20 +110,20 @@ export interface LineProps {
   /**
    * SVG dash pattern for the whole series stroke (e.g. `"6 4"` dashed,
    * `"0.5 6"` dotted with the round line cap). Omit for solid.
-   * (envault: added on top of the vendored bklit source.)
+   * (restobase: added on top of the vendored bklit source.)
    */
   strokeDasharray?: string;
   /**
    * Cap on each end of the stroke and of every dash. Use `"butt"` for a dashed
    * line, so the dash length is the pattern's: a round cap adds half the
    * stroke width to each end and closes the gaps. Default: `"round"`
-   * (envault: added on top of the vendored bklit source.)
+   * (restobase: added on top of the vendored bklit source.)
    */
   strokeLinecap?: "butt" | "round" | "square";
   /**
    * Surface colored stroke drawn behind the line, with the same dash pattern
    * and cap, that knocks out whatever passes under it.
-   * (envault: added on top of the vendored bklit source.)
+   * (restobase: added on top of the vendored bklit source.)
    */
   halo?: LineHalo;
   /** Curve function. Default: curveNatural */
@@ -209,13 +209,13 @@ function LineSeriesStroke({
 }: {
   animatedPathD: string;
   curve: CurveFactory;
-  /** Rows without a value break the path (envault: gap support). */
+  /** Rows without a value break the path (restobase: gap support). */
   defined: (datum: Record<string, unknown>) => boolean;
   filter?: string;
   getY: (datum: Record<string, unknown>) => number;
   pathRef?: RefObject<SVGPathElement | null>;
   strokeDasharray?: string;
-  /** envault: cap override (the vendored stroke was always round). */
+  /** restobase: cap override (the vendored stroke was always round). */
   strokeLinecap?: "butt" | "round" | "square";
   strokeOpacity?: number;
   renderData: Record<string, unknown>[];
@@ -608,7 +608,7 @@ export function Line({
     },
     [dataKey, yScale]
   );
-  // envault: a row without a finite number breaks the line instead of being
+  // restobase: a row without a finite number breaks the line instead of being
   // plotted at y 0.
   const isDefined = useCallback(
     (d: Record<string, unknown>) => {
@@ -667,14 +667,14 @@ export function Line({
         paintStops={paintStops}
       />
 
-      {/* envault: the legend emphasis dims the other lines even when the chart
+      {/* restobase: the legend emphasis dims the other lines even when the chart
           hover highlight is off (`showHighlight={false}`). */}
       <SeriesHoverDim
         dimOnChartHover={effectiveShowHighlight}
         dimOpacity={highlightPaint.dimOpacity}
         seriesIndex={seriesIndex}
       >
-        {/* envault: halo first, so the line and every later series draw over it. */}
+        {/* restobase: halo first, so the line and every later series draw over it. */}
         {halo && showSeriesStroke && !hasDashTail ? (
           <LineSeriesStroke
             animatedPathD={animatedPathD}

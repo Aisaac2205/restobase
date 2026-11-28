@@ -35,7 +35,7 @@ The reason: a PROD connection is the source of truth. Modifying it from the app 
 
 **Failed-attempt limit.** 5 wrong passwords per admin in 15 minutes answer `429` with `Retry-After`, without checking the password again. Correct passwords are not counted, and one admin's checks run one at a time, so parallel requests cannot run more than 5 checks. The counter lives in the API process memory: a restart resets it, and each API instance keeps its own (the supported deployment runs one replica).
 
-**What a delete does.** It is a soft delete (`isActive = false`) of EnVault's own record: it removes the connection's metadata and access from the app and never connects to or changes the production database itself. Dumps already in R2 under the connection's slug stay in the bucket, but the app can no longer restore them: a restore looks up the dump's source by slug among active connections and refuses with `403`. A new connection never reuses the slug of a deleted one.
+**What a delete does.** It is a soft delete (`isActive = false`) of Restobase's own record: it removes the connection's metadata and access from the app and never connects to or changes the production database itself. Dumps already in R2 under the connection's slug stay in the bucket, but the app can no longer restore them: a restore looks up the dump's source by slug among active connections and refuses with `403`. A new connection never reuses the slug of a deleted one.
 
 ### 1.2 Backups can only originate from PROD
 
@@ -67,7 +67,7 @@ This is **the most critical rule**. Restoring over PROD would destroy live data.
 - **When it is read.** When a PROD connection is created, and stored. For PROD connections created before the fingerprint existed, it is read and stored the first time a restore needs it.
 - **When it is compared.** When the restore is created (a dry run too) and again right before it runs, because a host name can point somewhere else since the request.
 - **When it cannot be read.** With a PROD fingerprint to compare against, a target that cannot be identified (no connection, or no permission on `pg_control_system()`) is refused: not knowing is not a reason to go ahead. A PROD connection that cannot be read is skipped, and a warning is logged.
-- **Limits.** A replica or a clone with a different server identifier is not recognized as PROD, and a clone of the data directory shares its identifier. This check does not replace controlling which servers the EnVault network can reach.
+- **Limits.** A replica or a clone with a different server identifier is not recognized as PROD, and a clone of the data directory shares its identifier. This check does not replace controlling which servers the Restobase network can reach.
 
 > **Historical note:** A `NoProdRestoreGuard` used to exist at the controller level. It was removed because it inspected `body.targetEnvironment`, but the DTO has `targetConnectionId` (a UUID). The guard never found the field and always let requests through — fake protection. The real protection lives, and always lived, in the service, where the connection is resolved and its environment is read from DB. See `docs/scheduler-architecture.md` for the equivalent pattern.
 
@@ -267,7 +267,7 @@ Combined with `class-validator` on each DTO (`@IsString`, `@IsUUID`, `@IsEnum`, 
 
 | Threat | Mitigation |
 |--------|------------|
-| User with a valid session deletes a PROD DB by mistake | Blocked: deleting a connection never touches the database it points to; it is a soft delete of EnVault's record, and for PROD it needs an admin's step-up confirmation (exact name + current password). Edits of a PROD connection and reclassification to PROD throw 403. See §1.1 |
+| User with a valid session deletes a PROD DB by mistake | Blocked: deleting a connection never touches the database it points to; it is a soft delete of Restobase's record, and for PROD it needs an admin's step-up confirmation (exact name + current password). Edits of a PROD connection and reclassification to PROD throw 403. See §1.1 |
 | Stolen admin session used to delete a PROD connection | Mitigated: the delete needs the admin's current password, checked server-side; 5 wrong passwords per admin in 15 minutes answer 429 (in-process counter, reset on restart). See §1.1 |
 | User maliciously restores an old dump on top of PROD | Blocked: `restore` throws 403 if target environment=PROD |
 | Dump exfiltrated via R2 URL | Mitigated: private bucket, access via R2 credentials (not public) |

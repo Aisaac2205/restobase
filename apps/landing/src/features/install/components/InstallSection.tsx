@@ -42,14 +42,14 @@ export function InstallSection({ locale = 'es', t }: InstallSectionProps) {
       variants: [
         {
           label: isEn ? 'with sudo' : 'con sudo',
-          command: `sudo apt-get install -y curl\nsudo curl -fSL https://raw.githubusercontent.com/Aisaac2205/envault/main/docker-compose.yml -o docker-compose.yml\nsudo docker compose up -d`,
+          command: `sudo apt-get install -y curl\nsudo curl -fSL https://raw.githubusercontent.com/Aisaac2205/restobase/main/docker-compose.yml -o docker-compose.yml\nsudo docker compose up -d`,
         },
         {
           label: isEn ? 'without sudo' : 'sin sudo',
-          command: `curl -fSL https://raw.githubusercontent.com/Aisaac2205/envault/main/docker-compose.yml -o docker-compose.yml\ndocker compose up -d`,
+          command: `curl -fSL https://raw.githubusercontent.com/Aisaac2205/restobase/main/docker-compose.yml -o docker-compose.yml\ndocker compose up -d`,
         },
       ],
-      defaultCommand: `sudo apt-get install -y curl\nsudo curl -fSL https://raw.githubusercontent.com/Aisaac2205/envault/main/docker-compose.yml -o docker-compose.yml\nsudo docker compose up -d`,
+      defaultCommand: `sudo apt-get install -y curl\nsudo curl -fSL https://raw.githubusercontent.com/Aisaac2205/restobase/main/docker-compose.yml -o docker-compose.yml\nsudo docker compose up -d`,
       docAnchor: '/docs#self-host',
     },
     {
@@ -57,9 +57,9 @@ export function InstallSection({ locale = 'es', t }: InstallSectionProps) {
       name: 'Windows',
       subtitle: isEn ? 'Windows with Docker Desktop (WSL2 / PowerShell)' : 'Windows con Docker Desktop (WSL2 / PowerShell)',
       description: isEn
-        ? 'Run EnVault using PowerShell and Docker Desktop. Make sure Docker Desktop is started before running.'
-        : 'Ejecuta EnVault mediante PowerShell y Docker Desktop. Asegúrate de tener Docker Desktop iniciado.',
-      defaultCommand: `Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Aisaac2205/envault/main/docker-compose.yml" -OutFile "docker-compose.yml"\ndocker compose up -d`,
+        ? 'Run Restobase using PowerShell and Docker Desktop. Make sure Docker Desktop is started before running.'
+        : 'Ejecuta Restobase mediante PowerShell y Docker Desktop. Asegúrate de tener Docker Desktop iniciado.',
+      defaultCommand: `Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Aisaac2205/restobase/main/docker-compose.yml" -OutFile "docker-compose.yml"\ndocker compose up -d`,
       docAnchor: '/docs#self-host',
     },
     {
@@ -67,9 +67,9 @@ export function InstallSection({ locale = 'es', t }: InstallSectionProps) {
       name: 'Docker',
       subtitle: isEn ? 'Standalone Container Deployment' : 'Contenedores Docker individuales',
       description: isEn
-        ? 'Run the official EnVault API and Web images pointing to your existing Postgres and Redis services.'
+        ? 'Run the official Restobase API and Web images pointing to your existing Postgres and Redis services.'
         : 'Ejecuta las imágenes oficiales de API y Web conectándolas a tus propias instancias de Postgres y Redis.',
-      defaultCommand: `docker run -d --name envault-api \\\n  -p 3000:3000 \\\n  --env-file .env \\\n  ghcr.io/envault/api:latest\n\ndocker run -d --name envault-web \\\n  -p 8080:80 \\\n  -e API_UPSTREAM=envault-api:3000 \\\n  ghcr.io/envault/web:latest`,
+      defaultCommand: `docker run -d --name restobase-api \\\n  -p 3000:3000 \\\n  --env-file .env \\\n  ghcr.io/restobase/api:latest\n\ndocker run -d --name restobase-web \\\n  -p 8080:80 \\\n  -e API_UPSTREAM=restobase-api:3000 \\\n  ghcr.io/restobase/web:latest`,
       docAnchor: '/docs#self-host',
     },
     {
@@ -78,8 +78,8 @@ export function InstallSection({ locale = 'es', t }: InstallSectionProps) {
       subtitle: isEn ? 'Production Compose Stack (Recommended)' : 'Pila Docker Compose oficial (Recomendado)',
       description: isEn
         ? 'The simplest self-hosted setup. Pulls hardened, pinned GHCR images with automatic restarts on reboot.'
-        : 'La vía más sencilla de autohospedar EnVault. Descarga las imágenes seguras de GHCR con reinicio automático.',
-      defaultCommand: `git clone https://github.com/Aisaac2205/envault.git\ncd envault\ncp .env.example .env\ndocker compose up -d`,
+        : 'La vía más sencilla de autohospedar Restobase. Descarga las imágenes seguras de GHCR con reinicio automático.',
+      defaultCommand: `git clone https://github.com/Aisaac2205/restobase.git\ncd restobase\ncp .env.example .env\ndocker compose up -d`,
       docAnchor: '/docs#self-host',
     },
   ];
@@ -106,8 +106,8 @@ export function InstallSection({ locale = 'es', t }: InstallSectionProps) {
         <p className="text-base sm:text-lg text-zinc-400 leading-relaxed font-sans">
           {t?.subtitle ??
             (isEn
-              ? 'Deploy EnVault in minutes on your own infrastructure, locally or in the cloud. Full sovereignty over your database assets.'
-              : 'Despliega EnVault en minutos en tu propia infraestructura, localmente o en la nube. Todo el stack queda bajo tu control.')}
+              ? 'Deploy Restobase in minutes on your own infrastructure, locally or in the cloud. Full sovereignty over your database assets.'
+              : 'Despliega Restobase en minutos en tu propia infraestructura, localmente o en la nube. Todo el stack queda bajo tu control.')}
         </p>
       </div>
 

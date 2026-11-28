@@ -26,13 +26,13 @@
 
 # Pins the project name so that running this file without `-p` can never
 # touch another stack's containers or volumes.
-name: envault-e2e
+name: restobase-e2e
 
 services:
   api:
     # Dedicated tag so building the E2E image never retags the one used by the
     # regular production compose.
-    image: envault-management-api:e2e
+    image: restobase-api:e2e
     pull_policy: build
     build:
       context: .
@@ -98,7 +98,7 @@ services:
         condition: service_completed_successfully
 
   web:
-    image: envault-management-web:e2e
+    image: restobase-web:e2e
     pull_policy: build
     build:
       context: .

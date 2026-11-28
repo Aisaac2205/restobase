@@ -1,6 +1,6 @@
-# EnVault Landing and Documentation
+# Restobase Landing and Documentation
 
-The landing application is the public-facing marketing website and interactive technical documentation portal for **EnVault Management**. Built with Astro 7, React 19 islands, and Tailwind CSS v4, it provides product walkthroughs, live architectural blueprints, and deployment guides.
+The landing application is the public-facing marketing website and interactive technical documentation portal for **Restobase**. Built with Astro 7, React 19 islands, and Tailwind CSS v4, it provides product walkthroughs, live architectural blueprints, and deployment guides.
 
 ## Features
 
@@ -36,7 +36,7 @@ apps/landing/
 
 ## Available Scripts
 
-Scripts can be executed within this directory or from the monorepo root using `pnpm --filter @vaultly-control/landing <command>`.
+Scripts can be executed within this directory or from the monorepo root using `pnpm --filter @restobase/landing <command>`.
 
 ### Development
 

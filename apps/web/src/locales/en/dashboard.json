@@ -68,7 +68,7 @@
   "health.empty.noProduction": "No production connections",
   "health.empty.cta": "Go to connections",
   "error.load": "Error loading dashboard: {{message}}",
-  "onboarding.title": "Welcome to EnVault Management",
+  "onboarding.title": "Welcome to Restobase",
   "onboarding.description": "To start protecting your data and scheduling automated backups, connect your first PostgreSQL or MySQL database.",
   "onboarding.cta": "Connect database",
   "duration.title": "Dump duration",

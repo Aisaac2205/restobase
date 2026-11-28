@@ -3,7 +3,7 @@
 // Vendored from the @bklit registry (ui.bklit.com/r/legend.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
 // Changes: the `cn` import points at @/shared/lib/cn, and items are keyed by
-// `item.id ?? index` instead of the label (tagged "envault:" below).
+// `item.id ?? index` instead of the label (tagged "restobase:" below).
 
 import {
   cloneElement,
@@ -93,7 +93,7 @@ export function Legend({
           // Clone the child element for each item
           if (isValidElement(children)) {
             return (
-              // envault: key by `id`, then by position. Two items may share a label.
+              // restobase: key by `id`, then by position. Two items may share a label.
               <LegendItemProvider key={item.id ?? index} value={itemContext}>
                 {cloneElement(children)}
               </LegendItemProvider>

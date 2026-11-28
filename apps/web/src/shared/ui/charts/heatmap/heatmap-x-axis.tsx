@@ -2,7 +2,7 @@
 
 // Vendored from the @bklit registry (ui.bklit.com/r/heatmap-chart.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
-// Changes: the `cn` import points at @/shared/lib/cn. Two props, tagged "envault:" below: `locale`
+// Changes: the `cn` import points at @/shared/lib/cn. Two props, tagged "restobase:" below: `locale`
 // (the month names were fixed to en-US) and `minLabelGap` (labels of neighbouring months overlapped).
 
 import { memo, useEffect, useMemo, useState } from "react";
@@ -14,10 +14,10 @@ import { getHeatmapColumnMonthAnchor } from "./heatmap-utils";
 export interface HeatmapXAxisProps {
   /** Additional class name for labels */
   className?: string;
-  /** envault: language of the month names. Default: `en-US`, the registry's value. */
+  /** restobase: language of the month names. Default: `en-US`, the registry's value. */
   locale?: string;
   /**
-   * envault: least distance in px between two month labels. When a month starts a
+   * restobase: least distance in px between two month labels. When a month starts a
    * column or two after the previous label (the partial first month of a 90 day
    * window), the earlier label is dropped. Default: 0, which keeps every label.
    */
@@ -66,7 +66,7 @@ export const HeatmapXAxis = memo(function HeatmapXAxis({
       lastMonthKey = monthKey;
     }
 
-    // envault: keep the later label when two sit closer than `minLabelGap`.
+    // restobase: keep the later label when two sit closer than `minLabelGap`.
     if (minLabelGap > 0) {
       const spaced: typeof ticks = [];
       for (const tick of ticks) {

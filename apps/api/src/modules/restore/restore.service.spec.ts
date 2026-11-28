@@ -216,7 +216,7 @@ describe('RestoreService engine compatibility by sourceBackupId', () => {
   const targetConnectionId = '00000000-0000-0000-0000-000000000001';
   const testUser: AuthUser = {
     id: 'admin-user',
-    email: 'admin@vaultly.local',
+    email: 'admin@restobase.local',
     name: 'Admin',
     role: 'admin',
   };
@@ -482,7 +482,7 @@ describe('RestoreService executeRestoreAsync lease renewal heartbeat', () => {
   const leaseToken = '00000000-0000-0000-0000-000000000003';
   const testUser: AuthUser = {
     id: 'user-1',
-    email: 'admin@envault.local',
+    email: 'admin@restobase.local',
     name: 'Admin',
     role: 'admin',
   };
@@ -623,7 +623,7 @@ describe('RestoreService queue and cancelRestore', () => {
   const jobId = '00000000-0000-0000-0000-000000000002';
   const testUser: AuthUser = {
     id: 'user-1',
-    email: 'admin@envault.dev',
+    email: 'admin@restobase.dev',
     name: 'Admin',
     role: 'admin',
   };
@@ -853,7 +853,7 @@ describe('RestoreService deadline of the whole restore', () => {
   const leaseToken = '00000000-0000-0000-0000-000000000003';
   const testUser: AuthUser = {
     id: 'user-1',
-    email: 'admin@envault.local',
+    email: 'admin@restobase.local',
     name: 'Admin',
     role: 'admin',
   };

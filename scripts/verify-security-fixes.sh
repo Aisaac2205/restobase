@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EnVault Management: security fixes verification
+# Restobase: security fixes verification
 #
 # Black-box checks, against a running stack, for the four fixes from the
 # security audit of October 2026:
@@ -33,7 +33,7 @@
 #   CONTROL_DB_PSQL      command that opens psql on the control database as
 #                        the API's own role; H-06 is skipped when it is empty.
 #                        e2e example:
-#                        "docker compose -p envault-e2e exec -T db psql -U envault -d envault"
+#                        "docker compose -p restobase-e2e exec -T db psql -U restobase -d restobase"
 #
 # Exit code: 0 when every executed check passes, 1 otherwise.
 # Requires: bash, curl, node.
@@ -91,7 +91,7 @@ sign_in() {
 
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-echo "EnVault security fixes verification"
+echo "Restobase security fixes verification"
 echo "API: $API_URL   WEB: $WEB_URL   run: $RUN_ID"
 echo
 

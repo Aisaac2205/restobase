@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { DURATION_RANGE_KEY, HEALTH_RANGE_KEY, useStoredRange } from "../useStoredRange";
 
-const KEY = "vaultly:dashboard:test-range";
+const KEY = "restobase:dashboard:test-range";
 
 describe("useStoredRange", () => {
   beforeEach(() => {
@@ -15,8 +15,8 @@ describe("useStoredRange", () => {
   });
 
   it("names one key per card", () => {
-    expect(DURATION_RANGE_KEY).toBe("vaultly:dashboard:duration-range");
-    expect(HEALTH_RANGE_KEY).toBe("vaultly:dashboard:health-range");
+    expect(DURATION_RANGE_KEY).toBe("restobase:dashboard:duration-range");
+    expect(HEALTH_RANGE_KEY).toBe("restobase:dashboard:health-range");
   });
 
   it("opens on 30 days when nothing is stored", () => {

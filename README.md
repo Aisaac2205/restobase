@@ -1,4 +1,4 @@
-# EnVault Management
+# Restobase
 
 > 🇪🇸 Versión en español: [README.es.md](README.es.md)
 
@@ -6,15 +6,15 @@
 
 Scheduled backups to your own Cloudflare R2 bucket, a dry run before you restore, and production blocked as a restore target.
 
-EnVault is a self-hosted, [Fair Source](#license) web app for PostgreSQL and MySQL. It backs up your production databases to Cloudflare R2 and restores those dumps into your development and QA databases. Connections labeled PROD can be backed up but are refused as restore targets.
+Restobase is a self-hosted, [Fair Source](#license) web app for PostgreSQL and MySQL. It backs up your production databases to Cloudflare R2 and restores those dumps into your development and QA databases. Connections labeled PROD can be backed up but are refused as restore targets.
 
-![EnVault services: envault-web, envault-api, PostgreSQL, Redis and BullMQ](docs/assets/architecture-preview.png)
+![Restobase services: restobase-web, restobase-api, PostgreSQL, Redis and Cloudflare R2 / S3](docs/assets/architecture-preview.webp)
 
-![Restoring a PROD backup into a DEV database in EnVault: pick the dump and the target, review the dry run, type the target name to confirm, and follow the restore until it completes](docs/assets/restore-flow.gif)
+![Restoring a PROD backup into a DEV database in Restobase: pick the dump and the target, review the dry run, type the target name to confirm, and follow the restore until it completes](docs/assets/restore-flow.gif)
 
 ---
 
-## Why EnVault
+## Why Restobase
 
 Loading real data into dev and QA should be routine. On low-cost hosting it often isn't:
 
@@ -22,7 +22,7 @@ Loading real data into dev and QA should be routine. On low-cost hosting it ofte
 - **Point-in-time recovery is expensive.** Supabase's [PITR add-on](https://supabase.com/docs/guides/platform/backups) starts at about $100 per month on top of the Pro plan.
 - **Accidents happen.** A dump loaded over the wrong database, or a database deleted by mistake, is easy to cause with hand-run `pg_restore` or `mysql` commands.
 
-EnVault gives you one place to take production dumps on a schedule and load them into dev and QA, with guardrails around production.
+Restobase gives you one place to take production dumps on a schedule and load them into dev and QA, with guardrails around production.
 
 > Prices and plan limits were checked in October 2026. Check each provider's page for current terms.
 
@@ -43,7 +43,7 @@ EnVault gives you one place to take production dumps on a schedule and load them
 
 - Restore any dump into a QA or DEV connection of the same engine.
 - Run an optional dry run first. It compares the dump's tables and estimated row counts with the target's, without changing anything.
-- Before the target is touched, EnVault:
+- Before the target is touched, Restobase:
   - downloads the dump to a staging area, checking free disk space first;
   - compares the dump's SHA-256 with the recorded digest, when one is available;
   - refuses restores that can't work, such as a PostgreSQL 17 dump into a PostgreSQL 16 server.
@@ -73,13 +73,13 @@ EnVault gives you one place to take production dumps on a schedule and load them
 - **Small agencies** that want one place to see every client's backups and restores.
 - **Teams** whose platform backups can't restore production into a different environment.
 
-> Companies, freelancers and agencies can use EnVault, including for client work. Offering it as a competing commercial product or service, such as a hosted SaaS, needs permission. See [License](#license).
+> Companies, freelancers and agencies can use Restobase, including for client work. Offering it as a competing commercial product or service, such as a hosted SaaS, needs permission. See [License](#license).
 
 ---
 
 ## When to use something else
 
-EnVault focuses on one job: moving production data into dev and QA safely. It takes logical dumps (`pg_dump`, `mysqldump`) and does not do point-in-time recovery.
+Restobase focuses on one job: moving production data into dev and QA safely. It takes logical dumps (`pg_dump`, `mysqldump`) and does not do point-in-time recovery.
 
 | If you need | Consider |
 | ----------- | -------- |
@@ -90,7 +90,7 @@ EnVault focuses on one job: moving production data into dev and QA safely. It ta
 
 ## Cost example
 
-The author runs EnVault for about **$5 per month**:
+The author runs Restobase for about **$5 per month**:
 
 | Item | Setup |
 | ---- | ----- |
@@ -108,14 +108,14 @@ This is one real setup, not a guarantee. Your cost depends on database size, dum
 
 - **To run it:** Docker and Docker Compose, a Cloudflare R2 bucket, and an R2 API token.
 - **To develop it:** Node.js 22 (22.23.4 or later) and pnpm 10.
-- **Control database** (EnVault's own state: connections, audit log, schedules, dump metadata): PostgreSQL 16 or later. Other engines are not supported, and the [TypeORM configuration](apps/api/src/config/database.config.ts) is PostgreSQL-only. The Compose stack provides it, along with Redis 7.
+- **Control database** (Restobase's own state: connections, audit log, schedules, dump metadata): PostgreSQL 16 or later. Other engines are not supported, and the [TypeORM configuration](apps/api/src/config/database.config.ts) is PostgreSQL-only. The Compose stack provides it, along with Redis 7.
 - **Databases you back up:** PostgreSQL or MySQL. See [connecting to cloud databases](docs/en/connecting-cloud-databases.md) and [connecting to on-premise databases](docs/en/connecting-on-premise-databases.md).
 
 ### Configure
 
 ```bash
-git clone https://github.com/Aisaac2205/envault
-cd envault
+git clone https://github.com/Aisaac2205/restobase
+cd restobase
 cp .env.example .env
 ```
 
@@ -152,9 +152,9 @@ For hot reload inside containers, use `pnpm docker:dev`, or `pnpm docker:dev:tes
 
 ## Security at a glance
 
-- **PROD connections are locked.** They can't be edited through the API, and no connection can be reclassified to or from PROD. Deleting one requires its exact name plus the admin's current password; after 5 wrong passwords in 15 minutes, further attempts are refused for a while. A delete only removes EnVault's record and never touches the database itself.
+- **PROD connections are locked.** They can't be edited through the API, and no connection can be reclassified to or from PROD. Deleting one requires its exact name plus the admin's current password; after 5 wrong passwords in 15 minutes, further attempts are refused for a while. A delete only removes Restobase's record and never touches the database itself.
 - **PROD is refused as a restore target** when the restore is requested, when it is admitted to the queue, and again by the worker right before it writes.
-- **EnVault trusts the label.** A DEV or QA connection that points at the same server and database as a PROD one is not detected yet. A physical-target check is on the [roadmap](#roadmap).
+- **Restobase trusts the label.** A DEV or QA connection that points at the same server and database as a PROD one is not detected yet. A physical-target check is on the [roadmap](#roadmap).
 - **Dump integrity is checked when possible.** Each dump's SHA-256 is compared on restore. If neither the job record nor the manifest holds a digest, the restore currently runs without that comparison.
 - **Credentials are encrypted at rest** with AES-256-GCM and never returned by the API.
 - **Access is deny-by-default.** Cookie sessions (`httpOnly`) are checked against the database on every request, and a single permission map enforced by the API decides who may use what. New passwords need at least 12 characters and are refused when common or trivial.
@@ -199,7 +199,7 @@ Full details, with code references: [security model](docs/en/security-model.md).
 ### Monorepo layout
 
 ```
-envault/
+restobase/
 ├── apps/
 │   ├── api/                   # NestJS, modular monolith        :3000
 │   ├── web/                   # React + Vite, vertical slices   :5173 (dev) / :80 (container)
@@ -241,8 +241,8 @@ The monorepo uses **pnpm workspaces** without Turborepo or Nx. Workspaces: `apps
 Per workspace:
 
 ```bash
-pnpm --filter @vaultly-control/api dev
-pnpm --filter @vaultly-control/web build
+pnpm --filter @restobase/api dev
+pnpm --filter @restobase/web build
 ```
 
 ### Quick links for DevOps
@@ -312,4 +312,4 @@ pnpm --filter @vaultly-control/web build
 ## License
 
 - **Core platform (`apps/api`, `apps/web`, `e2e` and the root workspace)**: licensed under the [Functional Source License 1.1, Apache 2.0 Future License (FSL-1.1-ALv2)](LICENSE.md), a Fair Source license. You can use, modify and self-host it, including inside a company and for client work. You cannot offer it, or a substantially similar product or service, to others as a commercial product or service (such as a hosted SaaS) without permission. Each version becomes available under the Apache License 2.0 two years after its release.
-- **Landing page and brand (`apps/landing`, EnVault name and logos)**: **All Rights Reserved**. Strictly proprietary; no reproduction, cloning or public hosting permitted. See [`apps/landing/LICENSE.md`](apps/landing/LICENSE.md).
+- **Landing page and brand (`apps/landing`, Restobase name and logos)**: **All Rights Reserved**. Strictly proprietary; no reproduction, cloning or public hosting permitted. See [`apps/landing/LICENSE.md`](apps/landing/LICENSE.md).

@@ -527,7 +527,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
                     strokeColor={chartCssVars.background}
                     strokeWidth={dotStrokeWidth}
                     variant={dotVariant}
-                    // envault: a series with no value at the hovered row gets no
+                    // restobase: a series with no value at the hovered row gets no
                     // dot (it used to sit at y 0, the top of the plot).
                     visible={
                       visible &&

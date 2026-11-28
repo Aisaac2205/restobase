@@ -6,7 +6,7 @@ import SiteHeader from "../../features/navigation/components/SiteHeader.astro";
 const locale = "en";
 ---
 
-<Landing locale={locale} title="Privacy Policy · EnVault Management" description="Privacy and data protection policy for database credentials and backups in EnVault Management.">
+<Landing locale={locale} title="Privacy Policy · Restobase" description="Privacy and data protection policy for database credentials and backups in Restobase.">
   <SiteHeader locale={locale} altHref="/privacy" />
 
   <main id="main-content" class="max-w-4xl mx-auto px-6 pt-28 pb-16 flex-grow font-sans text-zinc-300 leading-relaxed space-y-12">
@@ -14,14 +14,14 @@ const locale = "en";
       <p class="text-xs text-zinc-500 uppercase tracking-wider font-mono">Last updated: September 24, 2026</p>
       <h1 class="text-3xl sm:text-5xl font-semibold tracking-tight text-white">Privacy Policy</h1>
       <p class="text-base text-zinc-400">
-        How we protect your database connection credentials, backup metadata, and audit records in EnVault Management.
+        How we protect your database connection credentials, backup metadata, and audit records in Restobase.
       </p>
     </header>
 
     <section class="space-y-4">
       <h2 class="text-xl font-semibold text-white tracking-tight">1. Database Connection Data & Credentials</h2>
       <p class="text-sm text-zinc-400">
-        EnVault Management operates on a zero-trust architecture designed for mission-critical infrastructure:
+        Restobase operates on a zero-trust architecture designed for mission-critical infrastructure:
       </p>
       <ul class="space-y-2 text-xs text-zinc-300 list-disc pl-5 font-mono">
         <li><strong>Connection Credentials</strong>: Passwords and connection URIs are encrypted using AES-256-GCM before persistence in the PostgreSQL 16 control database.</li>
@@ -33,7 +33,7 @@ const locale = "en";
     <section class="space-y-4">
       <h2 class="text-xl font-semibold text-white tracking-tight">2. Data Sovereignty</h2>
       <p class="text-sm text-zinc-400">
-        EnVault Management does not transfer database dumps to external third parties. All backups stream directly to your configured Cloudflare R2 / AWS S3 buckets or local infrastructure volumes.
+        Restobase does not transfer database dumps to external third parties. All backups stream directly to your configured Cloudflare R2 / AWS S3 buckets or local infrastructure volumes.
       </p>
     </section>
 

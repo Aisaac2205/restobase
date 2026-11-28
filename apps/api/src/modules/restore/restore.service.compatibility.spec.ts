@@ -42,7 +42,7 @@ describe('RestoreService request-time compatibility', () => {
   const manifestKey = 'prod-db/manual/test.manifest.json';
   const testUser: AuthUser = {
     id: 'user-1',
-    email: 'admin@envault.dev',
+    email: 'admin@restobase.dev',
     name: 'Admin',
     role: 'admin',
   };

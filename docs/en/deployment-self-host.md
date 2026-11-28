@@ -2,7 +2,7 @@
 
 > 🇪🇸 Versión en español: [../es/deployment-self-host.md](../es/deployment-self-host.md)
 
-This is the **platform-agnostic deployment contract** for EnVault Management. It tells you exactly what the app needs to run, regardless of where you run it (Kubernetes, Nomad, Docker Swarm, ECS, `docker run` on a VPS, etc.).
+This is the **platform-agnostic deployment contract** for Restobase. It tells you exactly what the app needs to run, regardless of where you run it (Kubernetes, Nomad, Docker Swarm, ECS, `docker run` on a VPS, etc.).
 
 **This doc does NOT include**:
 - Kubernetes manifests, Helm charts, or Kustomize bases (write your own from the contract below)
@@ -15,12 +15,12 @@ If you want a managed PaaS template instead, use [deployment-railway.md](deploym
 
 ## 1. The two images
 
-EnVault Management ships as two Docker images. Every release publishes both to GitHub Container Registry for `linux/amd64` and `linux/arm64`:
+Restobase ships as two Docker images. Every release publishes both to GitHub Container Registry for `linux/amd64` and `linux/arm64`:
 
 | Image | Published as | Built from | Purpose | Listens on |
 |-------|--------------|-----------|---------|------------|
-| API | `ghcr.io/aisaac2205/envault-api` | [`apps/api/Dockerfile`](../../apps/api/Dockerfile) | NestJS backend, runs migrations, serves REST + SSE | `3000` (HTTP) |
-| Web | `ghcr.io/aisaac2205/envault-web` | [`apps/web/Dockerfile`](../../apps/web/Dockerfile) | nginx serving the built React SPA | `80` (HTTP) |
+| API | `ghcr.io/aisaac2205/restobase-api` | [`apps/api/Dockerfile`](../../apps/api/Dockerfile) | NestJS backend, runs migrations, serves REST + SSE | `3000` (HTTP) |
+| Web | `ghcr.io/aisaac2205/restobase-web` | [`apps/web/Dockerfile`](../../apps/web/Dockerfile) | nginx serving the built React SPA | `80` (HTTP) |
 
 Each release is tagged `X.Y.Z`, `X.Y` (the newest patch of that minor) and `latest`. Pin `X.Y.Z` in production so an upgrade only happens when you choose it. Both images carry SBOM and provenance attestations.
 
@@ -31,7 +31,7 @@ The root `docker-compose.yml` runs the API, the Web, PostgreSQL and Redis from t
 ```bash
 cp .env.example .env
 # Fill in .env: the secrets and passwords, REDIS_HOST=redis, the R2 storage,
-# and ENVAULT_VERSION (a release such as 1.57.0; pinning one is recommended).
+# and RESTOBASE_VERSION (a release such as 1.57.0; pinning one is recommended).
 docker compose pull
 docker compose up -d
 ```
@@ -46,9 +46,9 @@ Upgrades are explicit. The new API runs its migrations when it starts and nothin
 
 ```bash
 # With `latest`, note the running release first: you need it to roll back.
-docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' ghcr.io/aisaac2205/envault-api:latest
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -F c' > envault-before-upgrade.dump
-# Set ENVAULT_VERSION to the new release in .env (with `latest`, skip this).
+docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' ghcr.io/aisaac2205/restobase-api:latest
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -F c' > restobase-before-upgrade.dump
+# Set RESTOBASE_VERSION to the new release in .env (with `latest`, skip this).
 docker compose pull
 docker compose up -d
 ```
@@ -58,8 +58,8 @@ To roll back, stop the API, restore that backup into an empty control database, 
 ```bash
 docker compose stop api
 docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
-docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < envault-before-upgrade.dump
-# Set ENVAULT_VERSION to the previous release in .env.
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < restobase-before-upgrade.dump
+# Set RESTOBASE_VERSION to the previous release in .env.
 docker compose up -d
 ```
 
@@ -73,14 +73,14 @@ To run the same stack from your checkout instead of the published images, add th
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d
 ```
 
-`pnpm docker:prod` does the same in the foreground. The override builds on every `up` and names the images `envault-management-api:local` and `envault-management-web:local`, so a source build never takes the published tags.
+`pnpm docker:prod` does the same in the foreground. The override builds on every `up` and names the images `restobase-api:local` and `restobase-web:local`, so a source build never takes the published tags.
 
 To build the images on their own:
 
 ```bash
 # Local build from monorepo root
-docker build -t envault-api:local -f apps/api/Dockerfile .
-docker build -t envault-web:local -f apps/web/Dockerfile .
+docker build -t restobase-api:local -f apps/api/Dockerfile .
+docker build -t restobase-web:local -f apps/web/Dockerfile .
 ```
 
 Both Dockerfiles expect the monorepo root as the build context because they read `pnpm-workspace.yaml` and `pnpm-lock.yaml`.
@@ -93,31 +93,31 @@ If you prefer to deploy the API, Web, and infrastructure services on separate ho
 
 ```bash
 # The release to run, for example the newest one on the GitHub Releases page.
-ENVAULT_VERSION=X.Y.Z
+RESTOBASE_VERSION=X.Y.Z
 
 # 1. Redis Container (with AOF persistence and mandatory authentication)
 docker run -d \
-  --name envault-redis \
+  --name restobase-redis \
   --restart unless-stopped \
   -v redis_data:/data \
   redis:7-alpine redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "your-secure-password"
 
 # 2. API Container (on backend host)
 docker run -d \
-  --name envault-api \
+  --name restobase-api \
   --restart unless-stopped \
   -p 3000:3000 \
   --env-file .env.api \
-  "ghcr.io/aisaac2205/envault-api:${ENVAULT_VERSION}"
+  "ghcr.io/aisaac2205/restobase-api:${RESTOBASE_VERSION}"
 
 # 3. Web Container (on frontend host)
 docker run -d \
-  --name envault-web \
+  --name restobase-web \
   --restart unless-stopped \
   -p 80:80 \
   -e API_UPSTREAM=api.internal.corp:3000 \
   -e CSP_HEADER_NAME=Content-Security-Policy \
-  "ghcr.io/aisaac2205/envault-web:${ENVAULT_VERSION}"
+  "ghcr.io/aisaac2205/restobase-web:${RESTOBASE_VERSION}"
 ```
 
 `--maxmemory-policy noeviction` is required so Redis rejects writes instead of silently evicting BullMQ queue keys under memory pressure (see [BullMQ: going to production](https://docs.bullmq.io/guide/going-to-production)). A managed Redis instance (for example, on Railway) is provisioned outside `docker-compose.yml`, so this policy must be set through that provider's own configuration instead.
@@ -237,7 +237,7 @@ For the control DB, use the volume strategy of your platform: PVC on K8s, EBS on
 | API | yes | HTTPS | The Web hits it; if Web and API are on the same domain, route `/api/*` to API |
 | Control DB | no | — | Internal only, never expose publicly |
 
-Recommended: put both behind the same hostname (`envault.example.com` for Web, `envault.example.com/api` for API) to avoid CORS gymnastics. If you split (`app.` and `api.`), set `CORS_ORIGIN` on the API to the Web's exact domain.
+Recommended: put both behind the same hostname (`restobase.example.com` for Web, `restobase.example.com/api` for API) to avoid CORS gymnastics. If you split (`app.` and `api.`), set `CORS_ORIGIN` on the API to the Web's exact domain.
 
 ### Egress
 
@@ -281,14 +281,14 @@ The API runs migrations on startup with `migrationsRun: true`. Implications:
 
 > **Better Auth runs inside the API — no external auth service needed.** Users and sessions are stored in the same PostgreSQL instance. No Keycloak, no separate auth deployment.
 
-Below is the **smallest possible** set of manifests to run EnVault Management on K8s. It is intentionally minimal and **does not include** ingress, TLS, secrets management, persistent volumes, or any production hardening. Treat it as a starting point to verify the contract, not as something to deploy as-is.
+Below is the **smallest possible** set of manifests to run Restobase on K8s. It is intentionally minimal and **does not include** ingress, TLS, secrets management, persistent volumes, or any production hardening. Treat it as a starting point to verify the contract, not as something to deploy as-is.
 
 ```yaml
 # api-deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: envault-api
+  name: restobase-api
 spec:
   replicas: 1  # MUST be 1 — see §7
   strategy:
@@ -298,20 +298,20 @@ spec:
       maxUnavailable: 0
   selector:
     matchLabels:
-      app: envault-api
+      app: restobase-api
   template:
     metadata:
       labels:
-        app: envault-api
+        app: restobase-api
     spec:
       containers:
         - name: api
-          image: ghcr.io/aisaac2205/envault-api:X.Y.Z  # pin a release
+          image: ghcr.io/aisaac2205/restobase-api:X.Y.Z  # pin a release
           ports:
             - containerPort: 3000
           envFrom:
             - secretRef:
-                name: envault-api-secrets
+                name: restobase-api-secrets
           resources:
             requests:
               cpu: 100m
@@ -336,10 +336,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: envault-api
+  name: restobase-api
 spec:
   selector:
-    app: envault-api
+    app: restobase-api
   ports:
     - port: 3000
       targetPort: 3000

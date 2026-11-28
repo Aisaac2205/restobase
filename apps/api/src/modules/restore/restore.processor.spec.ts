@@ -35,7 +35,7 @@ describe('RestoreProcessor', () => {
       },
       user: {
         id: 'user-1',
-        email: 'admin@envault.dev',
+        email: 'admin@restobase.dev',
         name: 'Admin',
         role: 'admin',
       },

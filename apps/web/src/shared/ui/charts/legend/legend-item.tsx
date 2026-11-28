@@ -3,7 +3,7 @@
 // Vendored from the @bklit registry (ui.bklit.com/r/legend.json), MIT, bklit/bklit-ui.
 // Copied from the registry with curl, because the shadcn CLI ignores the project aliases.
 // Changes: the `cn` import points at @/shared/lib/cn, and `onClick` / `pressed`
-// (tagged "envault:" below) let an item be a real toggle button.
+// (tagged "restobase:" below) let an item be a real toggle button.
 
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
@@ -17,12 +17,12 @@ export interface LegendItemProps {
   /**
    * Makes the item a real `<button>`, so a click, tap, Enter or Space works
    * without a mouse. Without it the item stays the hover-only `<div>`.
-   * (envault: added on top of the vendored bklit source.)
+   * (restobase: added on top of the vendored bklit source.)
    */
   onClick?: () => void;
   /**
    * Toggle state of an `onClick` item, exposed as `aria-pressed`.
-   * (envault: added on top of the vendored bklit source.)
+   * (restobase: added on top of the vendored bklit source.)
    */
   pressed?: boolean;
 }
@@ -42,7 +42,7 @@ export function LegendItem({
     className
   );
 
-  // envault: interactive items are buttons, with the same hover linking.
+  // restobase: interactive items are buttons, with the same hover linking.
   if (onClick) {
     return (
       <button

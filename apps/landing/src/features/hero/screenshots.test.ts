@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Locale } from '../i18n/types';
-import dashboardEs from '../../assets/dashboard/dash-es.png';
-import dashboardEn from '../../assets/dashboard/dash-en.png';
-import dashboardMobileEs from '../../assets/dashboard/dashmobile-es.png';
-import dashboardMobileEn from '../../assets/dashboard/dashmobile-en.png';
+import dashboardEs from '../../assets/dashboard/dash-es.webp';
+import dashboardEn from '../../assets/dashboard/dash-en.webp';
+import dashboardMobileEs from '../../assets/dashboard/dashmobile-es.webp';
+import dashboardMobileEn from '../../assets/dashboard/dashmobile-en.webp';
 import { getDashboardScreenshots } from './screenshots';
 
 describe('getDashboardScreenshots', () => {

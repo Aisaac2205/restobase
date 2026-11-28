@@ -33,7 +33,7 @@ describe('RestoreStagingService', () => {
   let service: RestoreStagingService;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'vaultly-restore-staging-test-'));
+    root = await mkdtemp(join(tmpdir(), 'restobase-restore-staging-test-'));
     ownership = new FakeOwnership();
     service = new RestoreStagingService(ownership, root);
   });
@@ -94,7 +94,7 @@ describe('RestoreStagingService', () => {
   });
 
   it('skips a symlink candidate instead of following it during an orphan sweep', async () => {
-    const outside = await mkdtemp(join(tmpdir(), 'vaultly-restore-outside-'));
+    const outside = await mkdtemp(join(tmpdir(), 'restobase-restore-outside-'));
     const sentinel = join(outside, 'sentinel');
     const candidate = join(root, 'restore-abcdef');
     await writeFile(sentinel, 'preserve');
