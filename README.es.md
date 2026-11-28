@@ -8,7 +8,7 @@ Respaldos programados en su propio bucket de Cloudflare R2, simulación antes de
 
 Restobase es una aplicación web autoalojada, con licencia [Fair Source](#licencia), para PostgreSQL y MySQL. Respalda sus bases de datos de producción en Cloudflare R2 y restaura esos volcados en sus bases de desarrollo y QA. Las conexiones etiquetadas como PROD se pueden respaldar, pero se rechazan como destino de una restauración.
 
-![Servicios de Restobase: restobase-web, restobase-api, PostgreSQL, Redis y BullMQ](docs/assets/architecture-preview.png)
+![Servicios de Restobase: restobase-web, restobase-api, PostgreSQL, Redis y Cloudflare R2 / S3](docs/assets/architecture-preview.webp)
 
 ![Restauración de un respaldo de PROD en una base de DEV con Restobase: se eligen el volcado y el destino, se revisa la simulación previa, se escribe el nombre del destino para confirmar y se sigue la restauración hasta que termina](docs/assets/restore-flow.gif)
 

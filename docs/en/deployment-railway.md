@@ -6,7 +6,7 @@
 
 This walkthrough shows how to deploy Restobase on [Railway](https://railway.com). Auth runs inside the API — no external auth service is needed.
 
-![Visual reference of the deployment topology](../assets/architecture-preview.png)
+![Visual reference of the deployment topology](../assets/architecture-preview.webp)
 
 ---
 

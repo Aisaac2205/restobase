@@ -6,7 +6,7 @@
 
 Esta guía muestra cómo deployar Restobase en [Railway](https://railway.com). Auth corre dentro de la API — no se necesita ningún servicio de auth externo.
 
-![Referencia visual de la topología de deploy](../assets/architecture-preview.png)
+![Referencia visual de la topología de deploy](../assets/architecture-preview.webp)
 
 ---
 

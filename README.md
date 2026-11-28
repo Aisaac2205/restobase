@@ -8,7 +8,7 @@ Scheduled backups to your own Cloudflare R2 bucket, a dry run before you restore
 
 Restobase is a self-hosted, [Fair Source](#license) web app for PostgreSQL and MySQL. It backs up your production databases to Cloudflare R2 and restores those dumps into your development and QA databases. Connections labeled PROD can be backed up but are refused as restore targets.
 
-![Restobase services: restobase-web, restobase-api, PostgreSQL, Redis and BullMQ](docs/assets/architecture-preview.png)
+![Restobase services: restobase-web, restobase-api, PostgreSQL, Redis and Cloudflare R2 / S3](docs/assets/architecture-preview.webp)
 
 ![Restoring a PROD backup into a DEV database in Restobase: pick the dump and the target, review the dry run, type the target name to confirm, and follow the restore until it completes](docs/assets/restore-flow.gif)
 
