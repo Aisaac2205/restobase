@@ -113,9 +113,9 @@ describe("route table", () => {
       expect(sidebarLinks()).toEqual([
         "Dashboard",
         "Respaldos",
-        "Limpieza",
         "Restaurar",
         "Cronjobs",
+        "Limpieza",
         "Conexiones",
         "Usuarios",
         "Auditoría",
@@ -206,7 +206,7 @@ describe("route table", () => {
       expect(
         await screen.findByRole("heading", { name: "No tienes acceso a ninguna sección" }),
       ).toBeInTheDocument();
-      expect(screen.getByText("Solicita acceso a un administrador.")).toBeInTheDocument();
+      expect(screen.getByText("Pide acceso a un administrador para ver las secciones de tu equipo.")).toBeInTheDocument();
       expect(sidebarLinks()).toEqual([]);
     });
 

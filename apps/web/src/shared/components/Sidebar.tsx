@@ -1,10 +1,14 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { NavLink, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { AuthUser } from "../hooks/useAuth";
 import { LogOut, ChevronsUpDown, Settings } from "lucide-react";
 import { lazyRoutes, type RouteKey } from "@/shared/lib/lazy-routes";
-import type { AppSection } from "@/shared/lib/sections";
+import {
+  SECTION_GROUP_ORDER,
+  type AppSection,
+  type SectionGroup,
+} from "@/shared/lib/sections";
 import { cn } from "@/shared/lib/cn";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { useSidebar } from "./SidebarProvider";
@@ -105,7 +109,8 @@ function SidebarUser({
   user: AuthUser | null;
   onLogout: () => Promise<void>;
 }) {
-  const { collapsed } = useSidebarNavContext();
+  const { collapsed, onNavigate } = useSidebarNavContext();
+  const [menuOpen, setMenuOpen] = useState(false);
   const { t } = useTranslation('common');
 
   if (!user) return null;
@@ -117,12 +122,12 @@ function SidebarUser({
 
   return (
     <div className="border-t border-sidebar-border/70 p-2">
-      <Popover>
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
             className={cn(
-              "flex w-full items-center rounded-lg text-xs text-sidebar-text/80 transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-indicator cursor-pointer",
+              "flex w-full items-center rounded-lg text-xs text-sidebar-text/80 transition-colors hover:bg-sidebar-hover hover:text-sidebar-text data-[state=open]:bg-sidebar-active data-[state=open]:text-sidebar-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-indicator cursor-pointer",
               collapsed ? "justify-center p-2" : "gap-2.5 px-2.5 py-2",
             )}
             title={collapsed ? `${user.name ?? user.email} (${roleLabel})` : undefined}
@@ -152,11 +157,15 @@ function SidebarUser({
         </PopoverTrigger>
         <PopoverContent
           side={collapsed ? "right" : "top"}
-          align={collapsed ? "end" : "center"}
-          sideOffset={8}
-          className="w-56 p-1.5 shadow-pop border-border/80 bg-popover"
+          align={collapsed ? "end" : "start"}
+          sideOffset={6}
+          collisionPadding={8}
+          className={cn(
+            "p-1.5 shadow-pop bg-popover",
+            collapsed ? "w-56" : "w-(--radix-popover-trigger-width) min-w-50",
+          )}
         >
-          <div className="flex items-center gap-2.5 px-2.5 py-2 border-b border-border/50 mb-1">
+          <div className="flex items-center gap-2.5 px-2.5 py-2 border-b border-border/60 mb-1">
             {user.image ? (
               <img
                 src={user.image}
@@ -170,22 +179,31 @@ function SidebarUser({
             )}
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold text-popover-foreground text-xs">{user.name ?? user.email}</div>
-              <div className="truncate text-[10px] text-muted-foreground font-medium">{user.email}</div>
+              <div className="truncate text-[11px] text-muted-foreground">{user.email}</div>
             </div>
           </div>
           <Link
             to="/settings"
             onMouseEnter={() => void lazyRoutes.settings()}
             onFocus={() => void lazyRoutes.settings()}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-popover-foreground transition-colors hover:bg-muted cursor-pointer"
+            onClick={() => {
+              setMenuOpen(false);
+              onNavigate?.();
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-popover-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none cursor-pointer"
           >
             <Settings className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>{t('nav.settings')}</span>
           </Link>
+          <div className="my-1 h-px bg-border/60" role="separator" />
           <button
             type="button"
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
-            onClick={() => void onLogout()}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-error transition-colors hover:bg-error-bg focus-visible:bg-error-bg focus-visible:outline-none cursor-pointer"
+            onClick={() => {
+              setMenuOpen(false);
+              onNavigate?.();
+              void onLogout();
+            }}
           >
             <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{t('action.logout')}</span>
@@ -195,6 +213,11 @@ function SidebarUser({
     </div>
   );
 }
+
+const GROUP_LABEL_KEY: Partial<Record<SectionGroup, string>> = {
+  operations: "nav.group.operations",
+  admin: "nav.group.admin",
+};
 
 export function SidebarContent({
   user,
@@ -206,16 +229,22 @@ export function SidebarContent({
   sections: readonly AppSection[];
   onLogout: () => Promise<void>;
 }) {
-  const { t } = useTranslation('common')
-  const visibleItems: NavItemConfig[] = sections.map(
-    ({ path, icon, routeKey, end, labelKey }) => ({
-      path,
-      icon,
-      routeKey,
-      end,
-      label: t(labelKey),
-    }),
-  );
+  const { collapsed } = useSidebarNavContext();
+  const { t } = useTranslation('common');
+
+  const groupedSections = SECTION_GROUP_ORDER.map((group) => ({
+    group,
+    labelKey: GROUP_LABEL_KEY[group],
+    items: sections
+      .filter((section) => section.group === group)
+      .map(({ path, icon, routeKey, end, labelKey }) => ({
+        path,
+        icon,
+        routeKey,
+        end,
+        label: t(labelKey),
+      })),
+  })).filter(({ items }) => items.length > 0);
 
   return (
     <>
@@ -228,8 +257,19 @@ export function SidebarContent({
       </SidebarHeader>
 
       <SidebarNav>
-        {visibleItems.map((item) => (
-          <SidebarItem key={item.path} {...item} />
+        {groupedSections.map(({ group, labelKey, items }, groupIndex) => (
+          <div key={group} className={cn(groupIndex > 0 && (collapsed ? "mt-2 pt-2 border-t border-sidebar-border/60" : "mt-4"))}>
+            {!collapsed && labelKey && (
+              <div className="px-4 pb-1.5 text-xs font-medium text-sidebar-text/70 select-none">
+                {t(labelKey)}
+              </div>
+            )}
+            <div className="space-y-0.5">
+              {items.map((item) => (
+                <SidebarItem key={item.path} {...item} />
+              ))}
+            </div>
+          </div>
         ))}
       </SidebarNav>
 

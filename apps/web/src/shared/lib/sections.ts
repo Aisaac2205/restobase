@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import type { RouteKey } from "./lazy-routes";
 
+export type SectionGroup = "overview" | "operations" | "admin";
+
 export interface AppSection {
   /**
    * The feature of the API's permission map that unlocks this section
@@ -24,18 +26,25 @@ export interface AppSection {
   /** `common` namespace key of the sidebar label. */
   labelKey: string;
   icon: ComponentType<{ className?: string }>;
+  group: SectionGroup;
   end?: boolean;
 }
 
+export const SECTION_GROUP_ORDER: readonly SectionGroup[] = [
+  "overview",
+  "operations",
+  "admin",
+];
+
 const SECTION_LIST = [
-  { feature: "dashboard", path: "/", routeKey: "dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, end: true },
-  { feature: "dumps", path: "/dumps", routeKey: "dumps", labelKey: "nav.dumps", icon: Database },
-  { feature: "cleanup", path: "/cleanup", routeKey: "cleanup", labelKey: "nav.cleanup", icon: Trash2 },
-  { feature: "restore", path: "/restore", routeKey: "restore", labelKey: "nav.restore", icon: RotateCcw },
-  { feature: "cronjobs", path: "/cronjobs", routeKey: "cronjobs", labelKey: "nav.cronjobs", icon: Clock },
-  { feature: "connections", path: "/connections", routeKey: "connections", labelKey: "nav.connections", icon: Link2 },
-  { feature: "users", path: "/users", routeKey: "users", labelKey: "nav.users", icon: Users },
-  { feature: "audit", path: "/audit", routeKey: "audit", labelKey: "nav.audit", icon: FileText },
+  { feature: "dashboard", path: "/", routeKey: "dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, group: "overview", end: true },
+  { feature: "dumps", path: "/dumps", routeKey: "dumps", labelKey: "nav.dumps", icon: Database, group: "operations" },
+  { feature: "restore", path: "/restore", routeKey: "restore", labelKey: "nav.restore", icon: RotateCcw, group: "operations" },
+  { feature: "cronjobs", path: "/cronjobs", routeKey: "cronjobs", labelKey: "nav.cronjobs", icon: Clock, group: "operations" },
+  { feature: "cleanup", path: "/cleanup", routeKey: "cleanup", labelKey: "nav.cleanup", icon: Trash2, group: "operations" },
+  { feature: "connections", path: "/connections", routeKey: "connections", labelKey: "nav.connections", icon: Link2, group: "admin" },
+  { feature: "users", path: "/users", routeKey: "users", labelKey: "nav.users", icon: Users, group: "admin" },
+  { feature: "audit", path: "/audit", routeKey: "audit", labelKey: "nav.audit", icon: FileText, group: "admin" },
 ] as const satisfies readonly AppSection[];
 
 /** Every screen in the sidebar, in the order it is listed. */
