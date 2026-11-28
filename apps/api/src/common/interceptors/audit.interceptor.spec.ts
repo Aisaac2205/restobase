@@ -2,6 +2,7 @@ import {
   CallHandler,
   ExecutionContext,
   ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { firstValueFrom, of, throwError } from 'rxjs';
@@ -190,5 +191,49 @@ describe('AuditInterceptor', () => {
       resourceId: 'conn-prod',
       outcome: 'failure',
     });
+  });
+
+  it('fails closed (503) on high/critical operations when audit_logs write fails, withholding the response', async () => {
+    const failingRepo = {
+      save: jest.fn().mockRejectedValue(new Error('audit_logs write failed')),
+    } as unknown as Repository<AuditLogEntity>;
+    const strictInterceptor = new AuditInterceptor(failingRepo);
+
+    const request = buildRequest({
+      method: 'POST',
+      path: '/backups/backup-prod-1/download-url',
+    });
+    setAuditContext(request, {
+      environment: Environment.PROD,
+      resourceId: 'backup-prod-1',
+    });
+
+    const sensitiveResponse: CallHandler = {
+      handle: () => of({ url: 'https://r2.signed.url/prod.dump' }),
+    };
+
+    await expect(
+      firstValueFrom(strictInterceptor.intercept(buildContext(request), sensitiveResponse)),
+    ).rejects.toThrow(ServiceUnavailableException);
+  });
+
+  it('remains fail-open on low-severity operations when audit_logs write fails', async () => {
+    const failingRepo = {
+      save: jest.fn().mockRejectedValue(new Error('transient db glitch')),
+    } as unknown as Repository<AuditLogEntity>;
+    const lenientInterceptor = new AuditInterceptor(failingRepo);
+
+    const request = buildRequest({
+      method: 'POST',
+      path: '/connections',
+    });
+    setAuditContext(request, {
+      environment: Environment.DEV,
+      resourceId: 'conn-dev-1',
+    });
+
+    await expect(
+      firstValueFrom(lenientInterceptor.intercept(buildContext(request), nextHandler)),
+    ).resolves.toEqual({ id: 'created' });
   });
 });

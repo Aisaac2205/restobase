@@ -6,10 +6,11 @@ import {
   Logger,
   NestInterceptor,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Request } from 'express';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, from, map, mergeMap, throwError } from 'rxjs';
 import { Repository } from 'typeorm';
 import type {
   AuditOutcome,
@@ -126,13 +127,18 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     return next.handle().pipe(
-      tap({
-        next: () => {
-          void this.saveAuditLog(request, context, 'success');
-        },
-        error: (error: unknown) => {
-          void this.saveAuditLog(request, context, 'failure', error);
-        },
+      mergeMap((response) =>
+        from(this.saveAuditLog(request, context, 'success')).pipe(
+          map(() => response),
+        ),
+      ),
+      catchError((error: unknown) => {
+        if (error instanceof AuditTrailUnavailableException) {
+          return throwError(() => error);
+        }
+        return from(
+          this.saveAuditLog(request, context, 'failure', error),
+        ).pipe(mergeMap(() => throwError(() => error)));
       }),
     );
   }
@@ -143,60 +149,60 @@ export class AuditInterceptor implements NestInterceptor {
     outcome: AuditOutcome,
     error?: unknown,
   ): Promise<void> {
+    const user = request.user;
+    const params = (request.params ?? {}) as Record<string, unknown>;
+    const body =
+      typeof request.body === 'object' &&
+      request.body !== null &&
+      !Array.isArray(request.body)
+        ? (request.body as Record<string, unknown>)
+        : {};
+    const query =
+      typeof request.query === 'object' &&
+      request.query !== null &&
+      !Array.isArray(request.query)
+        ? (request.query as Record<string, unknown>)
+        : {};
+    const ctx = getAuditContext(request);
+
+    // Honor explicit controller context (including `null` for system-wide
+    // settings). Otherwise accept only valid Environment enum values from
+    // body/params and leave non-ERP mutations as `null` instead of stamping a
+    // misleading `Environment.DEV` or passing unvalidated strings into the
+    // PostgreSQL enum column.
+    const env =
+      ctx && 'environment' in ctx
+        ? (ctx.environment ?? null)
+        : (parseEnvironment(body['environment']) ??
+          parseEnvironment(params['environment']));
+
+    const paramId = typeof params['id'] === 'string' ? params['id'] : undefined;
+    const resourceId = ctx?.resourceId ?? paramId ?? 'unknown';
+    const resourceType = context.getClass().name;
+    const action = `${request.method} ${request.path}`;
+    const username = user?.email ?? 'anonymous';
+    const statusCode =
+      error instanceof HttpException ? error.getStatus() : undefined;
+
+    const severity = resolveSeverity({
+      explicit: ctx?.severity,
+      method: request.method,
+      path: request.path ?? '',
+      resourceType,
+      environment: env,
+      outcome,
+      statusCode,
+    });
+
+    const baseMetadata: JsonRecord = {
+      body: redactSensitive(body as JsonRecord),
+      query: redactSensitive(query as JsonRecord),
+    };
+    if (statusCode !== undefined) {
+      baseMetadata.statusCode = statusCode;
+    }
+
     try {
-      const user = request.user;
-      const params = (request.params ?? {}) as Record<string, unknown>;
-      const body =
-        typeof request.body === 'object' &&
-        request.body !== null &&
-        !Array.isArray(request.body)
-          ? (request.body as Record<string, unknown>)
-          : {};
-      const query =
-        typeof request.query === 'object' &&
-        request.query !== null &&
-        !Array.isArray(request.query)
-          ? (request.query as Record<string, unknown>)
-          : {};
-      const ctx = getAuditContext(request);
-
-      // Honor explicit controller context (including `null` for system-wide
-      // settings). Otherwise accept only valid Environment enum values from
-      // body/params and leave non-ERP mutations as `null` instead of stamping a
-      // misleading `Environment.DEV` or passing unvalidated strings into the
-      // PostgreSQL enum column.
-      const env =
-        ctx && 'environment' in ctx
-          ? (ctx.environment ?? null)
-          : (parseEnvironment(body['environment']) ??
-            parseEnvironment(params['environment']));
-
-      const paramId = typeof params['id'] === 'string' ? params['id'] : undefined;
-      const resourceId = ctx?.resourceId ?? paramId ?? 'unknown';
-      const resourceType = context.getClass().name;
-      const action = `${request.method} ${request.path}`;
-      const username = user?.email ?? 'anonymous';
-      const statusCode =
-        error instanceof HttpException ? error.getStatus() : undefined;
-
-      const severity = resolveSeverity({
-        explicit: ctx?.severity,
-        method: request.method,
-        path: request.path ?? '',
-        resourceType,
-        environment: env,
-        outcome,
-        statusCode,
-      });
-
-      const baseMetadata: JsonRecord = {
-        body: redactSensitive(body as JsonRecord),
-        query: redactSensitive(query as JsonRecord),
-      };
-      if (statusCode !== undefined) {
-        baseMetadata.statusCode = statusCode;
-      }
-
       await this.auditRepo.save({
         action,
         userId: user?.id ?? 'anonymous',
@@ -228,6 +234,24 @@ export class AuditInterceptor implements NestInterceptor {
           saveError instanceof Error ? saveError.message : String(saveError)
         }`,
       );
+
+      // Fail-closed for high/critical successful operations (such as issuing a
+      // presigned PROD dump download URL): never deliver the response if the
+      // audit trail could not record who performed the action.
+      if (
+        outcome === 'success' &&
+        (severity === 'high' || severity === 'critical')
+      ) {
+        throw new AuditTrailUnavailableException();
+      }
     }
+  }
+}
+
+class AuditTrailUnavailableException extends ServiceUnavailableException {
+  constructor() {
+    super(
+      'Audit trail unavailable: high-severity operation response blocked.',
+    );
   }
 }
