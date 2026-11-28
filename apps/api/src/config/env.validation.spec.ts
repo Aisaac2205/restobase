@@ -246,3 +246,47 @@ describe('envValidationSchema CORS_ORIGIN', () => {
     expect(value.CORS_ORIGIN).toBe('http://localhost:5173,https://app.restobase.com');
   });
 });
+
+describe('envValidationSchema Resend notifications', () => {
+  it('defaults RESEND_API_KEY and RESEND_FROM to empty strings so email is optional', () => {
+    const { error, value } = envValidationSchema.validate(validEnvironment);
+
+    expect(error).toBeUndefined();
+    expect(value.RESEND_API_KEY).toBe('');
+    expect(value.RESEND_FROM).toBe('');
+    expect(value.APP_URL).toBeUndefined();
+  });
+
+  it('accepts valid Resend and APP_URL configuration', () => {
+    const { error, value } = envValidationSchema.validate({
+      ...validEnvironment,
+      RESEND_API_KEY: 're_test_12345',
+      RESEND_FROM: 'Restobase <notifications@example.com>',
+      APP_URL: 'https://panel.example.com',
+    });
+
+    expect(error).toBeUndefined();
+    expect(value.RESEND_API_KEY).toBe('re_test_12345');
+    expect(value.RESEND_FROM).toBe('Restobase <notifications@example.com>');
+    expect(value.APP_URL).toBe('https://panel.example.com');
+  });
+
+  it('rejects an invalid APP_URL scheme', () => {
+    const { error } = envValidationSchema.validate({
+      ...validEnvironment,
+      APP_URL: 'ftp://panel.example.com',
+    });
+
+    expect(error).toBeDefined();
+  });
+
+  it('rejects malformed RESEND_FROM values', () => {
+    for (const invalidFrom of ['Restobase', 'not-an-email', 'Restobase <bad>']) {
+      const { error } = envValidationSchema.validate({
+        ...validEnvironment,
+        RESEND_FROM: invalidFrom,
+      });
+      expect(error).toBeDefined();
+    }
+  });
+});

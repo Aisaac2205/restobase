@@ -47,6 +47,8 @@ export const PERMISSIONS = {
    * `/api/auth/admin/*`; this entry drives what the web app offers.
    */
   users: ['admin'],
+  /** Email notification rules and Resend delivery settings (`/notifications`). */
+  notifications: ['admin'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Feature = keyof typeof PERMISSIONS;

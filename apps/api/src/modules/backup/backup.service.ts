@@ -57,6 +57,7 @@ import {
   STORAGE_KEY_VERSION,
 } from '../../database/entities/backup-job.entity';
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 /**
  * Prefixes `error` with the backup stage that produced it so the persisted
@@ -109,6 +110,8 @@ export class BackupService implements OnApplicationBootstrap {
     private readonly backupStrategies: Map<DbTypeEnum, BackupStrategy>,
     @Optional()
     private readonly configService?: ConfigService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {
     this.backupTimeoutMs =
       this.configService?.get<number>('BACKUP_TIMEOUT_MS') ?? 1_800_000;
@@ -619,6 +622,15 @@ export class BackupService implements OnApplicationBootstrap {
           payload: { jobId: job.id, error: errorMessage },
         });
         this.sseService.complete(job.id);
+        if (abortState.reason?.kind !== 'cancelled') {
+          void this.notificationsService?.notifyBackupFailed({
+            jobId: job.id,
+            connectionName: connection.name,
+            environment: connection.environment,
+            category: job.category ?? BackupCategory.MANUAL,
+            errorMessage,
+          });
+        }
       }
 
       // Classify strictly by the closure-held `abortState.reason`, never by

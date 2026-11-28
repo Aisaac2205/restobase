@@ -82,6 +82,30 @@ export const envValidationSchema = Joi.object({
   REDIS_PASSWORD: Joi.string().allow('').optional(),
   REDIS_URL: Joi.string().uri({ scheme: ['redis', 'rediss'] }).optional(),
   REDIS_TLS: Joi.boolean().default(false),
+  // Email notifications via Resend — optional so self-hosted deployments run
+  // without an email provider until configured.
+  RESEND_API_KEY: Joi.string().allow('').default(''),
+  // Accepts either "email@domain.com" or "Display Name <email@domain.com>".
+  RESEND_FROM: Joi.string()
+    .allow('')
+    .default('')
+    .custom((value: string, helpers) => {
+      const trimmed = value.trim();
+      if (trimmed === '') return '';
+      const plainEmail = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+      const namedEmail = /^[^<>]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>$/;
+      if (!plainEmail.test(trimmed) && !namedEmail.test(trimmed)) {
+        return helpers.error('any.invalid');
+      }
+      return trimmed;
+    }, 'RESEND_FROM format')
+    .messages({
+      'any.invalid':
+        'RESEND_FROM must be an email address or "Name <email@domain.com>"',
+    }),
+  // Public base URL of the web dashboard used for deep links in notification
+  // emails (falls back to BETTER_AUTH_URL when unset).
+  APP_URL: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').optional(),
 })
   // Production must name its Redis target instead of silently falling back to
   // localhost. REDISURL and REDISHOST are the Railway aliases redis.config.ts

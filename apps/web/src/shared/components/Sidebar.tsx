@@ -1,8 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { AuthUser } from "../hooks/useAuth";
-import { LogOut, ChevronsUpDown } from "lucide-react";
+import { LogOut, ChevronsUpDown, Settings } from "lucide-react";
 import { lazyRoutes, type RouteKey } from "@/shared/lib/lazy-routes";
 import type { AppSection } from "@/shared/lib/sections";
 import { cn } from "@/shared/lib/cn";
@@ -128,9 +128,17 @@ function SidebarUser({
             title={collapsed ? `${user.name ?? user.email} (${roleLabel})` : undefined}
             aria-label={user.name ?? user.email}
           >
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#bfe70a] text-[11px] font-bold text-black shadow-xs ring-1 ring-black/10 dark:ring-[#bfe70a]/30 select-none">
-              {user.name ? user.name.slice(0, 2).toUpperCase() : user.email.slice(0, 2).toUpperCase()}
-            </div>
+            {user.image ? (
+              <img
+                src={user.image}
+                alt={user.name ?? user.email}
+                className="size-7 shrink-0 rounded-full object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+              />
+            ) : (
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#bfe70a] text-[11px] font-bold text-black shadow-xs ring-1 ring-black/10 dark:ring-[#bfe70a]/30 select-none">
+                {user.name ? user.name.slice(0, 2).toUpperCase() : user.email.slice(0, 2).toUpperCase()}
+              </div>
+            )}
             {!collapsed && (
               <>
                 <div className="min-w-0 flex-1 text-left">
@@ -149,14 +157,31 @@ function SidebarUser({
           className="w-56 p-1.5 shadow-pop border-border/80 bg-popover"
         >
           <div className="flex items-center gap-2.5 px-2.5 py-2 border-b border-border/50 mb-1">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#bfe70a] text-[11px] font-bold text-black shadow-xs ring-1 ring-black/10 dark:ring-[#bfe70a]/30 select-none">
-              {user.name ? user.name.slice(0, 2).toUpperCase() : user.email.slice(0, 2).toUpperCase()}
-            </div>
+            {user.image ? (
+              <img
+                src={user.image}
+                alt={user.name ?? user.email}
+                className="size-7 shrink-0 rounded-full object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+              />
+            ) : (
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#bfe70a] text-[11px] font-bold text-black shadow-xs ring-1 ring-black/10 dark:ring-[#bfe70a]/30 select-none">
+                {user.name ? user.name.slice(0, 2).toUpperCase() : user.email.slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold text-popover-foreground text-xs">{user.name ?? user.email}</div>
               <div className="truncate text-[10px] text-muted-foreground font-medium">{user.email}</div>
             </div>
           </div>
+          <Link
+            to="/settings"
+            onMouseEnter={() => void lazyRoutes.settings()}
+            onFocus={() => void lazyRoutes.settings()}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-popover-foreground transition-colors hover:bg-muted cursor-pointer"
+          >
+            <Settings className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>{t('nav.settings')}</span>
+          </Link>
           <button
             type="button"
             className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"

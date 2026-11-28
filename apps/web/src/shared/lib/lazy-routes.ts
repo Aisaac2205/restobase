@@ -15,6 +15,7 @@ export const lazyRoutes = {
   users: () => import("@/features/users"),
   audit: () => import("@/features/audit"),
   auditDetail: () => import("@/features/audit/AuditDetailPage"),
+  settings: () => import("@/features/settings"),
 } as const;
 
 export type RouteKey = keyof typeof lazyRoutes;
@@ -27,3 +28,4 @@ export const LazyCronjobs = lazy(lazyRoutes.cronjobs);
 export const LazyConnections = lazy(lazyRoutes.connections);
 export const LazyAudit = lazy(lazyRoutes.audit);
 export const LazyAuditDetail = lazy(lazyRoutes.auditDetail);
+export const LazySettings = lazy(lazyRoutes.settings);

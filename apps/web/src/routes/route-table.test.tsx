@@ -30,6 +30,7 @@ vi.mock("../shared/lib/lazy-routes", async () => {
     LazyConnections: screenOf("Connections"),
     LazyAudit: screenOf("Audit"),
     LazyAuditDetail: screenOf("Audit detail"),
+    LazySettings: screenOf("Settings"),
   };
 });
 
