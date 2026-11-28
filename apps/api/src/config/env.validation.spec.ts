@@ -290,3 +290,27 @@ describe('envValidationSchema Resend notifications', () => {
     }
   });
 });
+
+describe('envValidationSchema database role separation and instance guard', () => {
+  it('defaults ALLOW_DEV_AGAINST_PROD_DB to false and leaves DATABASE_MIGRATION_URL optional', () => {
+    const { error, value } = envValidationSchema.validate(validEnvironment);
+
+    expect(error).toBeUndefined();
+    expect(value.ALLOW_DEV_AGAINST_PROD_DB).toBe(false);
+    expect(value.DATABASE_MIGRATION_URL).toBeUndefined();
+  });
+
+  it('accepts DATABASE_MIGRATION_URL and ALLOW_DEV_AGAINST_PROD_DB=true', () => {
+    const { error, value } = envValidationSchema.validate({
+      ...validEnvironment,
+      DATABASE_MIGRATION_URL: 'postgresql://migrator:secret@localhost:5432/restobase',
+      ALLOW_DEV_AGAINST_PROD_DB: 'true',
+    });
+
+    expect(error).toBeUndefined();
+    expect(value.DATABASE_MIGRATION_URL).toBe(
+      'postgresql://migrator:secret@localhost:5432/restobase',
+    );
+    expect(value.ALLOW_DEV_AGAINST_PROD_DB).toBe(true);
+  });
+});

@@ -6,6 +6,13 @@ export const envValidationSchema = Joi.object({
     .default('development'),
   PORT: Joi.number().default(3000),
   DATABASE_URL: Joi.string().required(),
+  // Optional privileged DDL connection string used exclusively by
+  // `runPendingMigrations()` and TypeORM CLI so `DATABASE_URL` can run with a
+  // least-privilege role (`SELECT, INSERT` only on `audit_logs`, no DDL).
+  DATABASE_MIGRATION_URL: Joi.string().allow('').optional(),
+  // Explicit audited break-glass override required to boot non-production
+  // NODE_ENV against a database marked as `production` in `instance_metadata`.
+  ALLOW_DEV_AGAINST_PROD_DB: Joi.boolean().default(false),
   // R2 — required in production, optional in development
   R2_ACCOUNT_ID: Joi.string().allow('').default(''),
   R2_ACCESS_KEY_ID: Joi.string().allow('').default(''),

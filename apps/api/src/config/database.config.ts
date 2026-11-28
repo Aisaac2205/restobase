@@ -9,9 +9,14 @@ export default registerAs(
     url: process.env.DATABASE_URL,
     autoLoadEntities: true,
     synchronize: false,
-    migrationsRun: true,
+    // When DATABASE_MIGRATION_URL is set, `runPendingMigrations()` in main.ts
+    // already ran with the DDL owner role and the runtime DATABASE_URL belongs
+    // to a least-privilege role that must not execute DDL.
+    migrationsRun: !process.env.DATABASE_MIGRATION_URL?.trim(),
     migrations: [join(__dirname, '../database/migrations/*{.ts,.js}')],
-    logging: process.env.NODE_ENV === 'development',
+    logging:
+      process.env.NODE_ENV === 'development' &&
+      process.env.ALLOW_DEV_AGAINST_PROD_DB !== 'true',
 
     // Boot resilience: si la DB no está lista al arranque (Railway / K8s
     // pueden tardar en proveer la network), reintentar antes de tirar el proceso.

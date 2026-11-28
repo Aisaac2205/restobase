@@ -30,5 +30,7 @@ export const buildDataSourceOptions = (
 });
 
 export const AppDataSource = new DataSource(
-  buildDataSourceOptions(process.env.DATABASE_URL),
+  buildDataSourceOptions(
+    process.env.DATABASE_MIGRATION_URL?.trim() || process.env.DATABASE_URL,
+  ),
 );
