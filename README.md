@@ -107,7 +107,7 @@ This is one real setup, not a guarantee. Your cost depends on database size, dum
 ### Requirements
 
 - **To run it:** Docker and Docker Compose, a Cloudflare R2 bucket, and an R2 API token.
-- **To develop it:** Node.js 22 (22.23.4 or later) and pnpm 10.
+- **To develop it:** Node.js 22 (22.23.5 or later) and pnpm 10.
 - **Control database** (Restobase's own state: connections, audit log, schedules, dump metadata): PostgreSQL 16 or later. Other engines are not supported, and the [TypeORM configuration](apps/api/src/config/database.config.ts) is PostgreSQL-only. The Compose stack provides it, along with Redis 7.
 - **Databases you back up:** PostgreSQL or MySQL. See [connecting to cloud databases](docs/en/connecting-cloud-databases.md) and [connecting to on-premise databases](docs/en/connecting-on-premise-databases.md).
 
@@ -182,7 +182,7 @@ Full details, with code references: [security model](docs/en/security-model.md).
 
 | Layer           | Technology                                 | Version  |
 | --------------- | ------------------------------------------ | -------- |
-| Runtime         | Node.js                                    | 22 (≥ 22.23.4) |
+| Runtime         | Node.js                                    | 22 (≥ 22.23.5) |
 | Package manager | pnpm workspaces                            | ≥ 10     |
 | Language        | TypeScript                                 | ^5.9.3   |
 | Backend         | NestJS                                     | ^11.2.8  |

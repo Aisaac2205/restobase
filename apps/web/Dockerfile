@@ -1,5 +1,5 @@
 # ── Stage 1: Base ──────────────────────────────────────────────
-FROM node:22.23.4-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS base
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS base
 RUN corepack enable
 
 # ── Stage 2: Dev ───────────────────────────────────────────────
@@ -37,7 +37,7 @@ RUN pnpm --filter @restobase/web build
 # Mainline nginx on Alpine (the image `nginx:alpine` pointed to), pinned by tag
 # and digest so a rebuild of the same commit gets the same base. Dependabot
 # bumps both together.
-FROM nginx:1.31.8-alpine@sha256:785835ea65db4bba6f021acc0f3be91b0fef76a53fe41f8588c6698d2aed0606 AS production
+FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS production
 
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 
