@@ -6,6 +6,8 @@ RUN corepack enable
 # source server major and restores with the one of the target major, so this list
 # must cover every server major the connections use. Space separated.
 ARG POSTGRES_CLIENT_VERSIONS="14 15 16 17 18"
+ARG PERCONA_RELEASE_VERSION="1.0-34"
+ARG PERCONA_RELEASE_SHA256="10a419065480e4cd4ad6d1036e742832203e79ff537461115361ec2f7ff62e36"
 RUN apt-get update \
      && apt-get install -y --no-install-recommends \
      ca-certificates \
@@ -15,8 +17,9 @@ RUN apt-get update \
      tini \
      && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
      && apt-get install -y --no-install-recommends $(printf 'postgresql-client-%s ' ${POSTGRES_CLIENT_VERSIONS}) \
-     && curl -fsSL https://repo.percona.com/apt/percona-release_latest.generic_all.deb \
+     && curl -fsSL "https://repo.percona.com/apt/percona-release_${PERCONA_RELEASE_VERSION}.generic_all.deb" \
      -o /tmp/percona-release.deb \
+     && echo "${PERCONA_RELEASE_SHA256}  /tmp/percona-release.deb" | sha256sum -c - \
      && apt-get install -y /tmp/percona-release.deb \
      && rm /tmp/percona-release.deb \
      && percona-release setup ps80 \
@@ -59,7 +62,7 @@ RUN pnpm --filter @restobase/api --prod deploy /prod/api
 FROM base AS production
 WORKDIR /app
 
-COPY --from=build --chown=node:node /prod/api ./
+COPY --from=build /prod/api ./
 
 USER node
 
