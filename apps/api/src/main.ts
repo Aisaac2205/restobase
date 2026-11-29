@@ -85,16 +85,13 @@ async function bootstrap(): Promise<void> {
     res.status(403).json({ message: 'Public registration is disabled' });
   });
 
-  // Re-apply body parsing, skipping Better Auth routes (it reads raw stream).
+  // Re-apply JSON body parsing, skipping Better Auth routes (it reads raw stream).
+  // URL-encoded form parsing is intentionally omitted so HTML <form> submissions
+  // from same-site sibling origins cannot bypass CORS preflights under SameSite=Lax.
   const jsonParser = express.json();
-  const urlencodedParser = express.urlencoded({ extended: true });
   app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (req.originalUrl.startsWith('/api/auth')) return next();
     jsonParser(req, res, next);
-  });
-  app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (req.originalUrl.startsWith('/api/auth')) return next();
-    urlencodedParser(req, res, next);
   });
 
   // Global /api prefix so a same-origin reverse proxy can route everything

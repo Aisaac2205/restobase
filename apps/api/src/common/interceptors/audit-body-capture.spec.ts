@@ -17,8 +17,8 @@ const saved: SavedLog[] = [];
 @Controller('probe')
 class ProbeController {
   @Post()
-  create(@Body() body: Record<string, string>): { received: string } {
-    return { received: Object.keys(body).join(',') };
+  create(@Body() body: Record<string, string> | undefined): { received: string } {
+    return { received: Object.keys(body ?? {}).join(',') };
   }
 }
 
@@ -101,5 +101,17 @@ describe('AuditInterceptor over a real HTTP request', () => {
       environment: 'prod',
       token: '[REDACTED]',
     });
+  });
+
+  it('ignores application/x-www-form-urlencoded bodies so HTML forms cannot populate DTOs', async () => {
+    const response = await fetch(`${baseUrl}/probe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'name=forged-from-form&isDryRun=',
+    });
+    const json = (await response.json()) as { received: string };
+
+    expect(response.status).toBe(201);
+    expect(json.received).toBe('');
   });
 });

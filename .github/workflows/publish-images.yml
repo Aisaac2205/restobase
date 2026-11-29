@@ -103,6 +103,15 @@ jobs:
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
 
+      # Checking out a raw commit SHA fetches with --no-tags, leaving HEAD
+      # detached with no local ref for docker/metadata-action (context: git).
+      # Attaching the already-verified tag locally gives metadata-action and
+      # BuildKit provenance the exact refs/tags/vX.Y.Z ref without TOCTOU.
+      - name: Attach release tag to checked-out commit
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: git tag -f "$TAG" HEAD
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:

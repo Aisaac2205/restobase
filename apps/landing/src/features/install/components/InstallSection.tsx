@@ -69,7 +69,7 @@ export function InstallSection({ locale = 'es', t }: InstallSectionProps) {
       description: isEn
         ? 'Run the official Restobase API and Web images pointing to your existing Postgres and Redis services.'
         : 'Ejecuta las imágenes oficiales de API y Web conectándolas a tus propias instancias de Postgres y Redis.',
-      defaultCommand: `docker run -d --name restobase-api \\\n  -p 3000:3000 \\\n  --env-file .env \\\n  ghcr.io/restobase/api:latest\n\ndocker run -d --name restobase-web \\\n  -p 8080:80 \\\n  -e API_UPSTREAM=restobase-api:3000 \\\n  ghcr.io/restobase/web:latest`,
+      defaultCommand: `docker network create restobase\n\ndocker run -d --name restobase-api --network restobase \\\n  --env-file .env \\\n  ghcr.io/aisaac2205/restobase-api:latest\n\ndocker run -d --name restobase-web --network restobase \\\n  -p 8080:80 \\\n  -e API_UPSTREAM=restobase-api:3000 \\\n  ghcr.io/aisaac2205/restobase-web:latest`,
       docAnchor: '/docs#self-host',
     },
     {

@@ -133,4 +133,65 @@ describe('production deployment security contract', () => {
       );
     }
   });
+
+  it('pins every external GitHub Action in CI and image workflows to a 40-char commit SHA', () => {
+    for (const workflowPath of [
+      '.github/workflows/ci.yml',
+      '.github/workflows/publish-images.yml',
+    ]) {
+      const workflow = readRepositoryFile(workflowPath);
+      const usesEntries = [
+        ...workflow.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm),
+      ].map((match) => match[1]);
+
+      expect(usesEntries.length).toBeGreaterThan(0);
+      for (const entry of usesEntries) {
+        if (entry.startsWith('./')) continue;
+        expect(entry).toMatch(/^[^@]+@[0-9a-f]{40}$/);
+      }
+    }
+  });
+
+  it('attaches the resolved release tag to detached HEAD before docker/metadata-action git context', () => {
+    const publishWorkflow = readRepositoryFile(
+      '.github/workflows/publish-images.yml',
+    );
+    const checkoutIdx = publishWorkflow.indexOf(
+      'ref: ${{ needs.resolve.outputs.sha }}',
+    );
+    const attachTagIdx = publishWorkflow.indexOf('git tag -f "$TAG" HEAD');
+    const metadataIdx = publishWorkflow.indexOf('\n          context: git');
+
+    expect(checkoutIdx).toBeGreaterThan(-1);
+    expect(attachTagIdx).toBeGreaterThan(checkoutIdx);
+    expect(metadataIdx).toBeGreaterThan(attachTagIdx);
+  });
+
+  it('verifies a pinned Percona .deb SHA-256 digest and keeps /app read-only for USER node', () => {
+    const apiDockerfile = readRepositoryFile('apps/api/Dockerfile');
+
+    expect(apiDockerfile).not.toContain('percona-release_latest');
+    expect(apiDockerfile).toMatch(
+      /ARG PERCONA_RELEASE_VERSION="[0-9]+(?:\.[0-9]+)*-[0-9]+"/,
+    );
+    expect(apiDockerfile).toMatch(
+      /ARG PERCONA_RELEASE_SHA256="[0-9a-f]{64}"/,
+    );
+    expect(apiDockerfile).toContain(
+      'echo "${PERCONA_RELEASE_SHA256}  /tmp/percona-release.deb" | sha256sum -c -',
+    );
+
+    const productionStage =
+      apiDockerfile.split(/^FROM base AS production$/m)[1] ?? '';
+    expect(productionStage).toContain('COPY --from=build /prod/api ./');
+    expect(productionStage).not.toContain('--chown=node:node');
+    expect(productionStage).toMatch(/^USER node$/m);
+  });
+
+  it('does not mount express.urlencoded on domain API routes so HTML forms cannot bypass SameSite=Lax', () => {
+    const mainTs = readRepositoryFile('apps/api/src/main.ts');
+
+    expect(mainTs).toContain('express.json()');
+    expect(mainTs).not.toContain('express.urlencoded');
+  });
 });
