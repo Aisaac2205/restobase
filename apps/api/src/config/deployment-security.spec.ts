@@ -133,4 +133,37 @@ describe('production deployment security contract', () => {
       );
     }
   });
+
+  it('pins every external GitHub Action in CI and image workflows to a 40-char commit SHA', () => {
+    for (const workflowPath of [
+      '.github/workflows/ci.yml',
+      '.github/workflows/publish-images.yml',
+    ]) {
+      const workflow = readRepositoryFile(workflowPath);
+      const usesEntries = [
+        ...workflow.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm),
+      ].map((match) => match[1]);
+
+      expect(usesEntries.length).toBeGreaterThan(0);
+      for (const entry of usesEntries) {
+        if (entry.startsWith('./')) continue;
+        expect(entry).toMatch(/^[^@]+@[0-9a-f]{40}$/);
+      }
+    }
+  });
+
+  it('attaches the resolved release tag to detached HEAD before docker/metadata-action git context', () => {
+    const publishWorkflow = readRepositoryFile(
+      '.github/workflows/publish-images.yml',
+    );
+    const checkoutIdx = publishWorkflow.indexOf(
+      'ref: ${{ needs.resolve.outputs.sha }}',
+    );
+    const attachTagIdx = publishWorkflow.indexOf('git tag -f "$TAG" HEAD');
+    const metadataIdx = publishWorkflow.indexOf('\n          context: git');
+
+    expect(checkoutIdx).toBeGreaterThan(-1);
+    expect(attachTagIdx).toBeGreaterThan(checkoutIdx);
+    expect(metadataIdx).toBeGreaterThan(attachTagIdx);
+  });
 });
