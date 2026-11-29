@@ -147,7 +147,7 @@ export const en: DocContent = {
       retries: 5
 
   restobase-api:
-    image: ghcr.io/restobase/api:latest
+    image: ghcr.io/aisaac2205/restobase-api:latest
     ports:
       - "3000:3000"
     environment:

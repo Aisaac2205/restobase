@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { en } from './en';
 import { es } from './es';
@@ -274,4 +276,20 @@ describe('documentation content', () => {
       }
     },
   );
+
+  it('references only the canonical ghcr.io/aisaac2205/restobase-* container images across docs and install snippets', () => {
+    const installSection = readFileSync(
+      resolve(__dirname, '../../install/components/InstallSection.tsx'),
+      'utf8',
+    );
+    const combined = [flattenContent(en), flattenContent(es), installSection].join('\n');
+    const ghcrImages = [...combined.matchAll(/ghcr\.io\/[^\s"'`\\]+/g)].map(
+      (match) => match[0],
+    );
+
+    expect(ghcrImages.length).toBeGreaterThan(0);
+    for (const image of ghcrImages) {
+      expect(image).toMatch(/^ghcr\.io\/aisaac2205\/restobase-(?:api|web)(?::|$)/);
+    }
+  });
 });
