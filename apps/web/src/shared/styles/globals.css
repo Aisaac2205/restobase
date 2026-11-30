@@ -359,14 +359,15 @@
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: var(--color-bg);
+    background-color: var(--color-sidebar);
   }
 
   body {
     font-family: var(--font-sans);
     color: var(--color-text-primary);
-    background-color: var(--color-bg);
+    background-color: var(--color-sidebar);
     line-height: 1.5;
+    overscroll-behavior-y: contain;
   }
 
   code,

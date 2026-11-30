@@ -3,7 +3,11 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ECEBE8" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0E0E11" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="shortcut icon" href="/favicon.ico" />
@@ -13,6 +17,7 @@
   <title>Restobase</title>
   <script>
     (function () {
+      var isLogin = window.location.pathname === "/login";
       var t;
       try {
         t = localStorage.getItem("restobase:theme");
@@ -25,11 +30,14 @@
               window.matchMedia("(prefers-color-scheme: dark)").matches
             ? "dark"
             : null;
-      if (d) {
+      if (d && !isLogin) {
         document.documentElement.setAttribute("data-theme", d);
-        document.documentElement.style.backgroundColor = "#121214";
-      } else {
-        document.documentElement.style.backgroundColor = "#FFFFFF";
+      }
+      var color = isLogin ? "#FFFFFF" : d ? "#0E0E11" : "#ECEBE8";
+      document.documentElement.style.backgroundColor = color;
+      var metas = document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < metas.length; i++) {
+        metas[i].setAttribute("content", color);
       }
     })();
   </script>
