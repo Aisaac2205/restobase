@@ -1,4 +1,8 @@
 import { useSyncExternalStore } from "react";
+import {
+  setBaseViewportColor,
+  __resetViewportThemeColor,
+} from "@/shared/lib/viewport-theme-color";
 
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -44,8 +48,12 @@ function resolveTheme(t: Theme): ResolvedTheme {
   return t;
 }
 
+const themeSuspensionHolders = new Set<string>();
+
 function applyTheme(resolved: ResolvedTheme): void {
   if (typeof document === "undefined") return;
+  setBaseViewportColor(resolved);
+  if (themeSuspensionHolders.size > 0) return;
   if (resolved === "dark") {
     document.documentElement.setAttribute("data-theme", "dark");
   } else {
@@ -175,6 +183,33 @@ export function useTheme(): ThemeState {
   };
 }
 
+/**
+ * Temporarily isolate a theme-independent route (such as `/login`) from the
+ * app's dark mode. Strips `data-theme="dark"` and blocks background theme
+ * updates (OS changes, storage events) from re-applying it until released.
+ */
+export function suspendThemeFor(holder: string): void {
+  themeSuspensionHolders.add(holder);
+  if (typeof document !== "undefined") {
+    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.style.colorScheme = "light";
+  }
+}
+
+/**
+ * Release a theme-isolation lock and re-apply the active resolved theme once
+ * no suspension holders remain.
+ */
+export function resumeThemeFor(holder: string): void {
+  if (!themeSuspensionHolders.delete(holder)) return;
+  if (themeSuspensionHolders.size > 0) return;
+  if (typeof document !== "undefined") {
+    document.documentElement.style.colorScheme = "";
+  }
+  ensureInitialised();
+  applyTheme(currentResolved);
+}
+
 /** Reset module-level state (test-only — not part of the public API). */
 export function __internalReset(): void {
   matchMediaQuery = null;
@@ -183,7 +218,14 @@ export function __internalReset(): void {
   initialised = false;
   cached = null;
   listeners.clear();
+  themeSuspensionHolders.clear();
+  __resetViewportThemeColor();
   if (typeof document !== "undefined") {
     document.documentElement.removeAttribute("data-theme");
+    document.documentElement.style.backgroundColor = "";
+    document.documentElement.style.colorScheme = "";
+    if (document.body) {
+      document.body.style.backgroundColor = "";
+    }
   }
 }

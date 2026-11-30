@@ -1,10 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { GrainGradient } from "@paper-design/shaders-react";
 import { authClient } from "@/shared/lib/auth-client";
 import { clearSessionRejected, isSessionRejected } from "@/shared/lib/session-rejected";
+import {
+  LOGIN_THEME_COLOR,
+  acquireViewportColor,
+  releaseViewportColor,
+} from "@/shared/lib/viewport-theme-color";
+import { resumeThemeFor, suspendThemeFor } from "@/shared/hooks/useTheme";
 import { Button } from "@/shared/ui/button";
 import { FadeIn } from "@/shared/ui/motion/FadeIn";
 
@@ -44,10 +50,26 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const shouldRedirect = !isPending && Boolean(session?.user) && !isSessionRejected();
+
+  // Login is intentionally light and independent from the internal app theme.
+  // Override viewport chrome (`theme-color`, html/body background) and suspend
+  // dark mode while mounted, then restore the user's app theme on exit.
+  useEffect(() => {
+    if (shouldRedirect) return;
+    acquireViewportColor("login", LOGIN_THEME_COLOR);
+    suspendThemeFor("login");
+
+    return () => {
+      releaseViewportColor("login");
+      resumeThemeFor("login");
+    };
+  }, [shouldRedirect]);
+
   // A session this browser still holds is normally a reason to skip the form.
   // Not when the API rejected it and it could not be ended: the app would
   // refuse it again and send the visitor back here, forever (see session-rejected.ts).
-  if (!isPending && session?.user && !isSessionRejected()) {
+  if (shouldRedirect) {
     return <Navigate to="/" replace />;
   }
 

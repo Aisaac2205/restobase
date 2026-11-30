@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { Sidebar, SidebarContent, SidebarRoot } from "./Sidebar";
+import { Sidebar } from "./Sidebar";
+import { MobileSidebar } from "./MobileSidebar";
 import { SidebarProvider, useSidebar } from "./SidebarProvider";
 import { Topbar } from "./Topbar";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -57,16 +58,19 @@ function LayoutInner({ children, user, sections, onLogout }: LayoutProps) {
       {/* Desktop sidebar — icon-rail collapsible */}
       <Sidebar user={user} sections={sections} onLogout={onLogout} collapsible="icon" />
 
-      {/* Mobile sidebar (Sheet drawer) — NOT affected by collapse state */}
+      {/* Mobile sidebar — full-screen iOS-style sheet */}
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <SheetContent
-          side="left"
+          side="bottom"
           showCloseButton={false}
-          className="w-[216px] bg-sidebar p-0 border-r-0"
+          className="inset-0 h-[100dvh] w-full max-w-none border-0 bg-sidebar p-0"
         >
-          <SidebarRoot onNavigate={closeMobileSidebar}>
-            <SidebarContent user={user} sections={sections} onLogout={onLogout} />
-          </SidebarRoot>
+          <MobileSidebar
+            user={user}
+            sections={sections}
+            onLogout={onLogout}
+            onClose={closeMobileSidebar}
+          />
         </SheetContent>
       </Sheet>
 

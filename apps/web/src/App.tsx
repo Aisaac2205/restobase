@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./router";
+import { useTheme } from "./shared/hooks/useTheme";
 import { lazyRoutes, type RouteKey } from "./shared/lib/lazy-routes";
 import { LoadingProvider } from "./shared/providers/LoadingProvider";
 
@@ -21,6 +22,10 @@ function schedulePreload(cb: () => void): () => void {
 }
 
 export function App() {
+  // Keep `data-theme` and viewport `<meta name="theme-color">` synced globally
+  // across every route, including loading/error gates before `Layout` mounts.
+  useTheme();
+
   useEffect(() => {
     const cancel = schedulePreload(() => {
       for (const key of PRELOAD_KEYS) {
