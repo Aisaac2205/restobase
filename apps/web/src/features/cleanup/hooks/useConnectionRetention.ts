@@ -1,18 +1,35 @@
-import { useState, useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useMemo, useEffect } from "react";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { connectionRetentionApi } from "../api/connection-retention-api";
 import { useConnections } from "@/features/connections/hooks/useConnections";
 import { BACKUP_CATEGORIES } from "@/types/backup.types";
 import type { BackupCategory } from "@/types/backup.types";
 import { toast } from "sonner";
+import { RETENTION_QUERY_KEY, useRetentionRun } from "./useRetentionRun";
 import { useTranslation } from "react-i18next";
 import type {
   ConnectionRetentionPolicyInput,
   RetentionPreviewItem,
-  RetentionRunItem,
 } from "../types";
 
-const QUERY_KEY = ["connection-retention"] as const;
+const QUERY_KEY = RETENTION_QUERY_KEY;
+
+/** Wait for the user to stop editing before asking the server to simulate. */
+const PREVIEW_DEBOUNCE_MS = 300;
+
+function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return debounced;
+}
 
 export type RetentionPreset = "7" | "14" | "30" | "90" | "unlimited" | "custom";
 
@@ -31,7 +48,7 @@ export function useUpdateRetentionPolicies(connectionSlug: string) {
   return useMutation({
     mutationFn: (policies: ConnectionRetentionPolicyInput[]) =>
       connectionRetentionApi.updatePolicies(connectionSlug, policies),
-    onSuccess: () => {
+    onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: [...QUERY_KEY, connectionSlug],
       });
@@ -40,28 +57,40 @@ export function useUpdateRetentionPolicies(connectionSlug: string) {
   });
 }
 
-export function useRetentionPreview(connectionSlug: string) {
-  return useQuery<RetentionPreviewItem[]>({
-    queryKey: [...QUERY_KEY, connectionSlug, "preview"],
-    queryFn: () => connectionRetentionApi.getPreview(connectionSlug),
-    enabled: connectionSlug !== "",
-    staleTime: 15_000,
-  });
+/** Rows -> policies to simulate. `null` when a row holds an invalid number of days. */
+function rowsToPolicies(
+  rows: { category: BackupCategory; keepForever: boolean; days: string }[],
+): ConnectionRetentionPolicyInput[] | null {
+  const policies: ConnectionRetentionPolicyInput[] = [];
+  for (const row of rows) {
+    if (row.keepForever) {
+      policies.push({ category: row.category, retentionDays: null });
+      continue;
+    }
+    const parsed = Number(row.days);
+    if (!Number.isInteger(parsed) || parsed < 1) return null;
+    policies.push({ category: row.category, retentionDays: parsed });
+  }
+  return policies;
 }
 
-export function useRunRetention(connectionSlug: string) {
-  const queryClient = useQueryClient();
-
-  return useMutation<RetentionRunItem[], Error>({
-    mutationFn: () => connectionRetentionApi.runCleanup(connectionSlug),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: [...QUERY_KEY, connectionSlug, "preview"],
-      });
-      void queryClient.invalidateQueries({ queryKey: ["storage-overview"] });
-      void queryClient.invalidateQueries({ queryKey: ["dumps"] });
-      void queryClient.invalidateQueries({ queryKey: ["r2-dumps"] });
-    },
+/**
+ * Dry run of the policies given (the configuration on screen). The policies
+ * are part of the key, and the data is never served stale: what is deleted
+ * depends on what is in storage right now.
+ */
+export function useRetentionPreview(
+  connectionSlug: string,
+  policies: ConnectionRetentionPolicyInput[] | null,
+) {
+  return useQuery<RetentionPreviewItem[]>({
+    queryKey: [...QUERY_KEY, connectionSlug, "preview", policies],
+    queryFn: () =>
+      connectionRetentionApi.getPreview(connectionSlug, policies ?? []),
+    enabled: connectionSlug !== "" && policies !== null,
+    staleTime: 0,
+    refetchOnMount: "always",
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -120,11 +149,26 @@ export function useConnectionRetention(connectionSlug: string) {
     error: policiesErrorObj,
   } = useRetentionPolicies(connectionSlug);
 
-  const { data: preview = [], isLoading: previewLoading } =
-    useRetentionPreview(connectionSlug);
-
   const updatePolicies = useUpdateRetentionPolicies(connectionSlug);
-  const runRetention = useRunRetention(connectionSlug);
+  const runRetention = useRetentionRun(connectionSlug, (status) => {
+    if (status.state === "failed") {
+      toast.error(t("toast.cleanupRunError"), {
+        description: status.error ?? t("toast.cleanupRunError"),
+      });
+      return;
+    }
+    const summary = status.result ?? [];
+    const deleted = summary.reduce((s, i) => s + i.deleted, 0);
+    const freed = summary.reduce((s, i) => s + i.freedMb, 0);
+    const errors = summary.reduce((s, i) => s + i.errors, 0);
+    toast.success(t("toast.cleanupExecuted"), {
+      description: t("toast.cleanupExecutedDesc", {
+        deleted,
+        freed: freed.toFixed(2),
+        errors: errors > 0 ? t("toast.cleanupExecutedErrors", { count: errors }) : "",
+      }),
+    });
+  });
 
   const [rows, setRows] = useState<RowState[]>(() =>
     buildInitialRows(policies),
@@ -172,6 +216,34 @@ export function useConnectionRetention(connectionSlug: string) {
     setValidationError(null);
   };
 
+  // Preview the configuration on screen, once the saved policies are known
+  // (before that the rows are placeholders and would simulate a wrong policy).
+  const policiesKnown = !policiesLoading && !policiesError;
+  const previewPolicies = useMemo(() => rowsToPolicies(rows), [rows]);
+  const previewKey = policiesKnown ? JSON.stringify(previewPolicies) : "unknown";
+  const debouncedKey = useDebouncedValue(previewKey, PREVIEW_DEBOUNCE_MS);
+  const previewPending = previewKey !== debouncedKey;
+  const debouncedPolicies = useMemo<ConnectionRetentionPolicyInput[] | null>(
+    () => (debouncedKey === "unknown" ? null : JSON.parse(debouncedKey)),
+    [debouncedKey],
+  );
+  const previewQuery = useRetentionPreview(connectionSlug, debouncedPolicies);
+  const preview = previewQuery.data ?? [];
+
+  const previewInvalid = policiesKnown && previewPolicies === null;
+  const previewError = previewQuery.isError && !previewPending && !previewInvalid;
+  const previewLoading =
+    connectionSlug !== "" &&
+    !previewInvalid &&
+    !previewError &&
+    (policiesLoading || previewPending || previewQuery.isFetching || previewQuery.isPending);
+  const previewSettled =
+    connectionSlug !== "" &&
+    !previewInvalid &&
+    !previewError &&
+    !previewLoading &&
+    previewQuery.isSuccess;
+
   const handleSave = async (): Promise<boolean> => {
     for (const row of rows) {
       if (row.keepForever) continue;
@@ -205,17 +277,8 @@ export function useConnectionRetention(connectionSlug: string) {
 
   const handleRunCleanup = async () => {
     try {
-      const summary = await runRetention.mutateAsync();
-      const deleted = summary.reduce((s, i) => s + i.deleted, 0);
-      const freed = summary.reduce((s, i) => s + i.freedMb, 0);
-      const errors = summary.reduce((s, i) => s + i.errors, 0);
-      toast.success(t("toast.cleanupExecuted"), {
-        description: t("toast.cleanupExecutedDesc", {
-          deleted,
-          freed: freed.toFixed(2),
-          errors: errors > 0 ? t("toast.cleanupExecutedErrors", { count: errors }) : "",
-        }),
-      });
+      // Only enqueues; the outcome is reported when the job ends.
+      await runRetention.run();
     } catch (err) {
       const message =
         err instanceof Error ? err.message : t("toast.cleanupRunError");
@@ -246,6 +309,14 @@ export function useConnectionRetention(connectionSlug: string) {
 
   const hasSavedPolicy = policies.some((p) => p.retentionDays != null);
 
+  // The server runs the SAVED policy, so an unsaved edit must be saved first.
+  const canRun =
+    previewSettled &&
+    prunable.length > 0 &&
+    !isDirty &&
+    hasSavedPolicy &&
+    !runRetention.isRunning;
+
   return {
     policies,
     isLoading: policiesLoading,
@@ -264,8 +335,16 @@ export function useConnectionRetention(connectionSlug: string) {
     totalCount,
     totalMb,
     previewLoading,
+    previewError,
+    previewInvalid,
+    previewSettled,
+    refetchPreview: () => void previewQuery.refetch(),
+    canRun,
     isSaving: updatePolicies.isPending,
-    isRunning: runRetention.isPending,
+    isRunning: runRetention.isRunning,
+    runProgress: runRetention.progress,
+    lastRun: runRetention.lastRun,
+    dismissRun: runRetention.dismissRun,
     confirmOpen,
     setConfirmOpen,
     validationError,

@@ -1,4 +1,5 @@
-import { useId, useState, useMemo } from "react";
+import { useId, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { HardDrive, Database, Radio, Clock, SlidersHorizontal } from "lucide-react";
 import { formatDateTimeShort as formatDate } from "@/lib/format";
 import { useTranslation } from "react-i18next";
@@ -14,7 +15,6 @@ import { Stagger, StaggerItem } from "@/shared/ui/motion/Stagger";
 import { useStorageOverview } from "../hooks/useMaintenance";
 import { useConnections } from "@/features/connections/hooks/useConnections";
 import { EngineName } from "@/shared/components/EngineIcon";
-import { RetentionDialog } from "./RetentionDialog";
 
 function countOldDumps(connections: { oldest: string | null }[]): number {
   const thirtyDaysAgo = new Date();
@@ -41,11 +41,7 @@ export function StoragePanel() {
   const { data: connections = [] } = useConnections();
   const captionId = useId();
 
-  const [selectedConnection, setSelectedConnection] = useState<{
-    slug: string;
-    name: string;
-    environment?: string;
-  } | null>(null);
+  const navigate = useNavigate();
 
   // Only production databases participate in automated retention and cleanup
   const connectionRows: ConnectionRowData[] = useMemo(() => {
@@ -264,11 +260,7 @@ export function StoragePanel() {
                             variant="outline"
                             size="sm"
                             onClick={() =>
-                              setSelectedConnection({
-                                slug: conn.slug,
-                                name: conn.name,
-                                environment: conn.environment,
-                              })
+                              navigate(`/cleanup/retention/${encodeURIComponent(conn.slug)}`)
                             }
                             className="h-8 gap-1.5 text-xs active:scale-[0.98] transition-transform duration-150 ease-out @max-2xl/table:h-11 @max-2xl/table:w-full"
                           >
@@ -285,15 +277,6 @@ export function StoragePanel() {
           </Card>
         )}
       </div>
-
-      {/* Retention Policy & Pruning Dialog */}
-      <RetentionDialog
-        connection={selectedConnection}
-        open={selectedConnection !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedConnection(null);
-        }}
-      />
     </div>
   );
 }

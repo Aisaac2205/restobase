@@ -2,6 +2,7 @@
   "nav.dashboard": "Dashboard",
   "nav.dumps": "Respaldos",
   "nav.cleanup": "Limpieza",
+  "nav.retention": "Retención",
   "nav.restore": "Restaurar",
   "nav.cronjobs": "Cronjobs",
   "nav.connections": "Conexiones",

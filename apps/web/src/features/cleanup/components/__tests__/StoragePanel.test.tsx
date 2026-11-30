@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { StoragePanel } from "../StoragePanel";
 
 const connections = [
@@ -28,10 +30,19 @@ vi.mock("../../hooks/useMaintenance", () => ({
   }),
 }));
 
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
 function renderPanel() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <StoragePanel />
+      <MemoryRouter initialEntries={["/cleanup"]}>
+        <Routes>
+          <Route path="/cleanup" element={<StoragePanel />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -101,5 +112,17 @@ describe("StoragePanel stacked rows", () => {
 
     expect(screen.getByText("orders")).toHaveClass("@max-2xl/table:[overflow-wrap:anywhere]");
     expect(screen.getByText("orders-primary")).toHaveClass("@max-2xl/table:[overflow-wrap:anywhere]");
+  });
+});
+
+describe("StoragePanel retention action", () => {
+  it("opens the retention screen of that connection", async () => {
+    renderPanel();
+
+    await userEvent.click(
+      within(rowOf("billing")).getByRole("button", { name: "Configurar retención" }),
+    );
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/cleanup/retention/billing-eu");
   });
 });

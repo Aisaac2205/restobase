@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { render } from "@testing-library/react";
 import { StoragePanel } from "../StoragePanel";
 
@@ -30,12 +31,14 @@ vi.mock("@/features/connections/hooks/useConnections", () => ({
   }),
 }));
 
-// The retention dialog has its own queries and is closed here.
-vi.mock("../RetentionDialog", () => ({ RetentionDialog: () => null }));
 
 describe("StoragePanel", () => {
   it("lays the KPI cards out two by two on a phone and in one row from lg, like the dashboard KPIs", () => {
-    const { container } = render(<StoragePanel />);
+    const { container } = render(
+      <MemoryRouter>
+        <StoragePanel />
+      </MemoryRouter>,
+    );
 
     // The KPI grid is the panel's first block (no error banner here).
     const grid = container.firstElementChild?.firstElementChild as HTMLElement;

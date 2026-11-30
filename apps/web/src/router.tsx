@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ReactNode } from "react";
-import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { Navigate, createBrowserRouter, type RouteObject } from "react-router-dom";
 import { ProtectedRoute } from "./shared/components/ProtectedRoute";
 import { Layout } from "./shared/components/Layout";
 import { GlobalLoadingOverlay } from "./shared/ui/TetrominoLoader";
@@ -25,6 +25,8 @@ const LazyLoginPage = lazy(() => import("./features/auth/LoginPage"));
 const LazyNoAccess = lazy(() => import("./features/auth/NoAccessPage"));
 // eslint-disable-next-line react-refresh/only-export-components -- route-level lazy import, not a co-located constant
 const LazyUsers = lazy(() => import("./features/users"));
+// eslint-disable-next-line react-refresh/only-export-components -- route-level lazy import, not a co-located constant
+const LazyRetention = lazy(() => import("./features/cleanup/RetentionPage"));
 
 // eslint-disable-next-line react-refresh/only-export-components -- route layout wrapper, not itself part of the router's public export
 function AuthenticatedLayout({ children }: { children: ReactNode }) {
@@ -64,6 +66,9 @@ export const routes: RouteObject[] = [
   { path: "/", element: screen(<LazyDashboard />, "dashboard") },
   { path: "/dumps", element: screen(<LazyDumps />, "dumps") },
   { path: "/cleanup", element: screen(<LazyCleanup />, "cleanup") },
+  { path: "/cleanup/retention/:slug", element: screen(<LazyRetention />, "cleanup") },
+  // The breadcrumb links to every segment of the path; this one has no screen of its own.
+  { path: "/cleanup/retention", element: <Navigate to="/cleanup" replace /> },
   { path: "/restore", element: screen(<LazyRestore />, "restore") },
   { path: "/cronjobs", element: screen(<LazyCronjobs />, "cronjobs") },
   { path: "/connections", element: screen(<LazyConnections />, "connections") },
