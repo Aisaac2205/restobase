@@ -9,6 +9,9 @@ import {
   isSessionRejected,
   markSessionRejected,
 } from "@/shared/lib/session-rejected";
+import { __internalReset as resetTheme, useTheme } from "@/shared/hooks/useTheme";
+import { LOGIN_THEME_COLOR, SIDEBAR_THEME_COLOR } from "@/shared/lib/viewport-theme-color";
+import { renderHook, act } from "@testing-library/react";
 import LoginPage from "../LoginPage";
 
 vi.mock("@/shared/lib/auth-client", () => ({
@@ -196,6 +199,42 @@ describe("LoginPage", () => {
 
       expect(await screen.findByLabelText("Correo electrónico")).toBeInTheDocument();
       expect(screen.queryByText("Dashboard screen")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("viewport and theme isolation", () => {
+    beforeEach(() => {
+      localStorage.removeItem("restobase:theme");
+      resetTheme();
+      document.head.innerHTML = `
+        <meta name="theme-color" content="#ECEBE8" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#0E0E11" media="(prefers-color-scheme: dark)" />
+      `;
+    });
+
+    afterEach(() => {
+      localStorage.removeItem("restobase:theme");
+      resetTheme();
+      document.head.innerHTML = "";
+    });
+
+    it("forces white viewport and strips dark mode while mounted, then restores dark theme on exit", () => {
+      const { result } = renderHook(() => useTheme());
+      act(() => result.current.setTheme("dark"));
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+
+      const { unmount } = renderLoginPage();
+      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+      expect(
+        document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
+      ).toBe(LOGIN_THEME_COLOR);
+      expect(document.documentElement.style.backgroundColor).toBe("rgb(255, 255, 255)");
+
+      unmount();
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+      expect(
+        document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
+      ).toBe(SIDEBAR_THEME_COLOR.dark);
     });
   });
 });
