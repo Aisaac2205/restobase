@@ -86,7 +86,8 @@ export class MaintenanceService {
     private readonly retentionPolicyRepo: Repository<ConnectionRetentionPolicyEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
-    private readonly sseService: SseService,
+    @Optional()
+    private readonly sseService?: SseService,
     @Optional()
     @InjectQueue(RETENTION_QUEUE_NAME)
     private readonly retentionQueue?: Queue,
@@ -441,7 +442,7 @@ export class MaintenanceService {
       },
     );
     // Known to the stream before the worker picks it up, so a subscriber waits.
-    this.sseService.register(retentionRunSseId(jobId, job.timestamp));
+    this.sseService?.register(retentionRunSseId(jobId, job.timestamp));
     return { jobId: job.id ?? jobId };
   }
 
@@ -451,6 +452,9 @@ export class MaintenanceService {
     jobId: string,
   ): Promise<Observable<SseEvent>> {
     const job = await this.findRunJob(connectionSlug, jobId);
+    if (!this.sseService) {
+      throw new ServiceUnavailableException('Event stream is unavailable');
+    }
     return this.sseService.subscribe(retentionRunSseId(jobId, job.timestamp));
   }
 
