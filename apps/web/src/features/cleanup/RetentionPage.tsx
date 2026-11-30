@@ -214,12 +214,12 @@ export default function RetentionPage() {
                 <div
                   className={cn(
                     rowGrid,
-                    "pb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground",
+                    "pb-1.5 text-xs font-medium text-muted-foreground",
                   )}
                 >
                   <span>{t("retention.columns.category")}</span>
-                  <span>{t("retention.columns.keep")}</span>
-                  <span className="text-center">{t("retention.days")}</span>
+                  <span className="text-center">{t("retention.columns.keep")}</span>
+                  <span className="text-center">{t("retention.columns.days")}</span>
                 </div>
                 {rows.map((row) => {
                   const valueId = `retention-days-${row.category}`;
@@ -236,7 +236,9 @@ export default function RetentionPage() {
                         <input
                           id={keepId}
                           type="checkbox"
-                          aria-label={t("retention.keepForever")}
+                          aria-label={t("retention.keepForeverFor", {
+                            category: t(`category.${row.category}`),
+                          })}
                           checked={row.keepForever}
                           onChange={(e) =>
                             updateRow(row.category, { keepForever: e.target.checked })
@@ -260,6 +262,7 @@ export default function RetentionPage() {
                   );
                 })}
               </div>
+              <p className="text-xs text-muted-foreground">{t("retention.columns.help")}</p>
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
@@ -323,16 +326,16 @@ export default function RetentionPage() {
                 <span>{t("retention.impact.empty")}</span>
               </div>
             ) : prunable.length > 0 ? (
-              <div className="space-y-3">
-                <p className="font-medium text-text-primary">
+              <div className="space-y-1.5">
+                {/* One dominant figure; everything else is secondary and muted. */}
+                <p className="text-lg font-semibold tabular-nums text-text-primary">
                   {t("retention.impact.total", { count: totalCount, mb: totalMb.toFixed(2) })}
-                  {totalProtected > 0 && (
-                    <span className="font-normal text-muted-foreground">
-                      {" · "}
-                      {t("candidates.protectedCount", { count: totalProtected })}
-                    </span>
-                  )}
                 </p>
+                {totalProtected > 0 && (
+                  <p className="text-muted-foreground">
+                    {t("candidates.protectedCount", { count: totalProtected })}
+                  </p>
+                )}
                 <p className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
                   {prunable.map((item) => (
                     <span key={item.category} className="tabular-nums">
@@ -346,8 +349,8 @@ export default function RetentionPage() {
           </div>
 
           {deletableCount > 0 && (
-            <div className="space-y-1">
-              <h3 className="text-xs font-semibold text-text-primary">
+            <div className="space-y-1 border-t border-border/60 pt-4">
+              <h3 className="text-sm font-semibold text-text-primary">
                 {t("retention.candidates.title", { count: deletableCount })}
               </h3>
               {/* No inner scroll: the page scrolls, so nothing hides under a scrollbar. */}

@@ -162,7 +162,9 @@ describe("RetentionPage", () => {
     expect(screen.getByText("b.dump")).toBeInTheDocument();
     // The count on the toggle is the deletable total, the same the summary announces.
     expect(screen.getByRole("heading", { name: "Se eliminarán (3)" })).toBeInTheDocument();
-    expect(screen.getByText(/3 respaldos/)).toHaveTextContent("1 respaldo protegido");
+    expect(screen.getByText(/3 respaldos/)).toHaveTextContent("15.00 MB");
+    // Secondary, muted line below the primary figure.
+    expect(screen.getByText("1 respaldo protegido")).toHaveClass("text-muted-foreground");
     // The reason sits in the muted metadata line of each candidate.
     expect(screen.getAllByText(/Supera antigüedad máxima/, { selector: "p" })).toHaveLength(2);
   });
@@ -220,6 +222,24 @@ describe("RetentionPage", () => {
       expect(screen.getByRole("combobox")).toHaveTextContent("Personalizado");
       expect(screen.getByDisplayValue("7")).toBeInTheDocument();
       expect(screen.getByDisplayValue("30")).toBeInTheDocument();
+    });
+
+    it("names the no-limit checkbox per row, explains it, and disables (not hides) the days input", () => {
+      hookState = {
+        ...baseState,
+        activePreset: "custom",
+        rows: [dailyRow("7", true), weeklyRow("30")],
+      };
+
+      render(makePage());
+
+      expect(screen.getByRole("checkbox", { name: "Sin límite para Diarios" })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Sin límite para Semanales" })).not.toBeChecked();
+      expect(screen.getByDisplayValue("7")).toBeDisabled();
+      expect(screen.getByDisplayValue("30")).toBeEnabled();
+      expect(
+        screen.getByText("Sin límite: no se eliminan respaldos de esta categoría."),
+      ).toBeInTheDocument();
     });
 
     it("reveals the rows on Personalizado and applies a preset to every row when chosen again", async () => {
