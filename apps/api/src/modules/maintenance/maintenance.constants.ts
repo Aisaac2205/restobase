@@ -14,3 +14,6 @@ export const retentionRunJobId = (connectionSlug: string): string =>
  */
 export const retentionRunSseId = (jobId: string, jobTimestamp: number): string =>
   `${jobId}-${jobTimestamp}`;
+
+/** Most deletable dumps a retention preview lists per category (the counts stay exact). */
+export const RETENTION_PREVIEW_CANDIDATE_LIMIT = 50;

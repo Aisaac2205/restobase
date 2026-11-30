@@ -65,7 +65,10 @@ export interface RetentionPreviewItem {
   totalSizeMb: number;
   totalBytes: number;
   protectedCount: number;
+  /** Deletable dumps only, oldest first, capped to `RETENTION_PREVIEW_CANDIDATE_LIMIT`. */
   candidates: DryRunCandidate[];
+  /** Exact number of deletable dumps; may exceed `candidates.length`. */
+  totalCandidates: number;
 }
 
 /** Result of running retention for one category. */

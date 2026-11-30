@@ -56,6 +56,7 @@ import {
 } from './interfaces/reconcile.interface';
 import {
   RETENTION_JOB_NAME,
+  RETENTION_PREVIEW_CANDIDATE_LIMIT,
   RETENTION_QUEUE_NAME,
   RETENTION_RUN_JOB_NAME,
   retentionRunJobId,
@@ -63,6 +64,13 @@ import {
 } from './maintenance.constants';
 
 const BYTES_PER_MB = 1024 * 1024;
+
+interface DryRun {
+  candidates: DryRunCandidate[];
+  items: EnrichedR2Object[];
+  protectedCount: number;
+  totalBytes: number;
+}
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MANUAL_SWEEP_LOCK_ID = 778_716_811;
 /** How long a finished run job stays readable for status polling. */
@@ -348,28 +356,87 @@ export class MaintenanceService {
     } else {
       policies = await this.getRetentionPolicies(connectionSlug);
     }
-    const items: RetentionPreviewItem[] = [];
+    const plan = await this.planConnectionRetention(connectionSlug, policies);
 
-    for (const policy of policies) {
-      if (policy.retentionDays == null) continue;
-      const dto: RetentionPolicy = { maxAgeDays: policy.retentionDays };
-      const dryRun = await this.computeDryRun(
-        connectionSlug,
-        policy.category,
-        dto,
-      );
-      items.push({
-        category: policy.category,
+    return plan.map(({ category, dryRun }) => {
+      // Only what a run would delete, oldest first; kept-in-window rows are not candidates.
+      const deletable = dryRun.candidates
+        .filter((candidate) => !candidate.isProtected)
+        .sort((a, b) => a.lastModified.localeCompare(b.lastModified));
+      return {
+        category,
         count: dryRun.items.length,
         totalSizeMb: this.bytesToMb(dryRun.totalBytes),
         totalBytes: dryRun.totalBytes,
         protectedCount: dryRun.protectedCount,
-        candidates: dryRun.candidates,
-      });
+        candidates: deletable.slice(0, RETENTION_PREVIEW_CANDIDATE_LIMIT),
+        totalCandidates: deletable.length,
+      };
+    });
+  }
+
+  /**
+   * Dry runs of every configured category of a connection. R2 is listed once
+   * for the whole `<slug>/` prefix and the in-use and job lookups are shared,
+   * instead of one listing and one set of queries per category.
+   */
+  private async planConnectionRetention(
+    connectionSlug: string,
+    policies: ConnectionRetentionPolicyInput[],
+  ): Promise<{ category: BackupCategory; dryRun: DryRun }[]> {
+    const configured = policies.filter((policy) => policy.retentionDays != null);
+    if (configured.length === 0) return [];
+
+    const connection = await this.connectionsService.findBySlug(connectionSlug);
+    if (!connection) {
+      throw new BadRequestException(`Connection "${connectionSlug}" not found`);
     }
 
-    return items;
+    const objects = await this.r2Service.list(`${connection.slug}/`);
+    const dumpsByCategory = new Map<string, EnrichedR2Object[]>();
+    for (const obj of objects) {
+      if (!obj.key.endsWith('.dump')) continue;
+      const category = obj.key.split('/')[1];
+      const timestamp = (obj.key.split('/').pop() ?? '').replace(/\.dump$/, '');
+      const list = dumpsByCategory.get(category) ?? [];
+      list.push({
+        key: obj.key,
+        size: obj.size,
+        lastModified: obj.lastModified,
+        etag: obj.etag,
+        connectionId: connection.id,
+        connectionSlug: connection.slug,
+        connectionName: connection.name,
+        dbType: connection.dbType,
+        category: category as BackupCategory,
+        timestamp,
+      });
+      dumpsByCategory.set(category, list);
+    }
+    // Newest first, as `listEnrichedDumps` returns them (the floor keeps the newest).
+    for (const list of dumpsByCategory.values()) {
+      list.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+    }
+
+    const wanted = configured.flatMap((policy) => dumpsByCategory.get(policy.category) ?? []);
+    const inUse = await this.getInUseFileKeys();
+    const dbJobs =
+      wanted.length > 0
+        ? await this.backupRepository.findByFileKeys(wanted.map((d) => d.key))
+        : [];
+    const jobByFileKey = new Map(dbJobs.map((j) => [j.fileKey, j.id]));
+
+    return configured.map((policy) => ({
+      category: policy.category,
+      dryRun: this.evaluateDryRun(
+        dumpsByCategory.get(policy.category) ?? [],
+        { maxAgeDays: policy.retentionDays as number },
+        inUse,
+        jobByFileKey,
+      ),
+    }));
   }
+
 
   /**
    * Runs the saved retention of every configured category. `onProgress`
@@ -382,14 +449,8 @@ export class MaintenanceService {
     const policies = await this.getRetentionPolicies(connectionSlug);
 
     // Plan every category first so the total is known before deleting anything.
-    const plan: { category: BackupCategory; items: EnrichedR2Object[] }[] = [];
-    for (const policy of policies) {
-      if (policy.retentionDays == null) continue;
-      const { items } = await this.computeDryRun(connectionSlug, policy.category, {
-        maxAgeDays: policy.retentionDays,
-      });
-      plan.push({ category: policy.category, items });
-    }
+    const planned = await this.planConnectionRetention(connectionSlug, policies);
+    const plan = planned.map(({ category, dryRun }) => ({ category, items: dryRun.items }));
 
     const total = plan.reduce((sum, entry) => sum + entry.items.length, 0);
     let processed = 0;
@@ -769,12 +830,7 @@ export class MaintenanceService {
     connectionSlug: string,
     category: BackupCategory,
     policy: RetentionPolicy,
-  ): Promise<{
-    candidates: DryRunCandidate[];
-    items: EnrichedR2Object[];
-    protectedCount: number;
-    totalBytes: number;
-  }> {
+  ): Promise<DryRun> {
     const dumps = await this.backupService.listEnrichedDumps(connectionSlug, category);
     if (dumps.length === 0) {
       return { candidates: [], items: [], protectedCount: 0, totalBytes: 0 };
@@ -783,6 +839,23 @@ export class MaintenanceService {
     const inUse = await this.getInUseFileKeys();
     const dbJobs = await this.backupRepository.findByFileKeys(dumps.map((d) => d.key));
     const jobByFileKey = new Map(dbJobs.map((j) => [j.fileKey, j.id]));
+
+    return this.evaluateDryRun(dumps, policy, inUse, jobByFileKey);
+  }
+
+  /**
+   * Applies a policy to the dumps of one category (newest first). Owns the
+   * protected-floor and in-use rules, shared by every caller.
+   */
+  private evaluateDryRun(
+    dumps: EnrichedR2Object[],
+    policy: RetentionPolicy,
+    inUse: Set<string>,
+    jobByFileKey: Map<string | null, string>,
+  ): DryRun {
+    if (dumps.length === 0) {
+      return { candidates: [], items: [], protectedCount: 0, totalBytes: 0 };
+    }
 
     const protectedFloor = Math.max(policy.keepLast ?? 0, 1);
     const cutoff =

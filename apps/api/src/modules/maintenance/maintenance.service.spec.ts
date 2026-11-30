@@ -276,7 +276,9 @@ describe('MaintenanceService', () => {
           timestamp: '2026-09-25T00:00:00Z',
         },
       ];
-      mockBackupService.listEnrichedDumps.mockResolvedValue(mockDumps);
+      mockR2Service.list.mockResolvedValue(
+        mockDumps.map((d) => ({ key: d.key, size: d.size, lastModified: d.lastModified, etag: d.etag })),
+      );
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([]);
 
@@ -286,7 +288,9 @@ describe('MaintenanceService', () => {
       expect(results[0].category).toBe(BackupCategory.DAILY);
       expect(results[0].count).toBe(0);
       expect(results[0].protectedCount).toBe(1);
-      expect(results[0].candidates).toHaveLength(1);
+      // The newest dump is the protected floor: nothing is deletable, so nothing is listed.
+      expect(results[0].candidates).toEqual([]);
+      expect(results[0].totalCandidates).toBe(0);
     });
   });
 
@@ -514,18 +518,13 @@ describe('MaintenanceService', () => {
       mockConnectionsService.findBySlug.mockResolvedValue({ id: 'conn-1', slug: 'app-db' });
       // Nothing saved; the posted policy asks for 7 days on DAILY only.
       mockRetentionPolicyRepo.find.mockResolvedValue([]);
-      mockBackupService.listEnrichedDumps.mockResolvedValue([
-        {
-          key: 'app-db/daily/new.dump',
-          size: 1024 * 1024,
-          lastModified: new Date(),
-          category: BackupCategory.DAILY,
-        },
+      mockR2Service.list.mockResolvedValue([
+        { key: 'app-db/daily/new.dump', size: 1024 * 1024, lastModified: new Date(), etag: 'a' },
         {
           key: 'app-db/daily/old.dump',
           size: 2 * 1024 * 1024,
           lastModified: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
-          category: BackupCategory.DAILY,
+          etag: 'b',
         },
       ]);
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
@@ -539,7 +538,82 @@ describe('MaintenanceService', () => {
       expect(results).toHaveLength(1);
       expect(results[0].category).toBe(BackupCategory.DAILY);
       expect(results[0].count).toBe(1);
-      expect(mockBackupService.listEnrichedDumps).toHaveBeenCalledTimes(1);
+      expect(results[0].candidates.map((c) => c.fileKey)).toEqual(['app-db/daily/old.dump']);
+    });
+  });
+
+  describe('preview payload and R2 load', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const dumpObj = (n: number, ageDays: number) => ({
+      key: `app-db/daily/d${String(n).padStart(3, '0')}.dump`,
+      size: 1024 * 1024,
+      lastModified: new Date(Date.now() - ageDays * DAY),
+      etag: String(n),
+    });
+
+    beforeEach(() => {
+      mockConnectionsService.findBySlug.mockResolvedValue({
+        id: 'conn-1',
+        slug: 'app-db',
+        name: 'App DB',
+        dbType: 'postgres',
+      });
+      mockRestoreRepository.findByStatus.mockResolvedValue([]);
+      mockBackupRepository.findByFileKeys.mockResolvedValue([]);
+    });
+
+    it('lists only deletable dumps, oldest first and capped, with the exact total', async () => {
+      // 60 deletable dumps (40..99 days old), 5 within the window, plus the newest as floor.
+      const deletable = Array.from({ length: 60 }, (_, i) => dumpObj(i, 40 + i));
+      const kept = Array.from({ length: 5 }, (_, i) => dumpObj(100 + i, 1 + i));
+      mockR2Service.list.mockResolvedValue([...deletable, ...kept]);
+
+      const [item] = await service.previewRetentionForConnection('app-db', [
+        { category: BackupCategory.DAILY, retentionDays: 30 },
+      ]);
+
+      expect(item.count).toBe(60);
+      expect(item.totalCandidates).toBe(60);
+      expect(item.totalBytes).toBe(60 * 1024 * 1024);
+      expect(item.candidates).toHaveLength(50);
+      expect(item.candidates.every((c) => !c.isProtected)).toBe(true);
+      // Oldest first: the 99-day-old dump leads.
+      expect(item.candidates[0].fileKey).toBe('app-db/daily/d059.dump');
+      // Floor (newest) only: kept-in-window dumps are not counted as protected.
+      expect(item.protectedCount).toBe(1);
+    });
+
+    it('lists R2 once for the whole connection, whatever the number of categories', async () => {
+      mockR2Service.list.mockResolvedValue([
+        dumpObj(1, 1),
+        { ...dumpObj(2, 60), key: 'app-db/weekly/w1.dump' },
+        { ...dumpObj(3, 2), key: 'app-db/weekly/w2.dump' },
+        { ...dumpObj(4, 2), key: 'app-db/daily/d1.manifest.json' },
+      ]);
+
+      await service.previewRetentionForConnection('app-db', [
+        { category: BackupCategory.DAILY, retentionDays: 7 },
+        { category: BackupCategory.WEEKLY, retentionDays: 7 },
+        { category: BackupCategory.MANUAL, retentionDays: 7 },
+      ]);
+
+      expect(mockR2Service.list).toHaveBeenCalledTimes(1);
+      expect(mockR2Service.list).toHaveBeenCalledWith('app-db/');
+      expect(mockRestoreRepository.findByStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it('prunes every deletable dump of a run, not just the capped preview list', async () => {
+      mockRetentionPolicyRepo.find.mockResolvedValue([
+        { connectionId: 'conn-1', category: BackupCategory.DAILY, retentionDays: 30 },
+      ]);
+      const deletable = Array.from({ length: 60 }, (_, i) => dumpObj(i, 40 + i));
+      mockR2Service.list.mockResolvedValue([dumpObj(100, 1), ...deletable]);
+
+      const [result] = await service.runRetentionForConnection('app-db');
+
+      expect(result.deleted).toBe(60);
+      expect(mockR2Service.deleteMany.mock.calls[0][0]).toHaveLength(60);
+      expect(mockBackupRepository.deleteByFileKeys.mock.calls[0][0]).toHaveLength(60);
     });
   });
 
@@ -663,21 +737,20 @@ describe('MaintenanceService', () => {
         { connectionId: 'conn-1', category: BackupCategory.DAILY, retentionDays: 7 },
         { connectionId: 'conn-1', category: BackupCategory.WEEKLY, retentionDays: 7 },
       ]);
-      const old = (key: string, category: BackupCategory) =>
-        ({
-          key,
-          size: 1024 * 1024,
-          lastModified: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
-          category,
-        }) as EnrichedR2Object;
-      const fresh = (key: string, category: BackupCategory) =>
-        ({ key, size: 1, lastModified: new Date(), category }) as EnrichedR2Object;
-      mockBackupService.listEnrichedDumps.mockImplementation(
-        async (_slug: string, c: BackupCategory) =>
-          c === BackupCategory.DAILY
-            ? [fresh('d/new.dump', c), old('d/a.dump', c), old('d/b.dump', c)]
-            : [fresh('w/new.dump', c), old('w/a.dump', c)],
-      );
+      const old = (key: string) => ({
+        key,
+        size: 1024 * 1024,
+        lastModified: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+        etag: key,
+      });
+      const fresh = (key: string) => ({ key, size: 1, lastModified: new Date(), etag: key });
+      mockR2Service.list.mockResolvedValue([
+        fresh('app-db/daily/new.dump'),
+        old('app-db/daily/a.dump'),
+        old('app-db/daily/b.dump'),
+        fresh('app-db/weekly/new.dump'),
+        old('app-db/weekly/a.dump'),
+      ]);
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([]);
       const progress: Array<[number, number]> = [];
