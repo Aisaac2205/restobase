@@ -1,3 +1,4 @@
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -11,7 +12,7 @@ import { ManualRetentionSettingEntity } from '../../database/entities/manual-ret
 import { ConnectionRetentionPolicyEntity } from '../../database/entities/connection-retention-policy.entity';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
 import { JobStatus } from '../../database/enums/job-status.enum';
-import { RETENTION_JOB_NAME, RETENTION_QUEUE_NAME } from './maintenance.constants';
+import { RETENTION_JOB_NAME, RETENTION_QUEUE_NAME, RETENTION_RUN_JOB_NAME } from './maintenance.constants';
 import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
 
 describe('MaintenanceService', () => {
@@ -31,6 +32,7 @@ describe('MaintenanceService', () => {
 
   const mockR2Service = {
     delete: jest.fn(),
+    deleteMany: jest.fn(),
     list: jest.fn(),
   };
 
@@ -64,10 +66,16 @@ describe('MaintenanceService', () => {
 
   const mockRetentionQueue = {
     add: jest.fn(),
+    getJob: jest.fn(),
   };
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // Default: every requested key is deleted successfully.
+    mockR2Service.deleteMany.mockImplementation(async (keys: string[]) => ({
+      deleted: keys,
+      errors: [],
+    }));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -309,7 +317,6 @@ describe('MaintenanceService', () => {
       mockBackupRepository.findByFileKeys.mockResolvedValue([
         { fileKey: 'main-db/daily/old.dump', id: 'job-old' },
       ]);
-      mockR2Service.delete.mockResolvedValue(undefined);
       mockBackupRepository.deleteByFileKeys.mockResolvedValue(1);
 
       const result = await service.runCleanup({
@@ -323,8 +330,9 @@ describe('MaintenanceService', () => {
       expect(result.errors).toEqual([]);
 
       // Stage 1: R2 deletions
-      expect(mockR2Service.delete).toHaveBeenCalledWith('main-db/daily/old.dump');
-      expect(mockR2Service.delete).toHaveBeenCalledWith('main-db/daily/old.manifest.json');
+      expect(mockR2Service.deleteMany).toHaveBeenCalledWith(['main-db/daily/old.dump']);
+      expect(mockR2Service.deleteMany).toHaveBeenCalledWith(['main-db/daily/old.manifest.json']);
+      expect(mockR2Service.delete).not.toHaveBeenCalled();
 
       // Stage 2: Database purge
       expect(mockBackupRepository.deleteByFileKeys).toHaveBeenCalledWith([
@@ -364,7 +372,10 @@ describe('MaintenanceService', () => {
       mockBackupService.listEnrichedDumps.mockResolvedValue(mockDumps);
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([]);
-      mockR2Service.delete.mockRejectedValueOnce(new Error('R2 network timeout'));
+      mockR2Service.deleteMany.mockResolvedValueOnce({
+        deleted: [],
+        errors: [{ key: 'main-db/daily/failed-r2.dump', message: 'R2 network timeout' }],
+      });
 
       const result = await service.runCleanup({
         connectionSlug: 'main-db',
@@ -382,6 +393,8 @@ describe('MaintenanceService', () => {
 
       // Stage 2 must NOT delete the DB record if Stage 1 failed
       expect(mockBackupRepository.deleteByFileKeys).not.toHaveBeenCalled();
+      // The manifest of a dump that is still in R2 is kept too.
+      expect(mockR2Service.deleteMany).toHaveBeenCalledTimes(1);
     });
 
     it('retains database row when manifest deletion in R2 fails', async () => {
@@ -417,9 +430,12 @@ describe('MaintenanceService', () => {
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([]);
       // Dump deletion succeeds, but manifest deletion fails
-      mockR2Service.delete
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('Manifest deletion error'));
+      mockR2Service.deleteMany
+        .mockResolvedValueOnce({ deleted: ['main-db/daily/partial.dump'], errors: [] })
+        .mockResolvedValueOnce({
+          deleted: [],
+          errors: [{ key: 'main-db/daily/partial.manifest.json', message: 'Manifest deletion error' }],
+        });
 
       const result = await service.runCleanup({
         connectionSlug: 'main-db',
@@ -431,6 +447,200 @@ describe('MaintenanceService', () => {
       expect(result.errors).toHaveLength(1);
       expect(result.errors[0].key).toBe('main-db/daily/partial.manifest.json');
       expect(mockBackupRepository.deleteByFileKeys).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('prune: batch deletion invariants', () => {
+    const dump = (key: string, ageDays: number): EnrichedR2Object => ({
+      key,
+      size: 10 * 1024 * 1024,
+      lastModified: new Date(Date.now() - ageDays * 24 * 60 * 60 * 1000),
+      etag: key,
+      connectionId: 'conn-1',
+      connectionSlug: 'main-db',
+      connectionName: 'Main Database',
+      dbType: 'postgres',
+      category: BackupCategory.DAILY,
+      timestamp: '2026-01-01T00:00:00Z',
+    });
+
+    it('never sends the protected floor or an in-use dump to R2 and purges only fully deleted rows', async () => {
+      mockBackupService.listEnrichedDumps.mockResolvedValue([
+        dump('main-db/daily/newest.dump', 0), // keep-last floor
+        dump('main-db/daily/in-use.dump', 40), // pending restore source
+        dump('main-db/daily/ok.dump', 41),
+        dump('main-db/daily/denied.dump', 42),
+      ]);
+      mockRestoreRepository.findByStatus.mockImplementation(async (status: JobStatus) =>
+        status === JobStatus.PENDING ? [{ r2Key: 'main-db/daily/in-use.dump' }] : [],
+      );
+      mockBackupRepository.findByFileKeys.mockResolvedValue([]);
+      mockR2Service.deleteMany
+        .mockResolvedValueOnce({
+          deleted: ['main-db/daily/ok.dump'],
+          errors: [{ key: 'main-db/daily/denied.dump', message: 'AccessDenied' }],
+        })
+        .mockResolvedValueOnce({ deleted: ['main-db/daily/ok.manifest.json'], errors: [] });
+
+      const result = await service.runCleanup({
+        connectionSlug: 'main-db',
+        category: BackupCategory.DAILY,
+        maxAgeDays: 30,
+      });
+
+      expect(mockR2Service.deleteMany).toHaveBeenNthCalledWith(1, [
+        'main-db/daily/ok.dump',
+        'main-db/daily/denied.dump',
+      ]);
+      expect(mockR2Service.deleteMany).toHaveBeenNthCalledWith(2, [
+        'main-db/daily/ok.manifest.json',
+      ]);
+      expect(mockBackupRepository.deleteByFileKeys).toHaveBeenCalledWith(['main-db/daily/ok.dump']);
+      expect(result.deleted).toBe(1);
+      expect(result.errors).toEqual([{ key: 'main-db/daily/denied.dump', message: 'AccessDenied' }]);
+    });
+  });
+
+  describe('previewRetentionForConnection with posted policies', () => {
+    it('simulates the posted policies instead of the saved ones', async () => {
+      mockConnectionsService.findBySlug.mockResolvedValue({ id: 'conn-1', slug: 'app-db' });
+      // Nothing saved; the posted policy asks for 7 days on DAILY only.
+      mockRetentionPolicyRepo.find.mockResolvedValue([]);
+      mockBackupService.listEnrichedDumps.mockResolvedValue([
+        {
+          key: 'app-db/daily/new.dump',
+          size: 1024 * 1024,
+          lastModified: new Date(),
+          category: BackupCategory.DAILY,
+        },
+        {
+          key: 'app-db/daily/old.dump',
+          size: 2 * 1024 * 1024,
+          lastModified: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+          category: BackupCategory.DAILY,
+        },
+      ]);
+      mockRestoreRepository.findByStatus.mockResolvedValue([]);
+      mockBackupRepository.findByFileKeys.mockResolvedValue([]);
+
+      const results = await service.previewRetentionForConnection('app-db', [
+        { category: BackupCategory.DAILY, retentionDays: 7 },
+        { category: BackupCategory.WEEKLY, retentionDays: null },
+      ]);
+
+      expect(results).toHaveLength(1);
+      expect(results[0].category).toBe(BackupCategory.DAILY);
+      expect(results[0].count).toBe(1);
+      expect(mockBackupService.listEnrichedDumps).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('retention run job (async)', () => {
+    it('enqueues one run job per connection and returns its id', async () => {
+      mockRetentionQueue.getJob.mockResolvedValue(undefined);
+      mockRetentionQueue.add.mockResolvedValue({ id: 'retention-run-app-db' });
+
+      const result = await service.startRetentionRun('app-db');
+
+      expect(result).toEqual({ jobId: 'retention-run-app-db' });
+      expect(mockRetentionQueue.add).toHaveBeenCalledWith(
+        RETENTION_RUN_JOB_NAME,
+        { connectionSlug: 'app-db' },
+        expect.objectContaining({ jobId: 'retention-run-app-db' }),
+      );
+    });
+
+    it('returns the existing job instead of enqueuing a duplicate while one is active', async () => {
+      mockRetentionQueue.getJob.mockResolvedValue({
+        id: 'retention-run-app-db',
+        getState: jest.fn().mockResolvedValue('active'),
+      });
+
+      const result = await service.startRetentionRun('app-db');
+
+      expect(result).toEqual({ jobId: 'retention-run-app-db' });
+      expect(mockRetentionQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('replaces a finished job of the same connection so a new run actually starts', async () => {
+      const remove = jest.fn().mockResolvedValue(undefined);
+      mockRetentionQueue.getJob.mockResolvedValue({
+        id: 'retention-run-app-db',
+        getState: jest.fn().mockResolvedValue('completed'),
+        remove,
+      });
+      mockRetentionQueue.add.mockResolvedValue({ id: 'retention-run-app-db' });
+
+      await service.startRetentionRun('app-db');
+
+      expect(remove).toHaveBeenCalled();
+      expect(mockRetentionQueue.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers 503 instead of running inline when the queue is unavailable', async () => {
+      const noQueue = new MaintenanceService(
+        mockBackupService as never,
+        mockBackupRepository as never,
+        mockR2Service as never,
+        mockRestoreRepository as never,
+        mockConnectionsService as never,
+        mockManualRetentionRepo as never,
+        mockRetentionPolicyRepo as never,
+        mockDataSource as never,
+      );
+
+      await expect(noQueue.startRetentionRun('app-db')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('reports the per-category result of a completed run', async () => {
+      const returnvalue = [
+        { category: BackupCategory.DAILY, deleted: 3, freedMb: 12, errors: 0 },
+      ];
+      mockRetentionQueue.getJob.mockResolvedValue({
+        id: 'retention-run-app-db',
+        data: { connectionSlug: 'app-db' },
+        returnvalue,
+        getState: jest.fn().mockResolvedValue('completed'),
+      });
+
+      const status = await service.getRetentionRunStatus('app-db', 'retention-run-app-db');
+
+      expect(status).toEqual({
+        jobId: 'retention-run-app-db',
+        state: 'completed',
+        result: returnvalue,
+      });
+    });
+
+    it('reports the failure message of a failed run', async () => {
+      mockRetentionQueue.getJob.mockResolvedValue({
+        id: 'retention-run-app-db',
+        data: { connectionSlug: 'app-db' },
+        failedReason: 'R2 unreachable',
+        getState: jest.fn().mockResolvedValue('failed'),
+      });
+
+      const status = await service.getRetentionRunStatus('app-db', 'retention-run-app-db');
+
+      expect(status).toEqual({
+        jobId: 'retention-run-app-db',
+        state: 'failed',
+        error: 'R2 unreachable',
+      });
+    });
+
+    it('does not expose a job that belongs to another connection', async () => {
+      mockRetentionQueue.getJob.mockResolvedValue({
+        id: 'retention-run-other',
+        data: { connectionSlug: 'other' },
+        getState: jest.fn().mockResolvedValue('active'),
+      });
+
+      await expect(
+        service.getRetentionRunStatus('app-db', 'retention-run-other'),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

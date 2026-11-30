@@ -3,13 +3,14 @@ import { Job } from 'bullmq';
 import { RetentionProcessor, RetentionJobPayload } from './retention.processor';
 import { MaintenanceService } from './maintenance.service';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
-import { RETENTION_JOB_NAME } from './maintenance.constants';
+import { RETENTION_JOB_NAME, RETENTION_RUN_JOB_NAME } from './maintenance.constants';
 
 describe('RetentionProcessor', () => {
   let processor: RetentionProcessor;
 
   const mockMaintenanceService = {
     applyRetention: jest.fn(),
+    runRetentionForConnection: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -50,6 +51,23 @@ describe('RetentionProcessor', () => {
       BackupCategory.DAILY,
       { maxAgeDays: 14 },
     );
+  });
+
+  it('runs the whole connection retention for a run job and returns its per-category result', async () => {
+    const results = [{ category: BackupCategory.DAILY, deleted: 2, freedMb: 5, errors: 0 }];
+    mockMaintenanceService.runRetentionForConnection.mockResolvedValue(results);
+
+    const job = {
+      id: 'retention-run-finance-db',
+      name: RETENTION_RUN_JOB_NAME,
+      data: { connectionSlug: 'finance-db' },
+    } as unknown as Job<RetentionJobPayload>;
+
+    const result = await processor.process(job);
+
+    expect(result).toEqual(results);
+    expect(mockMaintenanceService.runRetentionForConnection).toHaveBeenCalledWith('finance-db');
+    expect(mockMaintenanceService.applyRetention).not.toHaveBeenCalled();
   });
 
   it('returns undefined when job name does not match', async () => {

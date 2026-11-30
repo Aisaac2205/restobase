@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Post,
   Put,
@@ -15,7 +16,10 @@ import { Environment } from '../../database/enums/environment.enum';
 import { MaintenanceService } from './maintenance.service';
 import { CleanupParamsDto } from './dto/cleanup-params.dto';
 import { UpdateManualRetentionDto } from './dto/update-manual-retention.dto';
-import { UpdateConnectionRetentionDto } from './dto/update-connection-retention.dto';
+import {
+  PreviewConnectionRetentionDto,
+  UpdateConnectionRetentionDto,
+} from './dto/update-connection-retention.dto';
 import { DbHygieneQueryDto } from './dto/db-hygiene.query.dto';
 
 @Controller('maintenance')
@@ -150,31 +154,36 @@ export class MaintenanceController {
     return result;
   }
 
-  @Get('retention/:connectionSlug/preview')
+  // Dry run of the configuration on screen (posted, not necessarily saved).
+  @Post('retention/:connectionSlug/preview')
+  @HttpCode(200)
   previewRetentionForConnection(
     @Param('connectionSlug') connectionSlug: string,
+    @Body() dto: PreviewConnectionRetentionDto,
   ) {
-    return this.service.previewRetentionForConnection(connectionSlug);
+    return this.service.previewRetentionForConnection(connectionSlug, dto.policies);
   }
 
+  // Asynchronous: enqueues the run and answers right away (proxy timeout is 60s).
   @Post('retention/:connectionSlug/run')
+  @HttpCode(202)
   async runRetentionForConnection(
     @Param('connectionSlug') connectionSlug: string,
     @Req() req: Request,
   ) {
-    const result = await this.service.runRetentionForConnection(connectionSlug);
+    const result = await this.service.startRetentionRun(connectionSlug);
     setAuditContext(req, {
       environment: Environment.PROD,
-      metadata: {
-        connectionSlug,
-        results: result.map((r) => ({
-          category: r.category,
-          deleted: r.deleted,
-          freedMb: r.freedMb,
-          errors: r.errors,
-        })),
-      },
+      metadata: { connectionSlug, jobId: result.jobId },
     });
     return result;
+  }
+
+  @Get('retention/:connectionSlug/run/:jobId')
+  getRetentionRun(
+    @Param('connectionSlug') connectionSlug: string,
+    @Param('jobId') jobId: string,
+  ) {
+    return this.service.getRetentionRunStatus(connectionSlug, jobId);
   }
 }

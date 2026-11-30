@@ -6,6 +6,7 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -16,6 +17,9 @@ export interface R2RequestOptions {
   /** Ends the request when it fires. */
   abortSignal?: AbortSignal;
 }
+
+/** S3 DeleteObjects accepts at most 1000 keys per request. */
+const R2_DELETE_BATCH_SIZE = 1000;
 
 @Injectable()
 export class R2Service {
@@ -235,6 +239,45 @@ export class R2Service {
       Key: key,
     });
     await this.client.send(command);
+  }
+
+  /**
+   * Deletes many objects with S3 DeleteObjects (up to 1000 keys per request).
+   * Never throws: failures are reported per key so callers can keep the
+   * database consistent with what is really gone from storage.
+   */
+  async deleteMany(
+    keys: string[],
+  ): Promise<{ deleted: string[]; errors: { key: string; message: string }[] }> {
+    const deleted: string[] = [];
+    const errors: { key: string; message: string }[] = [];
+
+    for (let i = 0; i < keys.length; i += R2_DELETE_BATCH_SIZE) {
+      const batch = keys.slice(i, i + R2_DELETE_BATCH_SIZE);
+      this.logger.debug(`Deleting ${batch.length} objects from R2`);
+      try {
+        const response = await this.client.send(
+          new DeleteObjectsCommand({
+            Bucket: this.bucket,
+            Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+          }),
+        );
+        const failed = new Map<string, string>();
+        for (const err of response.Errors ?? []) {
+          failed.set(err.Key ?? '', err.Message ?? err.Code ?? 'Unknown error');
+        }
+        for (const key of batch) {
+          const message = failed.get(key);
+          if (message === undefined) deleted.push(key);
+          else errors.push({ key, message });
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        for (const key of batch) errors.push({ key, message });
+      }
+    }
+
+    return { deleted, errors };
   }
 
   async getSignedUrl(key: string, expiresIn = 3600): Promise<string> {

@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -27,6 +34,8 @@ import {
   RetentionPolicy,
   RetentionPreviewItem,
   RetentionRunItem,
+  RetentionRunState,
+  RetentionRunStatus,
 } from './interfaces/retention.interface';
 import {
   StorageCategoryUsage,
@@ -43,11 +52,18 @@ import {
   ReconcileResult,
   StaleDbRow,
 } from './interfaces/reconcile.interface';
-import { RETENTION_JOB_NAME, RETENTION_QUEUE_NAME } from './maintenance.constants';
+import {
+  RETENTION_JOB_NAME,
+  RETENTION_QUEUE_NAME,
+  RETENTION_RUN_JOB_NAME,
+  retentionRunJobId,
+} from './maintenance.constants';
 
 const BYTES_PER_MB = 1024 * 1024;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MANUAL_SWEEP_LOCK_ID = 778_716_811;
+/** How long a finished run job stays readable for status polling. */
+const RUN_JOB_RETENTION_SECONDS = 3600;
 
 @Injectable()
 export class MaintenanceService {
@@ -307,10 +323,24 @@ export class MaintenanceService {
     return this.getRetentionPolicies(connectionSlug);
   }
 
+  /**
+   * Dry run of the per-connection retention. When `policies` is given it
+   * simulates that (unsaved) configuration; otherwise the saved one.
+   */
   async previewRetentionForConnection(
     connectionSlug: string,
+    postedPolicies?: ConnectionRetentionPolicyInput[],
   ): Promise<RetentionPreviewItem[]> {
-    const policies = await this.getRetentionPolicies(connectionSlug);
+    let policies: ConnectionRetentionPolicyInput[];
+    if (postedPolicies) {
+      const connection = await this.connectionsService.findBySlug(connectionSlug);
+      if (!connection) {
+        throw new BadRequestException(`Connection "${connectionSlug}" not found`);
+      }
+      policies = postedPolicies;
+    } else {
+      policies = await this.getRetentionPolicies(connectionSlug);
+    }
     const items: RetentionPreviewItem[] = [];
 
     for (const policy of policies) {
@@ -353,6 +383,74 @@ export class MaintenanceService {
     }
 
     return results;
+  }
+
+  /**
+   * Enqueues the retention run of one connection. The job id is deterministic,
+   * so a request while a run is waiting/active returns that same job instead
+   * of starting a second one. Requires the queue: it never runs inline (the
+   * HTTP request must not outlive the proxy timeout).
+   */
+  async startRetentionRun(connectionSlug: string): Promise<{ jobId: string }> {
+    const queue = this.requireRetentionQueue();
+    const jobId = retentionRunJobId(connectionSlug);
+
+    const existing = await queue.getJob(jobId);
+    if (existing) {
+      const state = await existing.getState();
+      if (state !== 'completed' && state !== 'failed') {
+        return { jobId };
+      }
+      // Finished runs keep their id (for status polling): drop it so a new run can start.
+      await existing.remove();
+    }
+
+    const job = await queue.add(
+      RETENTION_RUN_JOB_NAME,
+      { connectionSlug },
+      {
+        jobId,
+        removeOnComplete: { age: RUN_JOB_RETENTION_SECONDS },
+        removeOnFail: { age: RUN_JOB_RETENTION_SECONDS },
+      },
+    );
+    return { jobId: job.id ?? jobId };
+  }
+
+  async getRetentionRunStatus(
+    connectionSlug: string,
+    jobId: string,
+  ): Promise<RetentionRunStatus> {
+    const queue = this.requireRetentionQueue();
+    const job = await queue.getJob(jobId);
+    if (
+      !job ||
+      job.name === RETENTION_JOB_NAME ||
+      (job.data as { connectionSlug?: string })?.connectionSlug !== connectionSlug
+    ) {
+      throw new NotFoundException(`Retention run "${jobId}" not found`);
+    }
+
+    const rawState = await job.getState();
+    const state: RetentionRunState =
+      rawState === 'completed' || rawState === 'failed' || rawState === 'active'
+        ? rawState
+        : 'waiting';
+
+    if (state === 'completed') {
+      return { jobId, state, result: job.returnvalue as RetentionRunItem[] };
+    }
+    if (state === 'failed') {
+      return { jobId, state, error: job.failedReason };
+    }
+    return { jobId, state };
+  }
+
+  private requireRetentionQueue(): Queue {
+    if (!this.retentionQueue) {
+      throw new ServiceUnavailableException('Retention queue is unavailable');
+    }
+    return this.retentionQueue;
   }
 
   // --- Storage overview ---------------------------------------------------
@@ -556,30 +654,25 @@ export class MaintenanceService {
     const successfulKeys: string[] = [];
     let freedBytes = 0;
 
-    // Stage 1: Coordinated physical deletion in remote object storage (Cloudflare R2)
-    for (const item of items) {
-      let dumpDeleted = false;
-      try {
-        await this.r2Service.delete(item.key);
-        dumpDeleted = true;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key: item.key, message });
-        continue;
-      }
+    // Stage 1: physical deletion in R2 with DeleteObjects batches. Dumps go
+    // first; a manifest is only removed for a dump that is really gone, so a
+    // failed dump never loses its manifest.
+    const dumpResult = await this.r2Service.deleteMany(items.map((item) => item.key));
+    errors.push(...dumpResult.errors);
+    const deletedDumps = new Set(dumpResult.deleted);
+    const goneItems = items.filter((item) => deletedDumps.has(item.key));
 
-      const manifestKey = item.key.replace(/\.dump$/, '.manifest.json');
-      let manifestDeleted = false;
-      try {
-        await this.r2Service.delete(manifestKey);
-        manifestDeleted = true;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key: manifestKey, message });
-      }
+    const manifestKeyOf = (key: string) => key.replace(/\.dump$/, '.manifest.json');
+    const manifestResult =
+      goneItems.length > 0
+        ? await this.r2Service.deleteMany(goneItems.map((item) => manifestKeyOf(item.key)))
+        : { deleted: [] as string[], errors: [] as CleanupError[] };
+    errors.push(...manifestResult.errors);
+    const deletedManifests = new Set(manifestResult.deleted);
 
-      // Both remote files must be confirmed deleted before database record purge
-      if (dumpDeleted && manifestDeleted) {
+    // Both remote files must be confirmed deleted before database record purge
+    for (const item of goneItems) {
+      if (deletedManifests.has(manifestKeyOf(item.key))) {
         successfulKeys.push(item.key);
         freedBytes += item.size;
       }

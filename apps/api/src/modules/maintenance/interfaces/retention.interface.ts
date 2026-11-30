@@ -75,3 +75,13 @@ export interface RetentionRunItem {
   freedMb: number;
   errors: number;
 }
+
+export type RetentionRunState = 'waiting' | 'active' | 'completed' | 'failed';
+
+/** Status of an asynchronous per-connection retention run. */
+export interface RetentionRunStatus {
+  jobId: string;
+  state: RetentionRunState;
+  result?: RetentionRunItem[];
+  error?: string;
+}

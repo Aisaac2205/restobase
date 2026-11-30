@@ -253,4 +253,40 @@ describe('R2Service', () => {
       warn.mockRestore();
     });
   });
+
+  describe('deleteMany', () => {
+    const sendOf = (target: R2Service) =>
+      jest.spyOn((target as unknown as { client: { send: jest.Mock } }).client, 'send');
+    const keys = (n: number) => Array.from({ length: n }, (_, i) => `k/${i}.dump`);
+
+    it('splits more than 1000 keys into batches and reports per-key errors from a partial failure', async () => {
+      const all = keys(1500);
+      const send = sendOf(service)
+        .mockResolvedValueOnce({ Errors: [{ Key: all[3], Message: 'AccessDenied' }] } as never)
+        .mockResolvedValueOnce({} as never);
+
+      const result = await service.deleteMany(all);
+
+      expect(send).toHaveBeenCalledTimes(2);
+      const first = send.mock.calls[0][0] as unknown as { input: { Delete: { Objects: unknown[] } } };
+      const second = send.mock.calls[1][0] as unknown as { input: { Delete: { Objects: unknown[] } } };
+      expect(first.input.Delete.Objects).toHaveLength(1000);
+      expect(second.input.Delete.Objects).toHaveLength(500);
+      expect(result.errors).toEqual([{ key: all[3], message: 'AccessDenied' }]);
+      expect(result.deleted).toHaveLength(1499);
+      expect(result.deleted).not.toContain(all[3]);
+    });
+
+    it('marks every key of a batch as failed when the whole request throws', async () => {
+      sendOf(service).mockRejectedValueOnce(new Error('network down'));
+
+      const result = await service.deleteMany(['a.dump', 'b.dump']);
+
+      expect(result.deleted).toEqual([]);
+      expect(result.errors).toEqual([
+        { key: 'a.dump', message: 'network down' },
+        { key: 'b.dump', message: 'network down' },
+      ]);
+    });
+  });
 });

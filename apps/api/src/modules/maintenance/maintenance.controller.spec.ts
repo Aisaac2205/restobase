@@ -20,7 +20,8 @@ describe('MaintenanceController', () => {
     getRetentionPolicies: jest.fn(),
     updateRetentionPolicies: jest.fn(),
     previewRetentionForConnection: jest.fn(),
-    runRetentionForConnection: jest.fn(),
+    startRetentionRun: jest.fn(),
+    getRetentionRunStatus: jest.fn(),
   };
 
   const createMockRequest = (): Request =>
@@ -96,7 +97,7 @@ describe('MaintenanceController', () => {
     expect(mockMaintenanceService.runCleanup).toHaveBeenCalledWith(dto);
   });
 
-  it('previewRetentionForConnection returns per-policy dry-run previews', async () => {
+  it('previewRetentionForConnection simulates the posted policies', async () => {
     const expected = [
       {
         category: BackupCategory.DAILY,
@@ -108,24 +109,33 @@ describe('MaintenanceController', () => {
       },
     ];
     mockMaintenanceService.previewRetentionForConnection.mockResolvedValue(expected);
+    const policies = [{ category: BackupCategory.DAILY, retentionDays: 7 }];
 
-    const result = await controller.previewRetentionForConnection('app-db');
+    const result = await controller.previewRetentionForConnection('app-db', { policies });
 
     expect(result).toEqual(expected);
-    expect(mockMaintenanceService.previewRetentionForConnection).toHaveBeenCalledWith('app-db');
+    expect(mockMaintenanceService.previewRetentionForConnection).toHaveBeenCalledWith(
+      'app-db',
+      policies,
+    );
   });
 
-  it('runRetentionForConnection runs coordinated retention and sets audit metadata', async () => {
-    mockMaintenanceService.runRetentionForConnection.mockResolvedValue([
-      { category: BackupCategory.DAILY, deleted: 1, freedMb: 10, errors: 0 },
-    ]);
+  it('runRetentionForConnection enqueues the run and returns the job id', async () => {
+    mockMaintenanceService.startRetentionRun.mockResolvedValue({ jobId: 'retention-run-app-db' });
 
-    const req = createMockRequest();
-    const result = await controller.runRetentionForConnection('app-db', req);
+    const result = await controller.runRetentionForConnection('app-db', createMockRequest());
 
-    expect(result).toEqual([
-      { category: BackupCategory.DAILY, deleted: 1, freedMb: 10, errors: 0 },
-    ]);
-    expect(mockMaintenanceService.runRetentionForConnection).toHaveBeenCalledWith('app-db');
+    expect(result).toEqual({ jobId: 'retention-run-app-db' });
+    expect(mockMaintenanceService.startRetentionRun).toHaveBeenCalledWith('app-db');
+  });
+
+  it('getRetentionRun returns the job status', async () => {
+    const status = { jobId: 'j1', state: 'active' };
+    mockMaintenanceService.getRetentionRunStatus.mockResolvedValue(status);
+
+    const result = await controller.getRetentionRun('app-db', 'j1');
+
+    expect(result).toEqual(status);
+    expect(mockMaintenanceService.getRetentionRunStatus).toHaveBeenCalledWith('app-db', 'j1');
   });
 });
