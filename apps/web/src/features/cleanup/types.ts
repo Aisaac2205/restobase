@@ -86,7 +86,10 @@ export interface RetentionPreviewItem {
   totalSizeMb: number;
   totalBytes?: number;
   protectedCount?: number;
+  /** Deletable dumps, oldest first, capped by the server. */
   candidates?: DryRunCandidate[];
+  /** Exact number of deletable dumps (can exceed `candidates.length`). */
+  totalCandidates?: number;
 }
 
 export interface RetentionRunItem {

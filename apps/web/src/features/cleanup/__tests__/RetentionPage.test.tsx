@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import RetentionPage from "../RetentionPage";
 
 const baseState = {
-  rows: [],
+  rows: [] as unknown[],
   activePreset: "30",
   applyPreset: vi.fn(),
   updateRow: vi.fn(),
@@ -50,6 +50,7 @@ const withCandidates = {
       count: 2,
       totalSizeMb: 10,
       protectedCount: 1,
+      totalCandidates: 3,
       candidates: [
         {
           fileKey: "orders/daily/a.dump",
@@ -65,16 +66,39 @@ const withCandidates = {
           sizeBytes: 5 * 1024 * 1024,
           lastModified: "2026-02-01T00:00:00Z",
           category: "daily",
-          reason: "protected_floor",
+          reason: "exceeds_max_age",
           jobId: null,
-          isProtected: true,
+          isProtected: false,
         },
       ],
     },
   ],
-  totalCount: 2,
-  totalMb: 10,
+  totalCount: 3,
+  totalMb: 15,
 };
+
+const dailyRow = (days: string, keepForever = false) => ({
+  category: "daily",
+  keepForever,
+  days,
+});
+const weeklyRow = (days: string, keepForever = false) => ({
+  category: "weekly",
+  keepForever,
+  days,
+});
+
+// Radix Select needs these pointer APIs, which jsdom lacks.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+});
+
+async function choose(option: string) {
+  await userEvent.click(screen.getByRole("combobox"));
+  await userEvent.click(await screen.findByRole("option", { name: option }));
+}
 
 const makePage = () => (
   <MemoryRouter initialEntries={["/cleanup/retention/orders"]}>
@@ -129,14 +153,59 @@ describe("RetentionPage", () => {
     expect(screen.queryByRole("button", { name: /Ejecutar depuración/ })).not.toBeInTheDocument();
   });
 
-  it("lists the candidates and folds the protected count into the summary", () => {
+  it("lists the deletable candidates and counts them as the summary does", () => {
     hookState = { ...baseState, ...withCandidates, canRun: true };
 
     render(makePage());
 
     expect(screen.getByText("a.dump")).toBeInTheDocument();
     expect(screen.getByText("b.dump")).toBeInTheDocument();
-    expect(screen.getByText(/2 respaldos/)).toHaveTextContent("1 respaldo protegido");
+    // The count on the toggle is the deletable total, the same the summary announces.
+    expect(screen.getByRole("button", { name: /Ver candidatos \(3\)/ })).toBeInTheDocument();
+    expect(screen.getByText(/3 respaldos/)).toHaveTextContent("1 respaldo protegido");
+    // The server capped the list: say how many are not shown.
+    expect(screen.getByText("y 1 más")).toBeInTheDocument();
+  });
+
+  describe("retention rule select", () => {
+    it("shows the preset as one summary line and keeps the per-category rows hidden", () => {
+      hookState = { ...baseState, activePreset: "30", rows: [dailyRow("30"), weeklyRow("30")] };
+
+      render(makePage());
+
+      expect(screen.getByRole("combobox")).toHaveTextContent("30 días");
+      expect(screen.getByText("Todas las categorías: 30 días")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Diarios")).not.toBeInTheDocument();
+    });
+
+    it("opens a saved policy with mixed values as Personalizado, with its rows visible", () => {
+      hookState = { ...baseState, activePreset: "custom", rows: [dailyRow("7"), weeklyRow("30")] };
+
+      render(makePage());
+
+      expect(screen.getByRole("combobox")).toHaveTextContent("Personalizado");
+      expect(screen.getByDisplayValue("7")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("30")).toBeInTheDocument();
+    });
+
+    it("reveals the rows on Personalizado and applies a preset to every row when chosen again", async () => {
+      const applyPreset = vi.fn();
+      hookState = {
+        ...baseState,
+        activePreset: "30",
+        rows: [dailyRow("30"), weeklyRow("30")],
+        applyPreset,
+      };
+      render(makePage());
+
+      await choose("Personalizado");
+      expect(screen.getAllByDisplayValue("30")).toHaveLength(2);
+      expect(applyPreset).not.toHaveBeenCalled();
+
+      await choose("7 días");
+      expect(applyPreset).toHaveBeenCalledWith("7");
+      expect(screen.queryByDisplayValue("30")).not.toBeInTheDocument();
+    });
   });
 
   it("confirms the run in one single dialog", async () => {
