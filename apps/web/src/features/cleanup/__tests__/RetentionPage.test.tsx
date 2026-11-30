@@ -174,6 +174,10 @@ describe("RetentionPage", () => {
     render(makePage());
 
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuetext",
+      "2 de 5 respaldos eliminados",
+    );
     expect(screen.getByText("2 de 5 respaldos eliminados")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Depurando/ })).toBeDisabled();
   });

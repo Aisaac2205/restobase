@@ -39,7 +39,7 @@ const PRESET_OPTIONS: { id: "7" | "14" | "30" | "90" | "unlimited"; labelKey: st
 ];
 
 const inputClass =
-  "h-11 w-20 rounded-md border border-input bg-background px-2.5 text-center text-sm tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-xs";
+  "h-11 w-20 rounded-md border border-input bg-background px-2.5 text-center text-base tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-xs";
 
 /** Retention policy of one connection: edit it, see its impact, run it. */
 export default function RetentionPage() {
@@ -102,7 +102,7 @@ export default function RetentionPage() {
       <div className="space-y-3">
         <Link
           to="/cleanup"
-          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-text-primary sm:min-h-0"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:min-h-0"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("retention.back")}
@@ -142,7 +142,7 @@ export default function RetentionPage() {
                     aria-pressed={activePreset === preset.id}
                     onClick={() => applyPreset(preset.id)}
                     className={cn(
-                      "flex h-11 items-center justify-center rounded-md border text-xs font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:h-9",
+                      "flex h-11 items-center justify-center rounded-md border text-xs font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring max-sm:last:col-span-2 sm:h-9",
                       activePreset === preset.id
                         ? "border-primary bg-primary text-primary-foreground shadow-xs"
                         : "border-border bg-card text-text-secondary hover:border-text-secondary/40 hover:bg-muted/50",
@@ -156,9 +156,9 @@ export default function RetentionPage() {
 
             <div className="space-y-2.5 border-t border-border/60 pt-4">
               <div>
-                <h2 className="text-sm font-semibold text-text-primary">
+                <h3 className="text-xs font-semibold text-text-primary">
                   {t("retention.advanced.toggle")}
-                </h2>
+                </h3>
                 <p className="text-[11px] text-muted-foreground">
                   {t("retention.advanced.hint")}
                 </p>
@@ -318,6 +318,7 @@ export default function RetentionPage() {
                   type="button"
                   onClick={() => setShowCandidates((prev) => !prev)}
                   aria-expanded={showCandidates}
+                  aria-controls="retention-candidates"
                   className="flex min-h-11 items-center gap-1.5 rounded text-[11px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:hidden"
                 >
                   {showCandidates ? (
@@ -330,6 +331,7 @@ export default function RetentionPage() {
                     : `${t("candidates.viewDetails")} (${allCandidates.length})`}
                 </button>
                 <ul
+                  id="retention-candidates"
                   className={cn(
                     "mt-1 max-h-72 space-y-1 overflow-y-auto text-[11px] lg:mt-0 lg:block lg:max-h-[28rem]",
                     showCandidates ? "block" : "hidden",
@@ -338,7 +340,7 @@ export default function RetentionPage() {
                   {allCandidates.map((candidate, idx) => (
                     <li
                       key={candidate.fileKey || idx}
-                      className="flex items-center justify-between gap-2 rounded px-1.5 py-1.5 transition-colors hover:bg-muted/40"
+                      className="flex flex-col items-start gap-1 rounded px-1.5 py-1.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                     >
                       <div className="min-w-0 flex-1">
                         <p
@@ -347,7 +349,7 @@ export default function RetentionPage() {
                         >
                           {candidate.fileKey.split("/").pop() || candidate.fileKey}
                         </p>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground">
                           {formatDate(candidate.lastModified)} ·{" "}
                           {(candidate.sizeBytes / (1024 * 1024)).toFixed(2)} MB
                         </p>
@@ -355,7 +357,7 @@ export default function RetentionPage() {
                       {candidate.isProtected ? (
                         <Badge
                           variant="outline"
-                          className="flex shrink-0 items-center gap-1 border-success-border bg-success-bg text-[10px] text-success-foreground"
+                          className="flex shrink-0 items-center gap-1 border-success-border bg-success-bg text-[11px] text-success-foreground"
                         >
                           <ShieldCheck className="size-3" aria-hidden="true" />
                           {t(`reason.${candidate.reason}`, { defaultValue: candidate.reason })}
@@ -363,7 +365,7 @@ export default function RetentionPage() {
                       ) : (
                         <Badge
                           variant="outline"
-                          className="shrink-0 border-warning-border bg-warning-bg text-[10px] text-warning-foreground"
+                          className="shrink-0 border-warning-border bg-warning-bg text-[11px] text-warning-foreground"
                         >
                           {t(`reason.${candidate.reason}`, { defaultValue: candidate.reason })}
                         </Badge>
@@ -379,8 +381,8 @@ export default function RetentionPage() {
               {isRunning ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    <span className="flex items-center gap-1.5" role="status">
+                      <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                       {runProgress && runProgress.total > 0
                         ? t("retention.progress.deleting", {
                             processed: runProgress.processed,
@@ -395,11 +397,19 @@ export default function RetentionPage() {
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={runProgress?.percent ?? 0}
+                    aria-valuetext={
+                      runProgress && runProgress.total > 0
+                        ? t("retention.progress.deleting", {
+                            processed: runProgress.processed,
+                            total: runProgress.total,
+                          })
+                        : t("retention.progress.preparing")
+                    }
                     className="h-1.5 overflow-hidden rounded-full bg-muted"
                   >
                     <div
-                      className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-                      style={{ width: `${runProgress?.percent ?? 0}%` }}
+                      className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
+                      style={{ transform: `scaleX(${(runProgress?.percent ?? 0) / 100})` }}
                     />
                   </div>
                 </div>
@@ -420,7 +430,7 @@ export default function RetentionPage() {
                     type="button"
                     onClick={dismissRun}
                     aria-label={t("retention.lastRun.dismiss")}
-                    className="-m-2 rounded p-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="-my-3 flex size-11 shrink-0 items-center justify-center rounded hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:-my-1.5 sm:size-8"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -440,7 +450,7 @@ export default function RetentionPage() {
                   className="h-11 w-full sm:h-9 sm:w-auto"
                 >
                   {isRunning ? (
-                    <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" />
+                    <Loader2 className="mr-1 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
                     <Trash2 className="mr-1 size-3.5" aria-hidden="true" />
                   )}
