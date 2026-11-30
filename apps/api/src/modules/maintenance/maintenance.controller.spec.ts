@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Request } from 'express';
+import { of, lastValueFrom } from 'rxjs';
 import { MaintenanceController } from './maintenance.controller';
 import { MaintenanceService } from './maintenance.service';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
@@ -22,6 +23,7 @@ describe('MaintenanceController', () => {
     previewRetentionForConnection: jest.fn(),
     startRetentionRun: jest.fn(),
     getRetentionRunStatus: jest.fn(),
+    streamRetentionRun: jest.fn(),
   };
 
   const createMockRequest = (): Request =>
@@ -137,5 +139,14 @@ describe('MaintenanceController', () => {
 
     expect(result).toEqual(status);
     expect(mockMaintenanceService.getRetentionRunStatus).toHaveBeenCalledWith('app-db', 'j1');
+  });
+  it('streamRetentionRun wraps the run events as SSE messages', async () => {
+    const event = { type: 'progress', payload: { percent: 40 } };
+    mockMaintenanceService.streamRetentionRun.mockResolvedValue(of(event));
+
+    const stream = await controller.streamRetentionRun('app-db', 'j1');
+
+    expect(await lastValueFrom(stream)).toEqual({ data: event });
+    expect(mockMaintenanceService.streamRetentionRun).toHaveBeenCalledWith('app-db', 'j1');
   });
 });

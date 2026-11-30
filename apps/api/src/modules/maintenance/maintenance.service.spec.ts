@@ -13,6 +13,8 @@ import { ConnectionRetentionPolicyEntity } from '../../database/entities/connect
 import { BackupCategory } from '../../database/enums/backup-category.enum';
 import { JobStatus } from '../../database/enums/job-status.enum';
 import { RETENTION_JOB_NAME, RETENTION_QUEUE_NAME, RETENTION_RUN_JOB_NAME } from './maintenance.constants';
+import { SseService } from '../../shared/sse/sse.service';
+import { of } from 'rxjs';
 import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
 
 describe('MaintenanceService', () => {
@@ -64,6 +66,11 @@ describe('MaintenanceService', () => {
     query: jest.fn(),
   };
 
+  const mockSseService = {
+    register: jest.fn(),
+    subscribe: jest.fn(),
+  };
+
   const mockRetentionQueue = {
     add: jest.fn(),
     getJob: jest.fn(),
@@ -94,6 +101,7 @@ describe('MaintenanceService', () => {
           useValue: mockRetentionPolicyRepo,
         },
         { provide: DataSource, useValue: mockDataSource },
+        { provide: SseService, useValue: mockSseService },
         {
           provide: `BullQueue_${RETENTION_QUEUE_NAME}`,
           useValue: mockRetentionQueue,
@@ -538,11 +546,13 @@ describe('MaintenanceService', () => {
   describe('retention run job (async)', () => {
     it('enqueues one run job per connection and returns its id', async () => {
       mockRetentionQueue.getJob.mockResolvedValue(undefined);
-      mockRetentionQueue.add.mockResolvedValue({ id: 'retention-run-app-db' });
+      mockRetentionQueue.add.mockResolvedValue({ id: 'retention-run-app-db', timestamp: 1700 });
 
       const result = await service.startRetentionRun('app-db');
 
       expect(result).toEqual({ jobId: 'retention-run-app-db' });
+      // The stream exists before the worker starts, so a subscriber waits for events.
+      expect(mockSseService.register).toHaveBeenCalledWith('retention-run-app-db-1700');
       expect(mockRetentionQueue.add).toHaveBeenCalledWith(
         RETENTION_RUN_JOB_NAME,
         { connectionSlug: 'app-db' },
@@ -587,6 +597,7 @@ describe('MaintenanceService', () => {
         mockManualRetentionRepo as never,
         mockRetentionPolicyRepo as never,
         mockDataSource as never,
+        mockSseService as never,
       );
 
       await expect(noQueue.startRetentionRun('app-db')).rejects.toBeInstanceOf(
@@ -629,6 +640,58 @@ describe('MaintenanceService', () => {
         state: 'failed',
         error: 'R2 unreachable',
       });
+    });
+
+    it('streams the events of the run under its own stream id', async () => {
+      const events$ = of({ type: 'progress', payload: { percent: 50 } });
+      mockRetentionQueue.getJob.mockResolvedValue({
+        id: 'retention-run-app-db',
+        timestamp: 1700,
+        data: { connectionSlug: 'app-db' },
+      });
+      mockSseService.subscribe.mockReturnValue(events$);
+
+      const stream = await service.streamRetentionRun('app-db', 'retention-run-app-db');
+
+      expect(stream).toBe(events$);
+      expect(mockSseService.subscribe).toHaveBeenCalledWith('retention-run-app-db-1700');
+    });
+
+    it('reports progress over every category before and while deleting', async () => {
+      mockConnectionsService.findBySlug.mockResolvedValue({ id: 'conn-1', slug: 'app-db' });
+      mockRetentionPolicyRepo.find.mockResolvedValue([
+        { connectionId: 'conn-1', category: BackupCategory.DAILY, retentionDays: 7 },
+        { connectionId: 'conn-1', category: BackupCategory.WEEKLY, retentionDays: 7 },
+      ]);
+      const old = (key: string, category: BackupCategory) =>
+        ({
+          key,
+          size: 1024 * 1024,
+          lastModified: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+          category,
+        }) as EnrichedR2Object;
+      const fresh = (key: string, category: BackupCategory) =>
+        ({ key, size: 1, lastModified: new Date(), category }) as EnrichedR2Object;
+      mockBackupService.listEnrichedDumps.mockImplementation(
+        async (_slug: string, c: BackupCategory) =>
+          c === BackupCategory.DAILY
+            ? [fresh('d/new.dump', c), old('d/a.dump', c), old('d/b.dump', c)]
+            : [fresh('w/new.dump', c), old('w/a.dump', c)],
+      );
+      mockRestoreRepository.findByStatus.mockResolvedValue([]);
+      mockBackupRepository.findByFileKeys.mockResolvedValue([]);
+      const progress: Array<[number, number]> = [];
+
+      const results = await service.runRetentionForConnection('app-db', (done, total) =>
+        progress.push([done, total]),
+      );
+
+      expect(progress).toEqual([
+        [0, 3],
+        [2, 3],
+        [3, 3],
+      ]);
+      expect(results.map((r) => r.deleted)).toEqual([2, 1]);
     });
 
     it('does not expose a job that belongs to another connection', async () => {

@@ -5,8 +5,10 @@ import {
   RETENTION_QUEUE_NAME,
   RETENTION_JOB_NAME,
   RETENTION_RUN_JOB_NAME,
+  retentionRunSseId,
 } from './maintenance.constants';
 import { MaintenanceService } from './maintenance.service';
+import { SseService } from '../../shared/sse/sse.service';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
 import {
   RetentionPolicy,
@@ -32,6 +34,7 @@ export class RetentionProcessor extends WorkerHost {
 
   constructor(
     private readonly maintenanceService: MaintenanceService,
+    private readonly sseService: SseService,
     @Optional()
     private readonly notificationsService?: NotificationsService,
   ) {
@@ -43,7 +46,7 @@ export class RetentionProcessor extends WorkerHost {
   ): Promise<CleanupResult | RetentionRunItem[] | undefined> {
     if (job.name === RETENTION_RUN_JOB_NAME) {
       this.logger.log(`Processing retention run ${job.id} for "${job.data.connectionSlug}"`);
-      return this.maintenanceService.runRetentionForConnection(job.data.connectionSlug);
+      return this.runConnectionRetention(job as Job<RetentionRunJobPayload>);
     }
     const data = job.data as RetentionJobPayload;
     this.logger.log(
@@ -57,6 +60,39 @@ export class RetentionProcessor extends WorkerHost {
       );
     }
     return undefined;
+  }
+
+  /** Runs the connection retention and streams progress and the outcome over SSE. */
+  private async runConnectionRetention(
+    job: Job<RetentionRunJobPayload>,
+  ): Promise<RetentionRunItem[]> {
+    const sseId = retentionRunSseId(String(job.id), job.timestamp);
+    try {
+      const result = await this.maintenanceService.runRetentionForConnection(
+        job.data.connectionSlug,
+        (processed, total) =>
+          this.sseService.emit(sseId, {
+            type: 'progress',
+            payload: {
+              percent: total === 0 ? 100 : Math.round((processed / total) * 100),
+              processed,
+              total,
+            },
+          }),
+      );
+      this.sseService.emit(sseId, {
+        type: 'completed',
+        payload: { jobId: String(job.id), completedAt: new Date(), result },
+      });
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.sseService.emit(sseId, {
+        type: 'failed',
+        payload: { jobId: String(job.id), error: message },
+      });
+      throw error;
+    }
   }
 
   @OnWorkerEvent('failed')

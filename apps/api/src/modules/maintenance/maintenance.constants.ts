@@ -6,3 +6,11 @@ export const RETENTION_RUN_JOB_NAME = 'execute-connection-retention-run';
 /** Deterministic id: at most one run job per connection. BullMQ ids cannot contain ':'. */
 export const retentionRunJobId = (connectionSlug: string): string =>
   `retention-run-${connectionSlug}`;
+
+/**
+ * SSE stream id of one run. The BullMQ job id is reused by every run of a
+ * connection, so the job timestamp keeps a new run from replaying the history
+ * of the previous one.
+ */
+export const retentionRunSseId = (jobId: string, jobTimestamp: number): string =>
+  `${jobId}-${jobTimestamp}`;

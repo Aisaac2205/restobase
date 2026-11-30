@@ -12,6 +12,9 @@ export type SseEvent =
 
 export interface SseProgressPayload {
   percent: number;
+  /** Optional work counters for jobs that measure items (e.g. retention: dumps deleted of total). */
+  processed?: number;
+  total?: number;
 }
 
 export interface SseLogPayload {
@@ -22,6 +25,8 @@ export interface SseLogPayload {
 export interface SseCompletedPayload {
   jobId: string;
   completedAt: Date;
+  /** Optional outcome of the job, for jobs whose client needs more than "done" (e.g. retention). */
+  result?: unknown;
 }
 
 export interface SseFailedPayload {

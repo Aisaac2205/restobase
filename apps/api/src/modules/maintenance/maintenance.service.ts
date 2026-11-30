@@ -9,11 +9,13 @@ import {
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
+import { Observable } from 'rxjs';
+import { Job, Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
 import { R2Service } from '../backup/r2.service';
+import { SseEvent, SseService } from '../../shared/sse/sse.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
 import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
@@ -57,6 +59,7 @@ import {
   RETENTION_QUEUE_NAME,
   RETENTION_RUN_JOB_NAME,
   retentionRunJobId,
+  retentionRunSseId,
 } from './maintenance.constants';
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -64,6 +67,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MANUAL_SWEEP_LOCK_ID = 778_716_811;
 /** How long a finished run job stays readable for status polling. */
 const RUN_JOB_RETENTION_SECONDS = 3600;
+/** Dumps deleted per round: bounds each R2 request and sets the progress granularity. */
+const PRUNE_CHUNK_SIZE = 500;
 
 @Injectable()
 export class MaintenanceService {
@@ -81,6 +86,7 @@ export class MaintenanceService {
     private readonly retentionPolicyRepo: Repository<ConnectionRetentionPolicyEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly sseService: SseService,
     @Optional()
     @InjectQueue(RETENTION_QUEUE_NAME)
     private readonly retentionQueue?: Queue,
@@ -364,18 +370,38 @@ export class MaintenanceService {
     return items;
   }
 
+  /**
+   * Runs the saved retention of every configured category. `onProgress`
+   * reports dumps handled so far of the total to delete (first call is 0/total).
+   */
   async runRetentionForConnection(
     connectionSlug: string,
+    onProgress?: (processed: number, total: number) => void,
   ): Promise<RetentionRunItem[]> {
     const policies = await this.getRetentionPolicies(connectionSlug);
-    const results: RetentionRunItem[] = [];
 
+    // Plan every category first so the total is known before deleting anything.
+    const plan: { category: BackupCategory; items: EnrichedR2Object[] }[] = [];
     for (const policy of policies) {
       if (policy.retentionDays == null) continue;
-      const dto: RetentionPolicy = { maxAgeDays: policy.retentionDays };
-      const result = await this.prune(connectionSlug, policy.category, dto);
+      const { items } = await this.computeDryRun(connectionSlug, policy.category, {
+        maxAgeDays: policy.retentionDays,
+      });
+      plan.push({ category: policy.category, items });
+    }
+
+    const total = plan.reduce((sum, entry) => sum + entry.items.length, 0);
+    let processed = 0;
+    onProgress?.(0, total);
+
+    const results: RetentionRunItem[] = [];
+    for (const { category, items } of plan) {
+      const result = await this.deleteItems(items, (count) => {
+        processed += count;
+        onProgress?.(processed, total);
+      });
       results.push({
-        category: policy.category,
+        category,
         deleted: result.deleted,
         freedMb: result.freedMb,
         errors: result.errors.length,
@@ -414,22 +440,25 @@ export class MaintenanceService {
         removeOnFail: { age: RUN_JOB_RETENTION_SECONDS },
       },
     );
+    // Known to the stream before the worker picks it up, so a subscriber waits.
+    this.sseService.register(retentionRunSseId(jobId, job.timestamp));
     return { jobId: job.id ?? jobId };
+  }
+
+  /** Live events (progress, completed with result, failed) of a run. */
+  async streamRetentionRun(
+    connectionSlug: string,
+    jobId: string,
+  ): Promise<Observable<SseEvent>> {
+    const job = await this.findRunJob(connectionSlug, jobId);
+    return this.sseService.subscribe(retentionRunSseId(jobId, job.timestamp));
   }
 
   async getRetentionRunStatus(
     connectionSlug: string,
     jobId: string,
   ): Promise<RetentionRunStatus> {
-    const queue = this.requireRetentionQueue();
-    const job = await queue.getJob(jobId);
-    if (
-      !job ||
-      job.name === RETENTION_JOB_NAME ||
-      (job.data as { connectionSlug?: string })?.connectionSlug !== connectionSlug
-    ) {
-      throw new NotFoundException(`Retention run "${jobId}" not found`);
-    }
+    const job = await this.findRunJob(connectionSlug, jobId);
 
     const rawState = await job.getState();
     const state: RetentionRunState =
@@ -444,6 +473,18 @@ export class MaintenanceService {
       return { jobId, state, error: job.failedReason };
     }
     return { jobId, state };
+  }
+
+  private async findRunJob(connectionSlug: string, jobId: string): Promise<Job> {
+    const job = await this.requireRetentionQueue().getJob(jobId);
+    if (
+      !job ||
+      job.name === RETENTION_JOB_NAME ||
+      (job.data as { connectionSlug?: string })?.connectionSlug !== connectionSlug
+    ) {
+      throw new NotFoundException(`Retention run "${jobId}" not found`);
+    }
+    return job;
   }
 
   private requireRetentionQueue(): Queue {
@@ -649,7 +690,37 @@ export class MaintenanceService {
     policy: RetentionPolicy,
   ): Promise<CleanupResult> {
     const { items } = await this.computeDryRun(connectionSlug, category, policy);
+    return this.deleteItems(items);
+  }
 
+  /**
+   * Deletes the dry-run `items` (already filtered for the protected floor and
+   * in-use dumps) from R2 and the control database, in chunks. `onChunk`
+   * receives how many dumps each chunk handled.
+   */
+  private async deleteItems(
+    items: EnrichedR2Object[],
+    onChunk?: (handled: number) => void,
+  ): Promise<CleanupResult> {
+    const errors: CleanupError[] = [];
+    let deleted = 0;
+    let freedBytes = 0;
+
+    for (let i = 0; i < items.length; i += PRUNE_CHUNK_SIZE) {
+      const chunk = items.slice(i, i + PRUNE_CHUNK_SIZE);
+      const result = await this.deleteChunk(chunk);
+      errors.push(...result.errors);
+      deleted += result.deletedKeys.length;
+      freedBytes += result.freedBytes;
+      onChunk?.(chunk.length);
+    }
+
+    return { deleted, freedMb: this.bytesToMb(freedBytes), errors };
+  }
+
+  private async deleteChunk(
+    items: EnrichedR2Object[],
+  ): Promise<{ deletedKeys: string[]; freedBytes: number; errors: CleanupError[] }> {
     const errors: CleanupError[] = [];
     const successfulKeys: string[] = [];
     let freedBytes = 0;
@@ -683,11 +754,7 @@ export class MaintenanceService {
       await this.backupRepository.deleteByFileKeys(successfulKeys);
     }
 
-    return {
-      deleted: successfulKeys.length,
-      freedMb: this.bytesToMb(freedBytes),
-      errors,
-    };
+    return { deletedKeys: successfulKeys, freedBytes, errors };
   }
 
   /**

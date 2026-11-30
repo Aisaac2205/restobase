@@ -8,11 +8,18 @@ import {
   Put,
   Query,
   Req,
+  Sse,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { map } from 'rxjs';
+
+interface MessageEvent {
+  data: string | object;
+}
 import { RequirePermission } from '../../common/authorization';
 import { setAuditContext } from '../../common/audit/audit-context';
 import { Environment } from '../../database/enums/environment.enum';
+import { SseEvent } from '../../shared/sse/sse.service';
 import { MaintenanceService } from './maintenance.service';
 import { CleanupParamsDto } from './dto/cleanup-params.dto';
 import { UpdateManualRetentionDto } from './dto/update-manual-retention.dto';
@@ -185,5 +192,16 @@ export class MaintenanceController {
     @Param('jobId') jobId: string,
   ) {
     return this.service.getRetentionRunStatus(connectionSlug, jobId);
+  }
+
+  // Live progress of a run. GET .../run/:jobId stays the source of truth
+  // (page reloads, history that expired from the stream).
+  @Sse('retention/:connectionSlug/run/:jobId/stream')
+  async streamRetentionRun(
+    @Param('connectionSlug') connectionSlug: string,
+    @Param('jobId') jobId: string,
+  ) {
+    const events = await this.service.streamRetentionRun(connectionSlug, jobId);
+    return events.pipe(map((event: SseEvent): MessageEvent => ({ data: event })));
   }
 }
