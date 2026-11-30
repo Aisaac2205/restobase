@@ -161,10 +161,44 @@ describe("RetentionPage", () => {
     expect(screen.getByText("a.dump")).toBeInTheDocument();
     expect(screen.getByText("b.dump")).toBeInTheDocument();
     // The count on the toggle is the deletable total, the same the summary announces.
-    expect(screen.getByRole("button", { name: /Ver candidatos \(3\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Se eliminarán (3)" })).toBeInTheDocument();
     expect(screen.getByText(/3 respaldos/)).toHaveTextContent("1 respaldo protegido");
-    // The server capped the list: say how many are not shown.
-    expect(screen.getByText("y 1 más")).toBeInTheDocument();
+    // The reason sits in the muted metadata line of each candidate.
+    expect(screen.getAllByText(/Supera antigüedad máxima/, { selector: "p" })).toHaveLength(2);
+  });
+
+  it("shows the first 10 candidates and expands to all inline, noting what the server capped", async () => {
+    const candidates = Array.from({ length: 12 }, (_, i) => ({
+      fileKey: `orders/daily/d${String(i).padStart(2, "0")}.dump`,
+      sizeBytes: 1024 * 1024,
+      lastModified: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00Z`,
+      category: "daily",
+      reason: "exceeds_max_age",
+      jobId: null,
+      isProtected: false,
+    }));
+    hookState = {
+      ...baseState,
+      prunable: [{ category: "daily", count: 15, totalSizeMb: 15 }],
+      preview: [
+        { category: "daily", count: 15, totalSizeMb: 15, protectedCount: 0, totalCandidates: 15, candidates },
+      ],
+      totalCount: 15,
+      totalMb: 15,
+      canRun: true,
+    };
+
+    render(makePage());
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
+    expect(screen.queryByText("y 3 más")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Mostrar los 12" }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.getByText("y 3 más")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Mostrar menos" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
   });
 
   describe("retention rule select", () => {

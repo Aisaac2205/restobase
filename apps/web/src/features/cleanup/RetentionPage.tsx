@@ -44,6 +44,9 @@ const PRESET_OPTIONS: { id: PresetId; labelKey: string }[] = [
   { id: "unlimited", labelKey: "retention.preset.unlimited" },
 ];
 
+/** Candidates shown before the user asks for the rest. */
+const CANDIDATES_PREVIEW = 10;
+
 // One grid for every row, at every width: label | keep forever | days.
 const rowGrid = "grid grid-cols-[minmax(0,1fr)_auto_5rem] items-center gap-x-3";
 
@@ -113,6 +116,9 @@ export default function RetentionPage() {
         .sort((a, b) => a.lastModified.localeCompare(b.lastModified)),
     [preview],
   );
+  const visibleCandidates = showCandidates
+    ? shownCandidates
+    : shownCandidates.slice(0, CANDIDATES_PREVIEW);
   const deletableCount = useMemo(
     () => preview.reduce((sum, p) => sum + (p.totalCandidates ?? p.candidates?.length ?? 0), 0),
     [preview],
@@ -151,8 +157,8 @@ export default function RetentionPage() {
         />
       </div>
 
-      {/* Two plain sections split by a divider: no cards inside cards. */}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
+      {/* One column, two plain sections split by a divider: no cards, no dead space. */}
+      <div className="max-w-4xl space-y-8">
         {/* Policy */}
         <section className="space-y-4" aria-labelledby={selectLabelId}>
           <div className="space-y-0.5">
@@ -173,22 +179,36 @@ export default function RetentionPage() {
             </p>
           </div>
 
-          <Select value={selectValue} onValueChange={onSelect} disabled={isLoading || isSaving}>
-            <SelectTrigger aria-labelledby={selectLabelId} className="h-11 sm:h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PRESET_OPTIONS.map((preset) => (
-                <SelectItem key={preset.id} value={preset.id}>
-                  {t(preset.labelKey)}
-                </SelectItem>
-              ))}
-              <SelectItem value="custom">{t("retention.preset.custom")}</SelectItem>
-            </SelectContent>
-          </Select>
+          {/* Policy band: the rule and its save action share a row from sm up. */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Select value={selectValue} onValueChange={onSelect} disabled={isLoading || isSaving}>
+              <SelectTrigger aria-labelledby={selectLabelId} className="sm:w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRESET_OPTIONS.map((preset) => (
+                  <SelectItem key={preset.id} value={preset.id}>
+                    {t(preset.labelKey)}
+                  </SelectItem>
+                ))}
+                <SelectItem value="custom">{t("retention.preset.custom")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={isLoading || isSaving || !isDirty}
+              className="h-11 w-full sm:h-9 sm:w-auto"
+            >
+              {isSaving && (
+                <Loader2 className="mr-1 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              )}
+              {isSaving ? t("retention.saving") : t("retention.savePolicy")}
+            </Button>
+          </div>
 
           {showRows ? (
-            <div className="space-y-2 animate-in fade-in-0 slide-in-from-top-1 duration-150 ease-out motion-reduce:animate-none">
+            <div className="max-w-md space-y-2 animate-in fade-in-0 slide-in-from-top-1 duration-150 ease-out motion-reduce:animate-none">
               <p className="text-xs text-muted-foreground">{t("retention.advanced.hint")}</p>
               <div className="divide-y divide-border/50">
                 <div
@@ -258,21 +278,10 @@ export default function RetentionPage() {
             </div>
           )}
 
-          <Button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={isLoading || isSaving || !isDirty}
-            className="h-11 w-full sm:h-9"
-          >
-            {isSaving && (
-              <Loader2 className="mr-1 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            )}
-            {isSaving ? t("retention.saving") : t("retention.savePolicy")}
-          </Button>
         </section>
 
         {/* Impact */}
-        <section className="space-y-4 border-t border-border/60 pt-8 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
+        <section className="space-y-4 border-t border-border/60 pt-8">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-text-primary">
               {t("retention.impact.title")}
@@ -337,57 +346,51 @@ export default function RetentionPage() {
           </div>
 
           {deletableCount > 0 && (
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowCandidates((prev) => !prev)}
-                aria-expanded={showCandidates}
-                aria-controls="retention-candidates"
-                className="flex min-h-11 items-center gap-1.5 rounded text-[11px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:hidden"
-              >
-                {showCandidates ? (
-                  <EyeOff className="size-3" aria-hidden="true" />
-                ) : (
-                  <Eye className="size-3" aria-hidden="true" />
-                )}
-                {showCandidates
-                  ? t("candidates.hideDetails")
-                  : `${t("candidates.viewDetails")} (${deletableCount})`}
-              </button>
-              <div
-                id="retention-candidates"
-                className={cn(showCandidates ? "block" : "hidden lg:block")}
-              >
-                <ul className="max-h-72 divide-y divide-border/40 overflow-y-auto text-[11px] lg:max-h-[28rem]">
-                  {shownCandidates.map((candidate, idx) => (
-                    <li
-                      key={candidate.fileKey || idx}
-                      className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            <div className="space-y-1">
+              <h3 className="text-xs font-semibold text-text-primary">
+                {t("retention.candidates.title", { count: deletableCount })}
+              </h3>
+              {/* No inner scroll: the page scrolls, so nothing hides under a scrollbar. */}
+              <ul id="retention-candidates" className="divide-y divide-border/40 text-xs">
+                {visibleCandidates.map((candidate, idx) => (
+                  <li key={candidate.fileKey || idx} className="min-w-0 py-2">
+                    <p
+                      className="truncate font-mono text-text-primary"
+                      title={candidate.fileKey}
                     >
-                      <div className="min-w-0">
-                        <p
-                          className="truncate font-mono text-text-primary"
-                          title={candidate.fileKey}
-                        >
-                          {candidate.fileKey.split("/").pop() || candidate.fileKey}
-                        </p>
-                        <p className="text-muted-foreground">
-                          {formatDate(candidate.lastModified)} ·{" "}
-                          {(candidate.sizeBytes / (1024 * 1024)).toFixed(2)} MB
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-muted-foreground">
-                        {t(`reason.${candidate.reason}`, { defaultValue: candidate.reason })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {deletableCount > shownCandidates.length && (
-                  <p className="border-t border-border/40 pt-2 text-[11px] text-muted-foreground">
-                    {t("candidates.more", { count: deletableCount - shownCandidates.length })}
-                  </p>
-                )}
-              </div>
+                      {candidate.fileKey.split("/").pop() || candidate.fileKey}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatDate(candidate.lastModified)} ·{" "}
+                      {(candidate.sizeBytes / (1024 * 1024)).toFixed(2)} MB ·{" "}
+                      {t(`reason.${candidate.reason}`, { defaultValue: candidate.reason })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              {shownCandidates.length > CANDIDATES_PREVIEW && (
+                <button
+                  type="button"
+                  onClick={() => setShowCandidates((prev) => !prev)}
+                  aria-expanded={showCandidates}
+                  aria-controls="retention-candidates"
+                  className="flex min-h-11 items-center gap-1.5 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:min-h-8"
+                >
+                  {showCandidates ? (
+                    <EyeOff className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-3.5" aria-hidden="true" />
+                  )}
+                  {showCandidates
+                    ? t("retention.candidates.showLess")
+                    : t("retention.candidates.showAll", { count: shownCandidates.length })}
+                </button>
+              )}
+              {showCandidates && deletableCount > shownCandidates.length && (
+                <p className="text-xs text-muted-foreground">
+                  {t("candidates.more", { count: deletableCount - shownCandidates.length })}
+                </p>
+              )}
             </div>
           )}
 
