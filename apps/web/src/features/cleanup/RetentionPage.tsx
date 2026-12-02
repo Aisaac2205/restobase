@@ -55,7 +55,7 @@ const inputClass =
 
 /** Retention policy of one connection: edit it, see its impact, run it. */
 export default function RetentionPage() {
-  const { t } = useTranslation("cleanup");
+  const { t, i18n } = useTranslation("cleanup");
   const { slug = "" } = useParams<{ slug: string }>();
   const { data: connections = [] } = useConnections();
   const connection = connections.find((c) => c.slug === slug);
@@ -89,6 +89,7 @@ export default function RetentionPage() {
     setConfirmOpen,
     validationError,
     isLoading,
+    nextSweepAt,
   } = useConnectionRetention(slug);
 
   const [showCandidates, setShowCandidates] = useState(false);
@@ -169,7 +170,14 @@ export default function RetentionPage() {
               {hasSavedPolicy && !isDirty ? (
                 <>
                   <CheckCircle2 className="size-3 shrink-0 text-success" aria-hidden="true" />
-                  {t("retention.policyApplied")}
+                  {nextSweepAt
+                    ? t("retention.policyAppliedAt", {
+                        time: new Date(nextSweepAt).toLocaleTimeString(i18n.language, {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }),
+                      })
+                    : t("retention.policyApplied")}
                 </>
               ) : isDirty ? (
                 t("retention.unsaved")

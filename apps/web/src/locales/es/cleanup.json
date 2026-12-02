@@ -88,6 +88,7 @@
   "retention.advanced.hint": "Define límites específicos para respaldos diarios, semanales o manuales.",
   "retention.configure": "Configurar retención",
   "retention.policyApplied": "Política guardada y activa.",
+  "retention.policyAppliedAt": "Política guardada. Se aplica sola cada día a las {{time}}.",
   "retention.errorLoad": "Error al cargar la política",
   "retention.keepForever": "Sin límite",
   "retention.keepForeverFor": "Sin límite para {{category}}",

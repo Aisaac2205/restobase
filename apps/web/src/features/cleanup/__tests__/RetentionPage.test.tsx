@@ -32,6 +32,7 @@ const baseState = {
   setConfirmOpen: vi.fn(),
   validationError: null,
   isLoading: false,
+  nextSweepAt: null as string | null,
 };
 let hookState = { ...baseState };
 
@@ -122,6 +123,21 @@ describe("RetentionPage", () => {
       "href",
       "/cleanup",
     );
+  });
+
+  it("tells at what local time the saved policy cleans up on its own", () => {
+    const nextSweepAt = "2026-12-03T03:00:00.000Z";
+    hookState = { ...baseState, nextSweepAt };
+    const localTime = new Date(nextSweepAt).toLocaleTimeString("es", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    render(makePage());
+
+    expect(
+      screen.getByText(`Política guardada. Se aplica sola cada día a las ${localTime}.`),
+    ).toBeInTheDocument();
   });
 
   it("does not claim there is nothing to clean nor offer the run while the preview loads", () => {

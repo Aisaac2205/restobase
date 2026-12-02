@@ -7,6 +7,12 @@ import type {
 } from "../types";
 
 export const connectionRetentionApi = {
+  /** When the automatic retention sweep runs next (ISO, UTC). */
+  getSchedule: () =>
+    apiClient
+      .get<{ nextRunAt: string }>("/maintenance/retention/schedule")
+      .then((r) => r.data),
+
   getPolicies: (connectionSlug: string) =>
     apiClient
       .get<ConnectionRetentionPolicy[]>(

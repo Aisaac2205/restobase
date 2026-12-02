@@ -88,6 +88,7 @@
   "retention.advanced.hint": "Define specific limits for daily, weekly, or manual backups.",
   "retention.configure": "Configure retention",
   "retention.policyApplied": "Policy saved and active.",
+  "retention.policyAppliedAt": "Policy saved. It runs on its own every day at {{time}}.",
   "retention.errorLoad": "Error loading policy",
   "retention.keepForever": "No limit",
   "retention.keepForeverFor": "No limit for {{category}}",

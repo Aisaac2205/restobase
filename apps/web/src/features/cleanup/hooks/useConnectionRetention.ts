@@ -138,6 +138,7 @@ function computeActivePreset(rows: RowState[]): RetentionPreset {
 }
 
 export function useConnectionRetention(connectionSlug: string) {
+  const schedule = useRetentionSchedule();
   const { t } = useTranslation("cleanup");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -348,7 +349,17 @@ export function useConnectionRetention(connectionSlug: string) {
     confirmOpen,
     setConfirmOpen,
     validationError,
+    nextSweepAt: schedule.data?.nextRunAt ?? null,
   };
+}
+
+/** Next automatic sweep; it only moves once a day, so it is cached long. */
+function useRetentionSchedule() {
+  return useQuery({
+    queryKey: [...QUERY_KEY, "schedule"],
+    queryFn: connectionRetentionApi.getSchedule,
+    staleTime: 60 * 60_000,
+  });
 }
 
 export function useConnectionRetentionPanel() {
