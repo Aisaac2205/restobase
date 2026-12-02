@@ -176,7 +176,11 @@ export class AuditInterceptor implements NestInterceptor {
         : (parseEnvironment(body['environment']) ??
           parseEnvironment(params['environment']));
 
-    const paramId = typeof params['id'] === 'string' ? params['id'] : undefined;
+    const paramId =
+      (typeof params['id'] === 'string' && params['id']) ||
+      (typeof params['connectionSlug'] === 'string' && params['connectionSlug']) ||
+      (typeof params['connectionId'] === 'string' && params['connectionId']) ||
+      undefined;
     const resourceId = ctx?.resourceId ?? paramId ?? 'unknown';
     const resourceType = context.getClass().name;
     const action = `${request.method} ${request.path}`;
