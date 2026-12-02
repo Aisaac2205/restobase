@@ -67,7 +67,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
       ? `
         <tr>
           <td align="center" style="padding: 28px 24px 0 24px;">
-            <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse: collapse;">
+            <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto; border-collapse: collapse;">
               <tr>
                 <td align="center" class="cta-cell" style="border-radius: 8px; background-color: #18181b;">
                   <a href="${escapeHtml(options.ctaUrl)}" target="_blank" rel="noopener noreferrer" class="cta-link" style="display: inline-block; padding: 12px 24px; font-size: 14px; font-weight: 600; line-height: 20px; color: #ffffff; text-decoration: none; border-radius: 8px;">
@@ -164,7 +164,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
           <!-- Brand header -->
           <tr>
             <td align="center" style="padding: 32px 24px 24px 24px;">
-              <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse: collapse;">
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 auto; border-collapse: collapse;">
                 <tr>
                   <td style="vertical-align: middle; padding-right: 10px;">
                     <img src="cid:${RESTOBASE_LOGO_CID}" alt="Restobase" width="28" height="28" style="display: block; width: 28px; height: 28px; border-radius: 6px; background-color: #ffffff; padding: 2px;" />
