@@ -45,6 +45,7 @@ export class MaintenanceController {
     const result = await this.service.runCleanup(dto);
     setAuditContext(req, {
       environment: Environment.PROD,
+      resourceId: dto.connectionSlug ?? 'all',
       metadata: {
         connectionSlug: dto.connectionSlug,
         category: dto.category,
@@ -78,6 +79,7 @@ export class MaintenanceController {
     const result = await this.service.runDbHygiene(dto.olderThanDays);
     setAuditContext(req, {
       environment: Environment.PROD,
+      resourceId: 'db-hygiene',
       metadata: { olderThanDays: dto.olderThanDays, deleted: result.deleted },
     });
     return result;
@@ -95,6 +97,7 @@ export class MaintenanceController {
     const result = await this.service.reconcileRun();
     setAuditContext(req, {
       environment: Environment.PROD,
+      resourceId: 'r2-reconcile',
       metadata: {
         dbRowsDeleted: result.dbRowsDeleted,
         manifestsDeleted: result.manifestsDeleted,
@@ -121,6 +124,7 @@ export class MaintenanceController {
     const result = await this.service.updateManualRetention(dto);
     setAuditContext(req, {
       environment: Environment.PROD,
+      resourceId: 'manual-retention',
       metadata: {
         enabled: result.enabled,
         keepLast: result.keepLast,
@@ -157,6 +161,7 @@ export class MaintenanceController {
     );
     setAuditContext(req, {
       environment: Environment.PROD,
+      resourceId: connectionSlug,
       metadata: {
         connectionSlug,
         policies: result.map((p) => ({
@@ -188,6 +193,7 @@ export class MaintenanceController {
     const result = await this.service.startRetentionRun(connectionSlug);
     setAuditContext(req, {
       environment: Environment.PROD,
+      resourceId: connectionSlug,
       metadata: { connectionSlug, jobId: result.jobId },
     });
     return result;

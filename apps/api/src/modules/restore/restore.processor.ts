@@ -13,7 +13,13 @@ export interface RestoreJobPayload {
   leaseToken: string;
 }
 
-@Processor(RESTORE_QUEUE_NAME, { concurrency: 1 })
+// Longer drain/stalled intervals cut idle Redis commands on pay-per-command
+// plans (e.g. Upstash) without delaying new jobs (BZPOPMIN wakes immediately).
+@Processor(RESTORE_QUEUE_NAME, {
+  concurrency: 1,
+  stalledInterval: 300_000,
+  drainDelay: 30,
+})
 export class RestoreProcessor extends WorkerHost {
   private readonly logger = new Logger(RestoreProcessor.name);
 

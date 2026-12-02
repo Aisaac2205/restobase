@@ -236,4 +236,23 @@ describe('AuditInterceptor', () => {
       firstValueFrom(lenientInterceptor.intercept(buildContext(request), nextHandler)),
     ).resolves.toEqual({ id: 'created' });
   });
+
+  it('falls back to connectionSlug and connectionId route params when id and ctx.resourceId are absent', async () => {
+    const slugRequest = buildRequest({
+      method: 'POST',
+      path: '/maintenance/retention/turboauto-prod/run',
+      params: { connectionSlug: 'turboauto-prod' },
+    });
+    const connIdRequest = buildRequest({
+      method: 'POST',
+      path: '/backups/trigger/conn-uuid-1',
+      params: { connectionId: 'conn-uuid-1' },
+    });
+
+    await firstValueFrom(interceptor.intercept(buildContext(slugRequest), nextHandler));
+    await firstValueFrom(interceptor.intercept(buildContext(connIdRequest), nextHandler));
+
+    expect(saved[0].resourceId).toBe('turboauto-prod');
+    expect(saved[1].resourceId).toBe('conn-uuid-1');
+  });
 });

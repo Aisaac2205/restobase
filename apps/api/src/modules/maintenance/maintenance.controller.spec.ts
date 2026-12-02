@@ -4,6 +4,7 @@ import { of, lastValueFrom } from 'rxjs';
 import { MaintenanceController } from './maintenance.controller';
 import { MaintenanceService } from './maintenance.service';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
+import { getAuditContext } from '../../common/audit/audit-context';
 
 describe('MaintenanceController', () => {
   let controller: MaintenanceController;
@@ -97,6 +98,7 @@ describe('MaintenanceController', () => {
 
     expect(result).toEqual({ deleted: 1, freedMb: 15, errors: [] });
     expect(mockMaintenanceService.runCleanup).toHaveBeenCalledWith(dto);
+    expect(getAuditContext(req)?.resourceId).toBe('db');
   });
 
   it('previewRetentionForConnection simulates the posted policies', async () => {
@@ -125,10 +127,12 @@ describe('MaintenanceController', () => {
   it('runRetentionForConnection enqueues the run and returns the job id', async () => {
     mockMaintenanceService.startRetentionRun.mockResolvedValue({ jobId: 'retention-run-app-db' });
 
-    const result = await controller.runRetentionForConnection('app-db', createMockRequest());
+    const req = createMockRequest();
+    const result = await controller.runRetentionForConnection('app-db', req);
 
     expect(result).toEqual({ jobId: 'retention-run-app-db' });
     expect(mockMaintenanceService.startRetentionRun).toHaveBeenCalledWith('app-db');
+    expect(getAuditContext(req)?.resourceId).toBe('app-db');
   });
 
   it('getRetentionRun returns the job status', async () => {
