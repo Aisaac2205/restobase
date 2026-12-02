@@ -114,7 +114,7 @@ describe("ChangePasswordDialog: password rules", () => {
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Contraseña actualizada correctamente"),
+      expect(toast.success).toHaveBeenCalledWith("Contraseña actualizada"),
     );
     expect(toast.error).not.toHaveBeenCalled();
     await waitFor(() =>

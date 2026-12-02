@@ -125,7 +125,7 @@ describe("BackupsHeatmapCard", () => {
 
       const label = (await screen.findByRole("img")).getAttribute("aria-label");
       expect(label).toBe(
-        "Calendario de respaldos del 30 jul al 27 oct. Respaldos fallidos: 5. Días con fallidos: 2 de 4 con respaldos.",
+        "Calendario de respaldos del 30 jul al 27 oct. Respaldos fallidos: 5. Días con fallos: 2 de 4 con respaldos.",
       );
     });
 
@@ -146,7 +146,7 @@ describe("BackupsHeatmapCard", () => {
       render(<BackupsHeatmapCard />);
 
       expect((await screen.findByRole("img")).getAttribute("aria-label")).toContain(
-        "Respaldos fallidos: 1. Días con fallidos: 1 de 1 con respaldos.",
+        "Respaldos fallidos: 1. Días con fallos: 1 de 1 con respaldos.",
       );
     });
   });
@@ -171,13 +171,13 @@ describe("BackupsHeatmapCard", () => {
       render(<BackupsHeatmapCard />);
 
       const stat = (name: string) => screen.getByText(name).closest("[data-stat]") as HTMLElement;
-      expect(within(stat("Días con fallidos")).getByText("2")).toBeInTheDocument();
-      expect(within(stat("Días con fallidos")).getByText("de 4 días con respaldos")).toBeInTheDocument();
+      expect(within(stat("Días con fallos")).getByText("2")).toBeInTheDocument();
+      expect(within(stat("Días con fallos")).getByText("de 4 días con respaldos")).toBeInTheDocument();
       expect(within(stat("Respaldos fallidos")).getByText("5")).toBeInTheDocument();
       // The 90 day success rate is the KPI's "vs 90d" figure: the summary does not repeat it.
       expect(within(stat("Respaldos fallidos")).queryByText(/tasa de éxito|%/)).not.toBeInTheDocument();
       // The last failure was on the 24th; the 25th, 26th and 27th are clean.
-      expect(within(stat("Sin fallidos desde hace")).getByText("3 días")).toBeInTheDocument();
+      expect(within(stat("Sin fallos desde hace")).getByText("3 días")).toBeInTheDocument();
     });
   });
 
@@ -190,7 +190,7 @@ describe("BackupsHeatmapCard", () => {
 
       const toggle = screen.getByText("Ver los 2 días con fallos");
       await user.click(toggle);
-      const table = screen.getByRole("table", { name: "Días con fallidos" });
+      const table = screen.getByRole("table", { name: "Días con fallos" });
       const rows = within(table).getAllByRole("row").slice(1);
       expect(rows).toHaveLength(2);
       expect(within(rows[0]!).getByText("sáb, 24 oct 2026")).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe("BackupsHeatmapCard", () => {
 
       render(<BackupsHeatmapCard />);
 
-      expect(screen.queryByText(/con fallos/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Ver .* con fallos/)).not.toBeInTheDocument();
     });
 
     it("counts a single day in the singular", () => {

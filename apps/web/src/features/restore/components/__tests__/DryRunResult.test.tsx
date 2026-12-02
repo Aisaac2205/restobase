@@ -157,8 +157,8 @@ describe("DryRunResult: comparison cards on phones", () => {
     const target = within(row).getByText("1.000.000").closest("td") as HTMLElement;
     expect(source).toHaveClass("@max-2xl/table:order-6", "@max-2xl/table:basis-full");
     expect(target).toHaveClass("@max-2xl/table:order-6");
-    expect(within(source).getByText("Origen · PROD")).toHaveAttribute("aria-hidden", "true");
-    expect(within(target).getByText("Destino · QA")).toHaveAttribute("aria-hidden", "true");
+    expect(within(source).getByText("Origen (PROD)")).toHaveAttribute("aria-hidden", "true");
+    expect(within(target).getByText("Destino (QA)")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("shows a new table's status as the card badge", () => {

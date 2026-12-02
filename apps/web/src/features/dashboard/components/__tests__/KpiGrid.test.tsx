@@ -359,11 +359,11 @@ describe("KpiGrid", () => {
       const { onHoverChange } = plot("bar:var(--chart-3)");
 
       act(() => onHoverChange(6));
-      expect(kpi("Backups last 7 days")).toHaveTextContent("Oct 27 · 12 backups");
+      expect(kpi("Backups last 7 days")).toHaveTextContent("Oct 27: 12 backups");
       expect(kpi("Backups last 7 days")).not.toHaveTextContent("in the 7d before");
 
       act(() => onHoverChange(5));
-      expect(kpi("Backups last 7 days")).toHaveTextContent("Oct 26 · 1 backup");
+      expect(kpi("Backups last 7 days")).toHaveTextContent("Oct 26: 1 backup");
 
       act(() => onHoverChange(null));
       expect(kpi("Backups last 7 days")).toHaveTextContent("vs 0 in the 7d before");

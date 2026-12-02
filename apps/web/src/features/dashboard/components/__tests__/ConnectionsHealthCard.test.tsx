@@ -220,7 +220,7 @@ describe("ConnectionsHealthCard", () => {
         "Freshness",
         "Last backup",
         "Next run",
-        "Success · p50 / p95",
+        "Success, p50 / p95",
         "Schedule",
       ]);
     });
@@ -248,9 +248,9 @@ describe("ConnectionsHealthCard", () => {
       expect(within(store!).getAllByRole("cell")[1]).toHaveTextContent("Failed");
       expect(within(store!).getAllByRole("cell")[1]).toHaveTextContent("5 days ago");
       // A failed backup never produced a dump: its duration is a dash, not "0 ms".
-      expect(within(store!).getAllByRole("cell")[1]).toHaveTextContent("5 days ago · —");
+      expect(within(store!).getAllByRole("cell")[1]).toHaveTextContent("5 days ago, —");
       expect(within(shop!).getAllByRole("cell")[1]).toHaveTextContent("Completed");
-      expect(within(shop!).getAllByRole("cell")[1]).toHaveTextContent("2 hours ago · 12.4 s");
+      expect(within(shop!).getAllByRole("cell")[1]).toHaveTextContent("2 hours ago, 12.4 s");
     });
 
     it("shows a dash, never 0 ms, for a failed backup that recorded a zero duration", () => {
@@ -263,7 +263,7 @@ describe("ConnectionsHealthCard", () => {
 
       const cell = within(within(table()).getAllByRole("row")[1]!).getAllByRole("cell")[1]!;
       expect(cell).toHaveTextContent("Failed");
-      expect(cell).toHaveTextContent("3 hours ago · —");
+      expect(cell).toHaveTextContent("3 hours ago, —");
       expect(cell).not.toHaveTextContent("0 ms");
     });
 
@@ -286,9 +286,9 @@ describe("ConnectionsHealthCard", () => {
         .slice(1)
         .map((row) => within(row).getAllByRole("cell")[1]!.textContent);
       // The rows are ordered by name within a freshness: Instant, Missing, Quick.
-      expect(cells[0]).toContain("1 hour ago · —");
-      expect(cells[1]).toContain("1 hour ago · —");
-      expect(cells[2]).toContain("1 hour ago · 400 ms");
+      expect(cells[0]).toContain("1 hour ago, —");
+      expect(cells[1]).toContain("1 hour ago, —");
+      expect(cells[2]).toContain("1 hour ago, 400 ms");
     });
 
     it("lets a long connection name wrap to two lines instead of cutting it, with the full name on hover", () => {
@@ -430,8 +430,8 @@ describe("ConnectionsHealthCard", () => {
       expect(hook.useConnectionsHealth).toHaveBeenLastCalledWith(7);
       expect(screen.getByRole("button", { name: "7d" })).toHaveAttribute("aria-pressed", "true");
       // The pressed control is what shows the window: the column headings do not repeat it.
-      expect(within(screen.getByRole("table")).getAllByRole("columnheader")[4]?.textContent).toBe("Success · p50 / p95");
-      expect(within(screen.getByRole("list", { name: "Connection status" })).getByText("Success · p50 / p95")).toBeInTheDocument();
+      expect(within(screen.getByRole("table")).getAllByRole("columnheader")[4]?.textContent).toBe("Success, p50 / p95");
+      expect(within(screen.getByRole("list", { name: "Connection status" })).getByText("Success, p50 / p95")).toBeInTheDocument();
     });
 
     it("names the control for what it changes", () => {

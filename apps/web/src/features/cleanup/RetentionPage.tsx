@@ -372,8 +372,8 @@ export default function RetentionPage() {
                       {candidate.fileKey.split("/").pop() || candidate.fileKey}
                     </p>
                     <p className="text-muted-foreground">
-                      {formatDate(candidate.lastModified)} ·{" "}
-                      {(candidate.sizeBytes / (1024 * 1024)).toFixed(2)} MB ·{" "}
+                      {formatDate(candidate.lastModified)},{" "}
+                      {(candidate.sizeBytes / (1024 * 1024)).toFixed(2)} MB,{" "}
                       {t(`reason.${candidate.reason}`, { defaultValue: candidate.reason })}
                     </p>
                   </li>

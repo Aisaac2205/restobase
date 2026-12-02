@@ -28,8 +28,8 @@
   "status.failed": "Failed",
   "status.running": "Running",
   "status.pending": "Pending",
-  "error.generic": "Unknown error",
-  "error.unexpected": "Unexpected error",
+  "error.generic": "Something went wrong. Try again.",
+  "error.unexpected": "Something went wrong. Try again.",
   "empty.noResults": "No results",
   "label.showing": "Showing {{start}}-{{end}} of {{total}} {{item}}",
   "label.record": "record",
@@ -65,7 +65,7 @@
   "action.select": "Select",
   "action.removeFilter": "Remove filter {{label}}",
   "toast.downloadStarted": "Download started",
-  "toast.downloadError": "Error generating download link",
+  "toast.downloadError": "Couldn't create the download link. Try again.",
   "aria.restoreBackup": "Restore backup",
   "aria.downloadDump": "Download backup",
   "role.admin": "Administrator",
@@ -77,5 +77,5 @@
   "env.test": "Test",
   "nav.no-access": "No access",
   "permissions.error.title": "We couldn't load your permissions",
-  "permissions.error.description": "Try again. If the problem persists, log out and sign in again."
+  "permissions.error.description": "Try again. If it keeps happening, log out and sign in again."
 }

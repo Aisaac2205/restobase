@@ -579,3 +579,10 @@ select:not([multiple]):active {
   --color-legend-muted-foreground: var(--legend-muted-foreground);
   --color-legend-track: var(--legend-track);
 }
+
+@utility meta-comma-sep {
+  &::before {
+    content: ",";
+    content: "," / "";
+  }
+}

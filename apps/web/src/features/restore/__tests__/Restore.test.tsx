@@ -149,7 +149,7 @@ describe("Restore Feature", () => {
 
     renderWithProviders();
 
-    expect(screen.getByText("La restauración se completó correctamente")).toBeInTheDocument();
+    expect(screen.getByText("Restauración completada")).toBeInTheDocument();
     const backBtn = screen.getByRole("button", { name: "Volver al inicio" });
     expect(backBtn).toBeInTheDocument();
   });
@@ -177,7 +177,7 @@ describe("Restore Feature", () => {
 
     renderWithProviders();
 
-    expect(screen.getByText("Restore completed successfully")).toBeInTheDocument();
+    expect(screen.getByText("Restore completed")).toBeInTheDocument();
     const backBtn = screen.getByRole("button", { name: "Back to home" });
     expect(backBtn).toBeInTheDocument();
   });

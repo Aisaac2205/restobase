@@ -26,7 +26,7 @@
   "changePassword.hide": "Hide password",
   "createUser.trigger": "Add user",
   "createUser.title": "Create user",
-  "createUser.description": "The user will be able to log in with the email address and password defined here.",
+  "createUser.description": "This user can sign in right away with the email and password you set here.",
   "createUser.field.name": "Name",
   "createUser.field.email": "Email address",
   "createUser.field.password": "Password",
@@ -42,7 +42,7 @@
   "deleteUser.title": "Delete user",
   "deleteUser.description": "This action cannot be undone. The user will immediately lose access to the system.",
   "deleteUser.userLabel": "User",
-  "deleteUser.warning": "Active sessions for this user will also be revoked. To preserve the audit log, consider suspending the user account instead.",
+  "deleteUser.warning": "Active sessions for this user will be revoked right away. To keep the audit trail intact, consider suspending the account instead.",
   "deleteUser.button.cancel": "Cancel",
   "deleteUser.button.confirm": "Delete user",
   "deleteUser.button.confirming": "Deleting user…",
@@ -57,9 +57,9 @@
   "common.button.cancel": "Cancel",
   "common.button.save": "Save changes",
   "common.button.saving": "Saving changes…",
-  "toast.passwordChanged": "Password updated successfully",
-  "toast.userCreated": "User created successfully",
+  "toast.passwordChanged": "Password updated",
+  "toast.userCreated": "User created",
   "toast.roleChanged": "Role changed to {{role}}",
-  "toast.userDeleted": "User deleted successfully",
-  "toast.userUpdated": "User updated successfully"
+  "toast.userDeleted": "User deleted",
+  "toast.userUpdated": "User updated"
 }

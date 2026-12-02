@@ -39,9 +39,10 @@ export default function TestConnectionBadge({
   if (result.success) {
     return badge(
       <BadgeDot tone="success" />,
-      `${t("test.connected")} · ${result.latencyMs}ms`,
+      `${t("test.connected")}, ${result.latencyMs}ms`,
       <>
-        {t("test.connected")} · <span className="font-mono">{result.latencyMs}ms</span>
+        {t("test.connected")},{" "}
+        <span className="font-mono">{result.latencyMs}ms</span>
       </>,
     );
   }

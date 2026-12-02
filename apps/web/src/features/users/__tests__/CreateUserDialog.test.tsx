@@ -118,7 +118,7 @@ describe("CreateUserDialog: password rules", () => {
     );
     await user.click(screen.getByRole("button", { name: "Crear usuario" }));
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Usuario creado correctamente"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Usuario creado"));
     expect(toast.error).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByLabelText("Nombre")).not.toBeInTheDocument());
   });

@@ -63,9 +63,9 @@
   "action.apply": "Aplicar",
   "action.search": "Buscar",
   "action.select": "Seleccionar",
-  "action.removeFilter": "Eliminar filtro {{label}}",
+  "action.removeFilter": "Quitar filtro {{label}}",
   "toast.downloadStarted": "Descarga iniciada",
-  "toast.downloadError": "Error al generar el enlace de descarga",
+  "toast.downloadError": "No se pudo generar el enlace de descarga. Inténtalo de nuevo.",
   "aria.restoreBackup": "Restaurar respaldo",
   "aria.downloadDump": "Descargar respaldo",
   "role.admin": "Administrador",
@@ -77,5 +77,5 @@
   "env.test": "Test",
   "nav.no-access": "Sin acceso",
   "permissions.error.title": "No se pudieron cargar tus permisos",
-  "permissions.error.description": "Intenta de nuevo. Si el problema continúa, cierra sesión e ingresa otra vez."
+  "permissions.error.description": "Inténtalo de nuevo. Si el problema continúa, cierra sesión y vuelve a entrar."
 }

@@ -155,7 +155,7 @@ export default function CronjobForm({
                     {connections.map((conn) => {
                       const isDuplicate = (nameCounts[conn.name] ?? 0) > 1;
                       const envSuffix = conn.environment
-                        ? ` · ${conn.environment}`
+                        ? ` (${conn.environment})`
                         : "";
                       let disambiguator = "";
                       if (isDuplicate) {

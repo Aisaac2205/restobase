@@ -52,7 +52,7 @@ export function SeriesKpi({
 
   const point = hovered !== null && series ? series[hovered] : undefined;
   const shownCaption = point
-    ? `${formatDayLabel(point.date, locale)} · ${
+    ? `${formatDayLabel(point.date, locale)}: ${
         point.value === null ? t("kpi.hover.empty") : formatPoint(point.value)
       }`
     : caption;

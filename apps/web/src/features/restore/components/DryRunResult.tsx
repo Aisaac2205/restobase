@@ -207,8 +207,8 @@ export function DryRunResult({
   const sourceEnv = result.sourceConnection?.environment?.toUpperCase();
   const targetEnv = result.targetConnection.environment.toUpperCase();
   // A card names each count: the side and its environment, as the columns do.
-  const sourceLabel = sourceEnv ? `${t("dryRun.sourceLabel")} · ${sourceEnv}` : t("dryRun.sourceLabel");
-  const targetLabel = `${t("dryRun.targetLabel")} · ${targetEnv}`;
+  const sourceLabel = sourceEnv ? `${t("dryRun.sourceLabel")} (${sourceEnv})` : t("dryRun.sourceLabel");
+  const targetLabel = `${t("dryRun.targetLabel")} (${targetEnv})`;
 
   return (
     <div className="space-y-4">
