@@ -56,9 +56,9 @@ export function LastBackupCell({ backup }: { backup: ConnectionLastBackup | null
         <time dateTime={ended} title={formatDateTime(ended)}>
           {formatRelativeTime(ended)}
         </time>
-        {/* One unit: a narrow column breaks before the dot, never inside "2,2 s". */}
-        {" "}
-        <span className="whitespace-nowrap">· {durationOf(backup, locale)}</span>
+        {/* One unit: a narrow column breaks before the duration, never inside "2,2 s". */}
+        {", "}
+        <span className="whitespace-nowrap">{durationOf(backup, locale)}</span>
       </span>
     </div>
   );

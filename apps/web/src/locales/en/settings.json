@@ -6,7 +6,7 @@
   "profile.title": "Profile details",
   "profile.description": "Update your display name and profile photo shown across Restobase.",
   "profile.avatar": "Profile photo",
-  "profile.avatarHint": "Upload a PNG, JPG, WebP, or GIF image (max 256 KB).",
+  "profile.avatarHint": "PNG, JPG, WebP, or GIF up to 256 KB.",
   "profile.uploadPhoto": "Upload photo",
   "profile.removePhoto": "Remove",
   "profile.avatarTooLarge": "Image must be smaller than 256 KB.",
@@ -45,7 +45,7 @@
   "notifications.testAction": "Send test",
   "notifications.testSending": "Sending...",
   "notifications.testSent": "Test email sent to {{email}}",
-  "notifications.testError": "Could not send test email",
+  "notifications.testError": "Couldn't send the test email. Try again.",
   "notifications.deliveryTitle": "Delivery & recipients",
   "notifications.deliveryDescription": "Control whether alerts are active and who receives them.",
   "notifications.enabled": "Enable email notifications",
@@ -69,6 +69,6 @@
   "notifications.rule.highSeverityAudit": "High-severity audit events",
   "notifications.rule.highSeverityAuditHint": "Alert when critical security or configuration events are logged.",
   "notifications.saved": "Notification settings saved",
-  "notifications.saveError": "Could not save notification settings",
-  "notifications.loadError": "Could not load notification settings."
+  "notifications.saveError": "Couldn't save notification settings. Try again.",
+  "notifications.loadError": "Couldn't load notification settings."
 }

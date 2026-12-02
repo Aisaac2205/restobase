@@ -14,7 +14,7 @@
   "empty.description": "Ajusta los filtros o limpia tu búsqueda para ver más registros.",
   "empty.noRecords": "No hay registros de auditoría",
   "filter.user": "Usuario",
-  "filter.userPlaceholder": "nombre.usuario",
+  "filter.userPlaceholder": "Ej. ana.garcia",
   "filter.environment": "Entorno",
   "filter.resource": "Recurso",
   "filter.resourceOptions": {
@@ -42,7 +42,7 @@
   "action.cronjob.created": "Cronjob creado",
   "action.cronjob.updated": "Cronjob actualizado",
   "action.cronjob.deleted": "Cronjob eliminado",
-  "action.cronjob.toggled": "Cronjob cambiado",
+  "action.cronjob.toggled": "Estado de cronjob cambiado",
   "detail": {
     "linkLabel": "Ver detalle del registro {{id}}",
     "actor": "Actor",

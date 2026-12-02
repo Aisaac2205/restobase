@@ -56,10 +56,7 @@ export default function CronjobsTable({
                 <ConnectionLabel id={cronjob.connectionId} name={cronjob.connectionName} />
               </EngineName>
               {env ? (
-                <span className="shrink-0">
-                  <span aria-hidden="true">· </span>
-                  {formatEnvironment(env)}
-                </span>
+                <span className="shrink-0">({formatEnvironment(env)})</span>
               ) : null}
             </div>
           </div>

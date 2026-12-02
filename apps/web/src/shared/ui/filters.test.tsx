@@ -62,7 +62,7 @@ describe('Filters', () => {
     );
 
     // Find the remove button on the chip and click it
-    const removeBtn = screen.getByLabelText(/Eliminar filtro/);
+    const removeBtn = screen.getByLabelText(/Quitar filtro/);
     fireEvent.click(removeBtn);
 
     expect(onChange).toHaveBeenCalled();

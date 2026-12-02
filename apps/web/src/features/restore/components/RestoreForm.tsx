@@ -185,7 +185,7 @@ export function RestoreForm({
                     )}
                     {backupInfo?.date && <span>{backupInfo.date}</span>}
                     {backupInfo?.fileSizeMb != null && (
-                      <span>· {backupInfo.fileSizeMb.toFixed(1)} MB</span>
+                      <span>{backupInfo.fileSizeMb.toFixed(1)} MB</span>
                     )}
                   </div>
                 </div>

@@ -81,7 +81,7 @@ describe("StorageByConnectionChart", () => {
         screen.getByRole("heading", { level: 2, name: "Almacenamiento por conexión" }),
       ).toBeInTheDocument();
       expect(
-        screen.getByText("Parte de los respaldos almacenados que ocupa cada conexión"),
+        screen.getByText("Espacio que ocupa cada conexión en tus respaldos"),
       ).toBeInTheDocument();
     });
 

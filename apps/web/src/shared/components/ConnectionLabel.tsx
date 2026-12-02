@@ -30,7 +30,7 @@ export function ConnectionLabel({
     return (
       <span
         className={cn("inline-flex min-w-0 items-center", className)}
-        title={`${resolvedName}${resolvedEnv ? ` · ${resolvedEnv}` : ""} (${id})`}
+        title={`${resolvedName}${resolvedEnv ? `, ${resolvedEnv}` : ""} (${id})`}
       >
         <span className="truncate">{resolvedName}</span>
       </span>

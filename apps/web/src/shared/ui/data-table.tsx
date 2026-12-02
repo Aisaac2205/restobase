@@ -269,9 +269,9 @@ const STACKED_ROLE_CLASSES: Record<StackRole, string> = {
 /** Roles holding controls: they sit above the stretched row link. */
 const INTERACTIVE_ROLES: ReadonlySet<StackRole> = new Set(["actions", "footer"]);
 
-/** A middle dot between meta cells that share the second line. */
+/** A comma between meta cells that share the second line, silent to screen readers. */
 const META_SEPARATOR =
-  "@max-2xl/table:before:mr-2 @max-2xl/table:before:text-muted-foreground @max-2xl/table:before:content-['·']";
+  "@max-2xl/table:before:-ml-2 @max-2xl/table:before:mr-1.5 @max-2xl/table:before:text-muted-foreground @max-2xl/table:meta-comma-sep";
 
 /*
  * A loading card has the loaded card's lines: a bar for the title, one for

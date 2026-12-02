@@ -59,8 +59,8 @@ describe("CronjobsTable", () => {
     render(<CronjobsTable {...defaultProps} />);
 
     // Once in the card's meta line and once in the table's second line.
-    expect(screen.getAllByText("Producción")).toHaveLength(2);
-    expect(screen.getAllByText("Desarrollo")).toHaveLength(2);
+    expect(screen.getAllByText(/Producción/)).toHaveLength(2);
+    expect(screen.getAllByText(/Desarrollo/)).toHaveLength(2);
   });
 
   it("renders hyphen for unknown connection", () => {
@@ -246,7 +246,7 @@ describe("CronjobsTable", () => {
     const secondLine = within(nameCell).getByText("Prod DB").closest(".\\@max-2xl\\/table\\:hidden") as HTMLElement;
     expect(secondLine).toHaveClass("text-muted-foreground");
     expect(within(secondLine).getByRole("img", { name: "PostgreSQL" })).toBeInTheDocument();
-    expect(within(secondLine).getByText("Producción")).toBeInTheDocument();
+    expect(within(secondLine).getByText("(Producción)")).toBeInTheDocument();
   });
 
   it("clamps a long name and schedule to two lines, whole in their titles", () => {

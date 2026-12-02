@@ -96,7 +96,7 @@ export function MobileSidebar({
                   {user.name ?? user.email}
                 </div>
                 <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {user.email} · {roleLabel}
+                  {user.email}, {roleLabel}
                 </div>
               </div>
             </div>
