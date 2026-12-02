@@ -12,8 +12,12 @@ export interface ProcessBackupJobData {
   jobId: string;
 }
 
+// Longer drain/stalled intervals cut idle Redis commands on pay-per-command
+// plans (e.g. Upstash) without delaying new jobs (BZPOPMIN wakes immediately).
 @Processor(BACKUP_QUEUE_NAME, {
   concurrency: 2,
+  stalledInterval: 300_000,
+  drainDelay: 30,
 })
 export class BackupProcessor extends WorkerHost {
   private readonly logger = new Logger(BackupProcessor.name);

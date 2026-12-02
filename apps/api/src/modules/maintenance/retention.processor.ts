@@ -28,7 +28,13 @@ export interface RetentionRunJobPayload {
   connectionSlug: string;
 }
 
-@Processor(RETENTION_QUEUE_NAME, { concurrency: 1 })
+// Longer drain/stalled intervals cut idle Redis commands on pay-per-command
+// plans (e.g. Upstash) without delaying new jobs (BZPOPMIN wakes immediately).
+@Processor(RETENTION_QUEUE_NAME, {
+  concurrency: 1,
+  stalledInterval: 300_000,
+  drainDelay: 30,
+})
 export class RetentionProcessor extends WorkerHost {
   private readonly logger = new Logger(RetentionProcessor.name);
 
