@@ -92,6 +92,7 @@ function metadataNameOf(log: AuditLog): string | undefined {
   return (
     (typeof meta.name === "string" && meta.name) ||
     (typeof meta.connectionName === "string" && meta.connectionName) ||
+    (typeof meta.connectionSlug === "string" && meta.connectionSlug) ||
     (typeof meta.targetEmail === "string" && meta.targetEmail) ||
     (typeof meta.targetName === "string" && meta.targetName) ||
     (typeof meta.newEmail === "string" && meta.newEmail) ||
