@@ -504,7 +504,12 @@ export default function RetentionPage() {
             <Button type="button" variant="outline" onClick={() => setConfirmOpen(false)}>
               {t("retention.confirm.cancel")}
             </Button>
-            <Button type="button" variant="destructive" onClick={() => void handleRunCleanup()}>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isRunning}
+              onClick={() => void handleRunCleanup()}
+            >
               {t("retention.confirm.confirm")}
             </Button>
           </DialogFooter>
