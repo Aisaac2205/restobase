@@ -162,7 +162,7 @@ export default function Dumps() {
               <Button
                 onClick={handleOpenConfirm}
                 disabled={isCreatingBackup || !selectedConnectionId}
-                className="shrink-0 max-sm:grow"
+                className="shrink-0 max-sm:grow max-sm:h-11"
               >
                 {isCreatingBackup ? t('action.creating') : t('action.newBackup')}
               </Button>

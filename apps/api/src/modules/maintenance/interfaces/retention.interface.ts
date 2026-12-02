@@ -65,7 +65,10 @@ export interface RetentionPreviewItem {
   totalSizeMb: number;
   totalBytes: number;
   protectedCount: number;
+  /** Deletable dumps only, oldest first, capped to `RETENTION_PREVIEW_CANDIDATE_LIMIT`. */
   candidates: DryRunCandidate[];
+  /** Exact number of deletable dumps; may exceed `candidates.length`. */
+  totalCandidates: number;
 }
 
 /** Result of running retention for one category. */
@@ -74,4 +77,14 @@ export interface RetentionRunItem {
   deleted: number;
   freedMb: number;
   errors: number;
+}
+
+export type RetentionRunState = 'waiting' | 'active' | 'completed' | 'failed';
+
+/** Status of an asynchronous per-connection retention run. */
+export interface RetentionRunStatus {
+  jobId: string;
+  state: RetentionRunState;
+  result?: RetentionRunItem[];
+  error?: string;
 }

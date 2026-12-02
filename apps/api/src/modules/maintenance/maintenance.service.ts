@@ -1,12 +1,21 @@
-import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
+import { Observable } from 'rxjs';
+import { Job, Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
 import { R2Service } from '../backup/r2.service';
+import { SseEvent, SseService } from '../../shared/sse/sse.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
 import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
@@ -27,6 +36,8 @@ import {
   RetentionPolicy,
   RetentionPreviewItem,
   RetentionRunItem,
+  RetentionRunState,
+  RetentionRunStatus,
 } from './interfaces/retention.interface';
 import {
   StorageCategoryUsage,
@@ -43,11 +54,31 @@ import {
   ReconcileResult,
   StaleDbRow,
 } from './interfaces/reconcile.interface';
-import { RETENTION_JOB_NAME, RETENTION_QUEUE_NAME } from './maintenance.constants';
+import {
+  RETENTION_JOB_NAME,
+  RETENTION_PREVIEW_CANDIDATE_LIMIT,
+  RETENTION_QUEUE_NAME,
+  RETENTION_RUN_JOB_NAME,
+  RETENTION_SWEEP_CRON,
+  nextRetentionSweepAt,
+  retentionRunJobId,
+  retentionRunSseId,
+} from './maintenance.constants';
 
 const BYTES_PER_MB = 1024 * 1024;
+
+interface DryRun {
+  candidates: DryRunCandidate[];
+  items: EnrichedR2Object[];
+  protectedCount: number;
+  totalBytes: number;
+}
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MANUAL_SWEEP_LOCK_ID = 778_716_811;
+/** How long a finished run job stays readable for status polling. */
+const RUN_JOB_RETENTION_SECONDS = 3600;
+/** Dumps deleted per round: bounds each R2 request and sets the progress granularity. */
+const PRUNE_CHUNK_SIZE = 500;
 
 @Injectable()
 export class MaintenanceService {
@@ -65,6 +96,8 @@ export class MaintenanceService {
     private readonly retentionPolicyRepo: Repository<ConnectionRetentionPolicyEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly sseService?: SseService,
     @Optional()
     @InjectQueue(RETENTION_QUEUE_NAME)
     private readonly retentionQueue?: Queue,
@@ -103,6 +136,11 @@ export class MaintenanceService {
 
   // --- Global manual-dump retention + daily sweeper -----------------------
 
+  /** When the next automatic retention sweep runs (ISO, UTC). */
+  getRetentionSchedule(): { nextRunAt: string } {
+    return { nextRunAt: nextRetentionSweepAt(new Date()).toISOString() };
+  }
+
   /** Current global manual-dump retention policy (transient default if unset). */
   async getManualRetention(): Promise<ManualRetentionSettingEntity> {
     const existing = await this.manualRetentionRepo.findOne({ where: { id: 1 } });
@@ -133,12 +171,13 @@ export class MaintenanceService {
   }
 
   /**
-   * Daily sweep: applies the manual-dump retention policy of every connection.
+   * Daily sweep: applies every per-connection retention policy (all
+   * categories), so dumps get pruned even when their cronjob did not run.
    * Guarded by a pg advisory lock so only one replica runs it; wrapped so a
    * failure never crashes the process.
    */
-  @Cron(CronExpression.EVERY_DAY_AT_3AM)
-  async sweepManualRetention(): Promise<void> {
+  @Cron(RETENTION_SWEEP_CRON, { timeZone: 'UTC' })
+  async sweepRetention(): Promise<void> {
     try {
       const queryRunner = this.dataSource.createQueryRunner();
       try {
@@ -152,59 +191,36 @@ export class MaintenanceService {
 
         try {
           const connections = await this.connectionsService.findAll(Environment.PROD);
-          const connectionIds = connections.map((c) => c.id);
 
-          const policies = await this.retentionPolicyRepo.find({
-            where: { category: BackupCategory.MANUAL },
-          });
-          const policyByConnectionId = new Map(
-            policies
-              .filter((p) => p.retentionDays != null && connectionIds.includes(p.connectionId))
-              .map((p) => [p.connectionId, p.retentionDays]),
+          const slugById = new Map(connections.map((c) => [c.id, c.slug]));
+          const policies = (await this.retentionPolicyRepo.find()).filter(
+            (p) => p.retentionDays != null && slugById.has(p.connectionId),
           );
 
-          if (policyByConnectionId.size === 0) return;
-
-          let processedCount = 0;
-          for (const connection of connections) {
-            const days = policyByConnectionId.get(connection.id);
-            if (days == null) continue;
-
-            const policy: RetentionPolicy = { maxAgeDays: days };
+          for (const { connectionId, category, retentionDays } of policies) {
+            const connectionSlug = slugById.get(connectionId) as string;
+            const policy: RetentionPolicy = { maxAgeDays: retentionDays as number };
             try {
               if (this.retentionQueue) {
                 await this.retentionQueue.add(
                   RETENTION_JOB_NAME,
-                  { connectionSlug: connection.slug, category: BackupCategory.MANUAL, policy },
+                  { connectionSlug, category, policy },
                   { removeOnComplete: true },
                 );
-                processedCount++;
               } else {
-                const result = await this.applyRetention(
-                  connection.slug,
-                  BackupCategory.MANUAL,
-                  policy,
-                );
-                processedCount++;
+                const result = await this.applyRetention(connectionSlug, category, policy);
                 if (result.deleted > 0) {
                   this.logger.log(
-                    `Manual sweep "${connection.slug}": pruned ${result.deleted} (${result.freedMb} MB)`,
+                    `Retention sweep "${connectionSlug}" (${category}): pruned ${result.deleted} (${result.freedMb} MB)`,
                   );
                 }
               }
             } catch (error) {
               const message = error instanceof Error ? error.message : String(error);
               this.logger.warn(
-                `Manual sweep failed for "${connection.slug}": ${message}`,
+                `Retention sweep failed for "${connectionSlug}" (${category}): ${message}`,
               );
             }
-          }
-
-          if (processedCount > 0) {
-            await this.dataSource.query(
-              `UPDATE connection_retention_policies SET "updatedAt" = NOW() WHERE category = $1`,
-              [BackupCategory.MANUAL],
-            );
           }
         } finally {
           try {
@@ -214,11 +230,11 @@ export class MaintenanceService {
               queryRunner,
             );
             if (!unlockResult?.[0]?.released) {
-              this.logger.error('Manual retention advisory lock release failed');
+              this.logger.error('Retention sweep advisory lock release failed');
             }
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            this.logger.error(`Manual retention advisory lock release failed: ${message}`);
+            this.logger.error(`Retention sweep advisory lock release failed: ${message}`);
           }
         }
       } finally {
@@ -226,7 +242,7 @@ export class MaintenanceService {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(`sweepManualRetention crashed: ${message}`);
+      this.logger.error(`sweepRetention crashed: ${message}`);
     }
   }
 
@@ -307,45 +323,132 @@ export class MaintenanceService {
     return this.getRetentionPolicies(connectionSlug);
   }
 
+  /**
+   * Dry run of the per-connection retention. When `policies` is given it
+   * simulates that (unsaved) configuration; otherwise the saved one.
+   */
   async previewRetentionForConnection(
     connectionSlug: string,
+    postedPolicies?: ConnectionRetentionPolicyInput[],
   ): Promise<RetentionPreviewItem[]> {
-    const policies = await this.getRetentionPolicies(connectionSlug);
-    const items: RetentionPreviewItem[] = [];
+    let policies: ConnectionRetentionPolicyInput[];
+    if (postedPolicies) {
+      const connection = await this.connectionsService.findBySlug(connectionSlug);
+      if (!connection) {
+        throw new BadRequestException(`Connection "${connectionSlug}" not found`);
+      }
+      policies = postedPolicies;
+    } else {
+      policies = await this.getRetentionPolicies(connectionSlug);
+    }
+    const plan = await this.planConnectionRetention(connectionSlug, policies);
 
-    for (const policy of policies) {
-      if (policy.retentionDays == null) continue;
-      const dto: RetentionPolicy = { maxAgeDays: policy.retentionDays };
-      const dryRun = await this.computeDryRun(
-        connectionSlug,
-        policy.category,
-        dto,
-      );
-      items.push({
-        category: policy.category,
+    return plan.map(({ category, dryRun }) => {
+      // Only what a run would delete, oldest first; kept-in-window rows are not candidates.
+      const deletable = dryRun.candidates
+        .filter((candidate) => !candidate.isProtected)
+        .sort((a, b) => a.lastModified.localeCompare(b.lastModified));
+      return {
+        category,
         count: dryRun.items.length,
         totalSizeMb: this.bytesToMb(dryRun.totalBytes),
         totalBytes: dryRun.totalBytes,
         protectedCount: dryRun.protectedCount,
-        candidates: dryRun.candidates,
-      });
-    }
-
-    return items;
+        candidates: deletable.slice(0, RETENTION_PREVIEW_CANDIDATE_LIMIT),
+        totalCandidates: deletable.length,
+      };
+    });
   }
 
+  /**
+   * Dry runs of every configured category of a connection. R2 is listed once
+   * for the whole `<slug>/` prefix and the in-use and job lookups are shared,
+   * instead of one listing and one set of queries per category.
+   */
+  private async planConnectionRetention(
+    connectionSlug: string,
+    policies: ConnectionRetentionPolicyInput[],
+  ): Promise<{ category: BackupCategory; dryRun: DryRun }[]> {
+    const configured = policies.filter((policy) => policy.retentionDays != null);
+    if (configured.length === 0) return [];
+
+    const connection = await this.connectionsService.findBySlug(connectionSlug);
+    if (!connection) {
+      throw new BadRequestException(`Connection "${connectionSlug}" not found`);
+    }
+
+    const objects = await this.r2Service.list(`${connection.slug}/`);
+    const dumpsByCategory = new Map<string, EnrichedR2Object[]>();
+    for (const obj of objects) {
+      if (!obj.key.endsWith('.dump')) continue;
+      const category = obj.key.split('/')[1];
+      const timestamp = (obj.key.split('/').pop() ?? '').replace(/\.dump$/, '');
+      const list = dumpsByCategory.get(category) ?? [];
+      list.push({
+        key: obj.key,
+        size: obj.size,
+        lastModified: obj.lastModified,
+        etag: obj.etag,
+        connectionId: connection.id,
+        connectionSlug: connection.slug,
+        connectionName: connection.name,
+        dbType: connection.dbType,
+        category: category as BackupCategory,
+        timestamp,
+      });
+      dumpsByCategory.set(category, list);
+    }
+    // Newest first, as `listEnrichedDumps` returns them (the floor keeps the newest).
+    for (const list of dumpsByCategory.values()) {
+      list.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+    }
+
+    const wanted = configured.flatMap((policy) => dumpsByCategory.get(policy.category) ?? []);
+    const inUse = await this.getInUseFileKeys();
+    const dbJobs =
+      wanted.length > 0
+        ? await this.backupRepository.findByFileKeys(wanted.map((d) => d.key))
+        : [];
+    const jobByFileKey = new Map(dbJobs.map((j) => [j.fileKey, j.id]));
+
+    return configured.map((policy) => ({
+      category: policy.category,
+      dryRun: this.evaluateDryRun(
+        dumpsByCategory.get(policy.category) ?? [],
+        { maxAgeDays: policy.retentionDays as number },
+        inUse,
+        jobByFileKey,
+      ),
+    }));
+  }
+
+
+  /**
+   * Runs the saved retention of every configured category. `onProgress`
+   * reports dumps handled so far of the total to delete (first call is 0/total).
+   */
   async runRetentionForConnection(
     connectionSlug: string,
+    onProgress?: (processed: number, total: number) => void,
   ): Promise<RetentionRunItem[]> {
     const policies = await this.getRetentionPolicies(connectionSlug);
-    const results: RetentionRunItem[] = [];
 
-    for (const policy of policies) {
-      if (policy.retentionDays == null) continue;
-      const dto: RetentionPolicy = { maxAgeDays: policy.retentionDays };
-      const result = await this.prune(connectionSlug, policy.category, dto);
+    // Plan every category first so the total is known before deleting anything.
+    const planned = await this.planConnectionRetention(connectionSlug, policies);
+    const plan = planned.map(({ category, dryRun }) => ({ category, items: dryRun.items }));
+
+    const total = plan.reduce((sum, entry) => sum + entry.items.length, 0);
+    let processed = 0;
+    onProgress?.(0, total);
+
+    const results: RetentionRunItem[] = [];
+    for (const { category, items } of plan) {
+      const result = await this.deleteItems(items, (count) => {
+        processed += count;
+        onProgress?.(processed, total);
+      });
       results.push({
-        category: policy.category,
+        category,
         deleted: result.deleted,
         freedMb: result.freedMb,
         errors: result.errors.length,
@@ -353,6 +456,92 @@ export class MaintenanceService {
     }
 
     return results;
+  }
+
+  /**
+   * Enqueues the retention run of one connection. The job id is deterministic,
+   * so a request while a run is waiting/active returns that same job instead
+   * of starting a second one. Requires the queue: it never runs inline (the
+   * HTTP request must not outlive the proxy timeout).
+   */
+  async startRetentionRun(connectionSlug: string): Promise<{ jobId: string }> {
+    const queue = this.requireRetentionQueue();
+    const jobId = retentionRunJobId(connectionSlug);
+
+    const existing = await queue.getJob(jobId);
+    if (existing) {
+      const state = await existing.getState();
+      if (state !== 'completed' && state !== 'failed') {
+        return { jobId };
+      }
+      // Finished runs keep their id (for status polling): drop it so a new run can start.
+      await existing.remove();
+    }
+
+    const job = await queue.add(
+      RETENTION_RUN_JOB_NAME,
+      { connectionSlug },
+      {
+        jobId,
+        removeOnComplete: { age: RUN_JOB_RETENTION_SECONDS },
+        removeOnFail: { age: RUN_JOB_RETENTION_SECONDS },
+      },
+    );
+    // Known to the stream before the worker picks it up, so a subscriber waits.
+    this.sseService?.register(retentionRunSseId(jobId, job.timestamp));
+    return { jobId: job.id ?? jobId };
+  }
+
+  /** Live events (progress, completed with result, failed) of a run. */
+  async streamRetentionRun(
+    connectionSlug: string,
+    jobId: string,
+  ): Promise<Observable<SseEvent>> {
+    const job = await this.findRunJob(connectionSlug, jobId);
+    if (!this.sseService) {
+      throw new ServiceUnavailableException('Event stream is unavailable');
+    }
+    return this.sseService.subscribe(retentionRunSseId(jobId, job.timestamp));
+  }
+
+  async getRetentionRunStatus(
+    connectionSlug: string,
+    jobId: string,
+  ): Promise<RetentionRunStatus> {
+    const job = await this.findRunJob(connectionSlug, jobId);
+
+    const rawState = await job.getState();
+    const state: RetentionRunState =
+      rawState === 'completed' || rawState === 'failed' || rawState === 'active'
+        ? rawState
+        : 'waiting';
+
+    if (state === 'completed') {
+      return { jobId, state, result: job.returnvalue as RetentionRunItem[] };
+    }
+    if (state === 'failed') {
+      return { jobId, state, error: job.failedReason };
+    }
+    return { jobId, state };
+  }
+
+  private async findRunJob(connectionSlug: string, jobId: string): Promise<Job> {
+    const job = await this.requireRetentionQueue().getJob(jobId);
+    if (
+      !job ||
+      job.name === RETENTION_JOB_NAME ||
+      (job.data as { connectionSlug?: string })?.connectionSlug !== connectionSlug
+    ) {
+      throw new NotFoundException(`Retention run "${jobId}" not found`);
+    }
+    return job;
+  }
+
+  private requireRetentionQueue(): Queue {
+    if (!this.retentionQueue) {
+      throw new ServiceUnavailableException('Retention queue is unavailable');
+    }
+    return this.retentionQueue;
   }
 
   // --- Storage overview ---------------------------------------------------
@@ -551,35 +740,60 @@ export class MaintenanceService {
     policy: RetentionPolicy,
   ): Promise<CleanupResult> {
     const { items } = await this.computeDryRun(connectionSlug, category, policy);
+    return this.deleteItems(items);
+  }
 
+  /**
+   * Deletes the dry-run `items` (already filtered for the protected floor and
+   * in-use dumps) from R2 and the control database, in chunks. `onChunk`
+   * receives how many dumps each chunk handled.
+   */
+  private async deleteItems(
+    items: EnrichedR2Object[],
+    onChunk?: (handled: number) => void,
+  ): Promise<CleanupResult> {
+    const errors: CleanupError[] = [];
+    let deleted = 0;
+    let freedBytes = 0;
+
+    for (let i = 0; i < items.length; i += PRUNE_CHUNK_SIZE) {
+      const chunk = items.slice(i, i + PRUNE_CHUNK_SIZE);
+      const result = await this.deleteChunk(chunk);
+      errors.push(...result.errors);
+      deleted += result.deletedKeys.length;
+      freedBytes += result.freedBytes;
+      onChunk?.(chunk.length);
+    }
+
+    return { deleted, freedMb: this.bytesToMb(freedBytes), errors };
+  }
+
+  private async deleteChunk(
+    items: EnrichedR2Object[],
+  ): Promise<{ deletedKeys: string[]; freedBytes: number; errors: CleanupError[] }> {
     const errors: CleanupError[] = [];
     const successfulKeys: string[] = [];
     let freedBytes = 0;
 
-    // Stage 1: Coordinated physical deletion in remote object storage (Cloudflare R2)
-    for (const item of items) {
-      let dumpDeleted = false;
-      try {
-        await this.r2Service.delete(item.key);
-        dumpDeleted = true;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key: item.key, message });
-        continue;
-      }
+    // Stage 1: physical deletion in R2 with DeleteObjects batches. Dumps go
+    // first; a manifest is only removed for a dump that is really gone, so a
+    // failed dump never loses its manifest.
+    const dumpResult = await this.r2Service.deleteMany(items.map((item) => item.key));
+    errors.push(...dumpResult.errors);
+    const deletedDumps = new Set(dumpResult.deleted);
+    const goneItems = items.filter((item) => deletedDumps.has(item.key));
 
-      const manifestKey = item.key.replace(/\.dump$/, '.manifest.json');
-      let manifestDeleted = false;
-      try {
-        await this.r2Service.delete(manifestKey);
-        manifestDeleted = true;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key: manifestKey, message });
-      }
+    const manifestKeyOf = (key: string) => key.replace(/\.dump$/, '.manifest.json');
+    const manifestResult =
+      goneItems.length > 0
+        ? await this.r2Service.deleteMany(goneItems.map((item) => manifestKeyOf(item.key)))
+        : { deleted: [] as string[], errors: [] as CleanupError[] };
+    errors.push(...manifestResult.errors);
+    const deletedManifests = new Set(manifestResult.deleted);
 
-      // Both remote files must be confirmed deleted before database record purge
-      if (dumpDeleted && manifestDeleted) {
+    // Both remote files must be confirmed deleted before database record purge
+    for (const item of goneItems) {
+      if (deletedManifests.has(manifestKeyOf(item.key))) {
         successfulKeys.push(item.key);
         freedBytes += item.size;
       }
@@ -590,11 +804,7 @@ export class MaintenanceService {
       await this.backupRepository.deleteByFileKeys(successfulKeys);
     }
 
-    return {
-      deleted: successfulKeys.length,
-      freedMb: this.bytesToMb(freedBytes),
-      errors,
-    };
+    return { deletedKeys: successfulKeys, freedBytes, errors };
   }
 
   /**
@@ -605,12 +815,7 @@ export class MaintenanceService {
     connectionSlug: string,
     category: BackupCategory,
     policy: RetentionPolicy,
-  ): Promise<{
-    candidates: DryRunCandidate[];
-    items: EnrichedR2Object[];
-    protectedCount: number;
-    totalBytes: number;
-  }> {
+  ): Promise<DryRun> {
     const dumps = await this.backupService.listEnrichedDumps(connectionSlug, category);
     if (dumps.length === 0) {
       return { candidates: [], items: [], protectedCount: 0, totalBytes: 0 };
@@ -619,6 +824,23 @@ export class MaintenanceService {
     const inUse = await this.getInUseFileKeys();
     const dbJobs = await this.backupRepository.findByFileKeys(dumps.map((d) => d.key));
     const jobByFileKey = new Map(dbJobs.map((j) => [j.fileKey, j.id]));
+
+    return this.evaluateDryRun(dumps, policy, inUse, jobByFileKey);
+  }
+
+  /**
+   * Applies a policy to the dumps of one category (newest first). Owns the
+   * protected-floor and in-use rules, shared by every caller.
+   */
+  private evaluateDryRun(
+    dumps: EnrichedR2Object[],
+    policy: RetentionPolicy,
+    inUse: Set<string>,
+    jobByFileKey: Map<string | null, string>,
+  ): DryRun {
+    if (dumps.length === 0) {
+      return { candidates: [], items: [], protectedCount: 0, totalBytes: 0 };
+    }
 
     const protectedFloor = Math.max(policy.keepLast ?? 0, 1);
     const cutoff =

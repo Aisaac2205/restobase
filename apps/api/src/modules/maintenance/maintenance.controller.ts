@@ -2,20 +2,31 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Post,
   Put,
   Query,
   Req,
+  Sse,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { map } from 'rxjs';
+
+interface MessageEvent {
+  data: string | object;
+}
 import { RequirePermission } from '../../common/authorization';
 import { setAuditContext } from '../../common/audit/audit-context';
 import { Environment } from '../../database/enums/environment.enum';
+import { SseEvent } from '../../shared/sse/sse.service';
 import { MaintenanceService } from './maintenance.service';
 import { CleanupParamsDto } from './dto/cleanup-params.dto';
 import { UpdateManualRetentionDto } from './dto/update-manual-retention.dto';
-import { UpdateConnectionRetentionDto } from './dto/update-connection-retention.dto';
+import {
+  PreviewConnectionRetentionDto,
+  UpdateConnectionRetentionDto,
+} from './dto/update-connection-retention.dto';
 import { DbHygieneQueryDto } from './dto/db-hygiene.query.dto';
 
 @Controller('maintenance')
@@ -120,6 +131,13 @@ export class MaintenanceController {
     return result;
   }
 
+  // When the automatic retention sweep runs next. Declared before the
+  // `:connectionSlug` routes so "schedule" is not read as a slug.
+  @Get('retention/schedule')
+  getRetentionSchedule() {
+    return this.service.getRetentionSchedule();
+  }
+
   // --- Per-connection retention policy ------------------------------------
 
   @Get('retention/:connectionSlug')
@@ -150,31 +168,47 @@ export class MaintenanceController {
     return result;
   }
 
-  @Get('retention/:connectionSlug/preview')
+  // Dry run of the configuration on screen (posted, not necessarily saved).
+  @Post('retention/:connectionSlug/preview')
+  @HttpCode(200)
   previewRetentionForConnection(
     @Param('connectionSlug') connectionSlug: string,
+    @Body() dto: PreviewConnectionRetentionDto,
   ) {
-    return this.service.previewRetentionForConnection(connectionSlug);
+    return this.service.previewRetentionForConnection(connectionSlug, dto.policies);
   }
 
+  // Asynchronous: enqueues the run and answers right away (proxy timeout is 60s).
   @Post('retention/:connectionSlug/run')
+  @HttpCode(202)
   async runRetentionForConnection(
     @Param('connectionSlug') connectionSlug: string,
     @Req() req: Request,
   ) {
-    const result = await this.service.runRetentionForConnection(connectionSlug);
+    const result = await this.service.startRetentionRun(connectionSlug);
     setAuditContext(req, {
       environment: Environment.PROD,
-      metadata: {
-        connectionSlug,
-        results: result.map((r) => ({
-          category: r.category,
-          deleted: r.deleted,
-          freedMb: r.freedMb,
-          errors: r.errors,
-        })),
-      },
+      metadata: { connectionSlug, jobId: result.jobId },
     });
     return result;
+  }
+
+  @Get('retention/:connectionSlug/run/:jobId')
+  getRetentionRun(
+    @Param('connectionSlug') connectionSlug: string,
+    @Param('jobId') jobId: string,
+  ) {
+    return this.service.getRetentionRunStatus(connectionSlug, jobId);
+  }
+
+  // Live progress of a run. GET .../run/:jobId stays the source of truth
+  // (page reloads, history that expired from the stream).
+  @Sse('retention/:connectionSlug/run/:jobId/stream')
+  async streamRetentionRun(
+    @Param('connectionSlug') connectionSlug: string,
+    @Param('jobId') jobId: string,
+  ) {
+    const events = await this.service.streamRetentionRun(connectionSlug, jobId);
+    return events.pipe(map((event: SseEvent): MessageEvent => ({ data: event })));
   }
 }

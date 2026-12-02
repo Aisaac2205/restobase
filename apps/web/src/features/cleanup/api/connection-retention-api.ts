@@ -3,10 +3,16 @@ import type {
   ConnectionRetentionPolicy,
   ConnectionRetentionPolicyInput,
   RetentionPreviewItem,
-  RetentionRunItem,
+  RetentionRunStatus,
 } from "../types";
 
 export const connectionRetentionApi = {
+  /** When the automatic retention sweep runs next (ISO, UTC). */
+  getSchedule: () =>
+    apiClient
+      .get<{ nextRunAt: string }>("/maintenance/retention/schedule")
+      .then((r) => r.data),
+
   getPolicies: (connectionSlug: string) =>
     apiClient
       .get<ConnectionRetentionPolicy[]>(
@@ -25,17 +31,28 @@ export const connectionRetentionApi = {
       )
       .then((r) => r.data),
 
-  getPreview: (connectionSlug: string) =>
+  /** Dry run of the given (possibly unsaved) policies. */
+  getPreview: (
+    connectionSlug: string,
+    policies: ConnectionRetentionPolicyInput[],
+  ) =>
     apiClient
-      .get<RetentionPreviewItem[]>(
+      .post<RetentionPreviewItem[]>(
         `/maintenance/retention/${connectionSlug}/preview`,
+        { policies },
       )
       .then((r) => r.data),
 
-  runCleanup: (connectionSlug: string) =>
+  /** Enqueues the run (202); the result is read from `getRunStatus`. */
+  startRun: (connectionSlug: string) =>
     apiClient
-      .post<RetentionRunItem[]>(
-        `/maintenance/retention/${connectionSlug}/run`,
+      .post<{ jobId: string }>(`/maintenance/retention/${connectionSlug}/run`)
+      .then((r) => r.data),
+
+  getRunStatus: (connectionSlug: string, jobId: string) =>
+    apiClient
+      .get<RetentionRunStatus>(
+        `/maintenance/retention/${connectionSlug}/run/${jobId}`,
       )
       .then((r) => r.data),
 };

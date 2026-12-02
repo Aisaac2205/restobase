@@ -53,7 +53,8 @@ function SelectTrigger({
         "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40",
         "disabled:cursor-not-allowed disabled:opacity-50",
         "data-[placeholder]:text-muted-foreground",
-        "data-[size=default]:h-9 data-[size=sm]:h-8",
+        // 44px touch target on phones, the compact 36px from sm up.
+        "data-[size=default]:h-11 sm:data-[size=default]:h-9 data-[size=sm]:h-8",
         className
       )}
       {...props}
@@ -128,7 +129,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-pointer items-center justify-between rounded-lg py-2 pr-8 pl-2.5 text-sm font-medium outline-hidden select-none transition-colors duration-100",
+        "relative flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg py-2 pr-8 pl-2.5 text-sm font-medium outline-hidden select-none transition-colors duration-100 sm:min-h-0",
         "hover:bg-accent/10 focus:bg-accent/10 focus:text-foreground",
         "data-[state=checked]:font-semibold data-[state=checked]:text-primary",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",

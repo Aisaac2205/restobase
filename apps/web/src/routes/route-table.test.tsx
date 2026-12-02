@@ -39,6 +39,11 @@ vi.mock("../features/auth/LoginPage", async () => {
   return { default: () => createElement("p", null, "Login screen") };
 });
 
+vi.mock("../features/cleanup/RetentionPage", async () => {
+  const { createElement } = await import("react");
+  return { default: () => createElement("p", null, "Retention screen") };
+});
+
 vi.mock("../features/users", async () => {
   const { createElement } = await import("react");
   return { default: () => createElement("p", null, "Users screen") };
@@ -51,6 +56,7 @@ const SCREEN_AT: Record<string, string> = {
   "/": "Dashboard screen",
   "/dumps": "Dumps screen",
   "/cleanup": "Cleanup screen",
+  "/cleanup/retention/orders": "Retention screen",
   "/restore": "Restore screen",
   "/cronjobs": "Cronjobs screen",
   "/connections": "Connections screen",
@@ -145,6 +151,15 @@ describe("route table", () => {
       await screen.findByText(SCREEN_AT[first?.path ?? "/"]);
       expect(router.state.location.pathname).toBe(first?.path);
       expect(screen.queryByText(SCREEN_AT[path])).not.toBeInTheDocument();
+    });
+
+    it("keeps the retention screen behind the cleanup feature", async () => {
+      signInWith(["restore"]);
+
+      const router = renderAt("/cleanup/retention/orders");
+
+      expect(await screen.findByText("Restore screen")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/restore");
     });
 
     it("sends an audit entry to the audit feature's own gate", async () => {

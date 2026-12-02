@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { describe, it, expect, beforeAll, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 
 function renderSelect(valueClassName?: string) {
@@ -31,5 +31,33 @@ describe("SelectValue", () => {
     const value = renderSelect("text-xs");
 
     expect(value).toHaveClass("truncate", "text-xs");
+  });
+});
+
+// jsdom ignores CSS: this pins the touch-target contract the browser renders.
+describe("Select touch targets", () => {
+  // jsdom lacks scrollIntoView, which Radix calls on the selected item when open.
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it("is 44px tall on phones and compact from sm up, and its items keep a 44px minimum on phones", async () => {
+    render(
+      <Select value="a" open onValueChange={() => {}}>
+        <SelectTrigger aria-label="Pick">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a">A</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+
+    // Open, Radix hides everything outside the list from assistive tech.
+    expect(screen.getByRole("combobox", { hidden: true })).toHaveClass(
+      "data-[size=default]:h-11",
+      "sm:data-[size=default]:h-9",
+    );
+    expect(await screen.findByRole("option", { name: "A" })).toHaveClass("min-h-11", "sm:min-h-0");
   });
 });
