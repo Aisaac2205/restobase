@@ -131,6 +131,13 @@ export class MaintenanceController {
     return result;
   }
 
+  // When the automatic retention sweep runs next. Declared before the
+  // `:connectionSlug` routes so "schedule" is not read as a slug.
+  @Get('retention/schedule')
+  getRetentionSchedule() {
+    return this.service.getRetentionSchedule();
+  }
+
   // --- Per-connection retention policy ------------------------------------
 
   @Get('retention/:connectionSlug')

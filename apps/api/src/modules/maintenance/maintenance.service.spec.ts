@@ -12,7 +12,12 @@ import { ManualRetentionSettingEntity } from '../../database/entities/manual-ret
 import { ConnectionRetentionPolicyEntity } from '../../database/entities/connection-retention-policy.entity';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
 import { JobStatus } from '../../database/enums/job-status.enum';
-import { RETENTION_JOB_NAME, RETENTION_QUEUE_NAME, RETENTION_RUN_JOB_NAME } from './maintenance.constants';
+import {
+  RETENTION_JOB_NAME,
+  RETENTION_QUEUE_NAME,
+  RETENTION_RUN_JOB_NAME,
+  nextRetentionSweepAt,
+} from './maintenance.constants';
 import { SseService } from '../../shared/sse/sse.service';
 import { of } from 'rxjs';
 import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
@@ -803,7 +808,7 @@ describe('MaintenanceService', () => {
       );
     });
 
-    it('enqueues retention tasks during sweepManualRetention when queue is present', async () => {
+    it('enqueues retention tasks during sweepRetention when queue is present', async () => {
       const mockQueryRunner = {
         connect: jest.fn().mockResolvedValue(undefined),
         release: jest.fn().mockResolvedValue(undefined),
@@ -821,7 +826,7 @@ describe('MaintenanceService', () => {
       ]);
       mockRetentionQueue.add.mockResolvedValue({ id: 'sweep-job-1' });
 
-      await service.sweepManualRetention();
+      await service.sweepRetention();
 
       expect(mockRetentionQueue.add).toHaveBeenCalledWith(
         RETENTION_JOB_NAME,
@@ -833,6 +838,45 @@ describe('MaintenanceService', () => {
         { removeOnComplete: true },
       );
       expect(mockQueryRunner.release).toHaveBeenCalled();
+    });
+
+    it('sweeps every category with a retention period, not only manual dumps', async () => {
+      const mockQueryRunner = {
+        connect: jest.fn().mockResolvedValue(undefined),
+        release: jest.fn().mockResolvedValue(undefined),
+      };
+      mockDataSource.createQueryRunner.mockReturnValue(mockQueryRunner);
+      mockDataSource.query.mockResolvedValueOnce([{ acquired: true }]).mockResolvedValue([]);
+      mockConnectionsService.findAll.mockResolvedValue([
+        { id: 'conn-1', slug: 'db-1' },
+        { id: 'conn-2', slug: 'db-2' },
+      ]);
+      mockRetentionPolicyRepo.find.mockResolvedValue([
+        { connectionId: 'conn-1', category: BackupCategory.DAILY, retentionDays: 7 },
+        { connectionId: 'conn-1', category: BackupCategory.HOURLY, retentionDays: null },
+        { connectionId: 'conn-2', category: BackupCategory.WEEKLY, retentionDays: 30 },
+        { connectionId: 'conn-gone', category: BackupCategory.DAILY, retentionDays: 1 },
+      ]);
+      mockRetentionQueue.add.mockResolvedValue({ id: 'sweep-job' });
+
+      await service.sweepRetention();
+
+      const enqueued = mockRetentionQueue.add.mock.calls.map(([, data]) => data);
+      expect(enqueued).toEqual([
+        { connectionSlug: 'db-1', category: BackupCategory.DAILY, policy: { maxAgeDays: 7 } },
+        { connectionSlug: 'db-2', category: BackupCategory.WEEKLY, policy: { maxAgeDays: 30 } },
+      ]);
+    });
+  });
+
+  describe('retention schedule', () => {
+    it('reports the next daily sweep at 03:00 UTC, today or tomorrow', () => {
+      expect(nextRetentionSweepAt(new Date('2026-12-02T02:59:00Z')).toISOString()).toBe(
+        '2026-12-02T03:00:00.000Z',
+      );
+      expect(nextRetentionSweepAt(new Date('2026-12-02T03:00:00Z')).toISOString()).toBe(
+        '2026-12-03T03:00:00.000Z',
+      );
     });
   });
 });

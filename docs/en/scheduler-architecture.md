@@ -61,7 +61,7 @@ Every trigger updates the `CronjobEntity`:
 `@nestjs/schedule`'s `SchedulerRegistry` still ticks independently **in every process** — that part hasn't changed. What changed is that each tick no longer assumes it's the only one running: before doing any work, it takes a Postgres session-level advisory lock scoped to that specific job, and skips the run entirely if another replica already holds it.
 
 - `CronjobsService.executeCronjob()` hashes the cronjob id into a lock id (`stableHash()`) and calls `SELECT pg_try_advisory_lock($1)` on a dedicated `QueryRunner` before touching the job. If the lock isn't acquired, it logs `skipped — lock held by another replica` and returns immediately — no duplicate backup.
-- The same pattern guards `MaintenanceService.sweepManualRetention()` (a fixed lock id, since only one sweep should run cluster-wide) and restore execution ownership in `RestoreExecutionOwnershipService` (locked per target connection, via `pg_try_advisory_lock(hashtextextended($1, 0))`).
+- The same pattern guards `MaintenanceService.sweepRetention()` (the daily 03:00 UTC retention sweep over every category with a retention period; a fixed lock id, since only one sweep should run cluster-wide) and restore execution ownership in `RestoreExecutionOwnershipService` (locked per target connection, via `pg_try_advisory_lock(hashtextextended($1, 0))`).
 - The lock is always released in a `finally` block (`pg_advisory_unlock`), even when the guarded work throws.
 - Lifecycle is covered by a shared test suite, `apps/api/src/modules/scheduler-locks/scheduler-locks.spec.ts`, run against both the cronjob and maintenance call sites to keep the acquire → work → release → error-handling contract consistent wherever the pattern is used.
 
@@ -103,5 +103,5 @@ The public contract (`CronjobsController`, `CronjobsRepository`, `CronjobEntity`
 
 > **Date**: 2026-09-24
 > **Context**: Multi-replica deployment moved from hypothetical to planned; duplicate execution needed a fix before Redis was justified.
-> **Decision**: Add Postgres advisory locks (`pg_try_advisory_lock` / `pg_advisory_unlock`) around scheduled cronjob execution, the manual retention sweep, and restore execution ownership — no new infrastructure, reuses the existing control-plane database.
+> **Decision**: Add Postgres advisory locks (`pg_try_advisory_lock` / `pg_advisory_unlock`) around scheduled cronjob execution, the daily retention sweep, and restore execution ownership — no new infrastructure, reuses the existing control-plane database.
 > **Trigger to revisit**: When queue semantics (retries, delays, worker visibility) are needed, not just duplicate-execution safety — that's still the BullMQ + Redis migration above.

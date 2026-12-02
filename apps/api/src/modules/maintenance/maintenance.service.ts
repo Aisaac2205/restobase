@@ -6,7 +6,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Observable } from 'rxjs';
@@ -59,6 +59,8 @@ import {
   RETENTION_PREVIEW_CANDIDATE_LIMIT,
   RETENTION_QUEUE_NAME,
   RETENTION_RUN_JOB_NAME,
+  RETENTION_SWEEP_CRON,
+  nextRetentionSweepAt,
   retentionRunJobId,
   retentionRunSseId,
 } from './maintenance.constants';
@@ -134,6 +136,11 @@ export class MaintenanceService {
 
   // --- Global manual-dump retention + daily sweeper -----------------------
 
+  /** When the next automatic retention sweep runs (ISO, UTC). */
+  getRetentionSchedule(): { nextRunAt: string } {
+    return { nextRunAt: nextRetentionSweepAt(new Date()).toISOString() };
+  }
+
   /** Current global manual-dump retention policy (transient default if unset). */
   async getManualRetention(): Promise<ManualRetentionSettingEntity> {
     const existing = await this.manualRetentionRepo.findOne({ where: { id: 1 } });
@@ -164,12 +171,13 @@ export class MaintenanceService {
   }
 
   /**
-   * Daily sweep: applies the manual-dump retention policy of every connection.
+   * Daily sweep: applies every per-connection retention policy (all
+   * categories), so dumps get pruned even when their cronjob did not run.
    * Guarded by a pg advisory lock so only one replica runs it; wrapped so a
    * failure never crashes the process.
    */
-  @Cron(CronExpression.EVERY_DAY_AT_3AM)
-  async sweepManualRetention(): Promise<void> {
+  @Cron(RETENTION_SWEEP_CRON, { timeZone: 'UTC' })
+  async sweepRetention(): Promise<void> {
     try {
       const queryRunner = this.dataSource.createQueryRunner();
       try {
@@ -183,59 +191,36 @@ export class MaintenanceService {
 
         try {
           const connections = await this.connectionsService.findAll(Environment.PROD);
-          const connectionIds = connections.map((c) => c.id);
 
-          const policies = await this.retentionPolicyRepo.find({
-            where: { category: BackupCategory.MANUAL },
-          });
-          const policyByConnectionId = new Map(
-            policies
-              .filter((p) => p.retentionDays != null && connectionIds.includes(p.connectionId))
-              .map((p) => [p.connectionId, p.retentionDays]),
+          const slugById = new Map(connections.map((c) => [c.id, c.slug]));
+          const policies = (await this.retentionPolicyRepo.find()).filter(
+            (p) => p.retentionDays != null && slugById.has(p.connectionId),
           );
 
-          if (policyByConnectionId.size === 0) return;
-
-          let processedCount = 0;
-          for (const connection of connections) {
-            const days = policyByConnectionId.get(connection.id);
-            if (days == null) continue;
-
-            const policy: RetentionPolicy = { maxAgeDays: days };
+          for (const { connectionId, category, retentionDays } of policies) {
+            const connectionSlug = slugById.get(connectionId) as string;
+            const policy: RetentionPolicy = { maxAgeDays: retentionDays as number };
             try {
               if (this.retentionQueue) {
                 await this.retentionQueue.add(
                   RETENTION_JOB_NAME,
-                  { connectionSlug: connection.slug, category: BackupCategory.MANUAL, policy },
+                  { connectionSlug, category, policy },
                   { removeOnComplete: true },
                 );
-                processedCount++;
               } else {
-                const result = await this.applyRetention(
-                  connection.slug,
-                  BackupCategory.MANUAL,
-                  policy,
-                );
-                processedCount++;
+                const result = await this.applyRetention(connectionSlug, category, policy);
                 if (result.deleted > 0) {
                   this.logger.log(
-                    `Manual sweep "${connection.slug}": pruned ${result.deleted} (${result.freedMb} MB)`,
+                    `Retention sweep "${connectionSlug}" (${category}): pruned ${result.deleted} (${result.freedMb} MB)`,
                   );
                 }
               }
             } catch (error) {
               const message = error instanceof Error ? error.message : String(error);
               this.logger.warn(
-                `Manual sweep failed for "${connection.slug}": ${message}`,
+                `Retention sweep failed for "${connectionSlug}" (${category}): ${message}`,
               );
             }
-          }
-
-          if (processedCount > 0) {
-            await this.dataSource.query(
-              `UPDATE connection_retention_policies SET "updatedAt" = NOW() WHERE category = $1`,
-              [BackupCategory.MANUAL],
-            );
           }
         } finally {
           try {
@@ -245,11 +230,11 @@ export class MaintenanceService {
               queryRunner,
             );
             if (!unlockResult?.[0]?.released) {
-              this.logger.error('Manual retention advisory lock release failed');
+              this.logger.error('Retention sweep advisory lock release failed');
             }
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            this.logger.error(`Manual retention advisory lock release failed: ${message}`);
+            this.logger.error(`Retention sweep advisory lock release failed: ${message}`);
           }
         }
       } finally {
@@ -257,7 +242,7 @@ export class MaintenanceService {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(`sweepManualRetention crashed: ${message}`);
+      this.logger.error(`sweepRetention crashed: ${message}`);
     }
   }
 

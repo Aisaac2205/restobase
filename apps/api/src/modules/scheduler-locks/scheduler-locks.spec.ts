@@ -92,7 +92,7 @@ async function createMaintenanceHarness(): Promise<LockHarness> {
   const service = module.get(MaintenanceService);
   return {
     name: 'MaintenanceService', lockId: 778716811, connect, release, query, queryRunner,
-    run: () => service.sweepManualRetention(),
+    run: () => service.sweepRetention(),
     prepareSuccess: () => { connections.findAll.mockResolvedValue([]); policies.find.mockResolvedValue([]); },
     prepareWorkFailure: () => connections.findAll.mockRejectedValue(new Error('connection lookup failed')),
     assertSkipped: () => { expect(connections.findAll).not.toHaveBeenCalled(); expect(policies.find).not.toHaveBeenCalled(); },
