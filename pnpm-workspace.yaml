@@ -15,6 +15,7 @@ overrides:
   fast-uri: ^3.1.9
   follow-redirects: ^1.16.1
   browserslist: ^4.28.7
+  cross-spawn: ^7.1.0
   handlebars: ^4.7.10
   js-yaml: ^4.3.2
   multer: ^2.5.0
