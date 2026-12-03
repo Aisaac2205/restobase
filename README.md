@@ -309,6 +309,14 @@ pnpm --filter @restobase/web build
 
 ---
 
+## Contributing & Security
+
+- Contributions are welcome! Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, Conventional Commits and release rules, coding standards, and the pull request checklist.
+- Participation in this repository is governed by our [Code of Conduct](CODE_OF_CONDUCT.md).
+- Found a security vulnerability? Please report it privately following [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+---
+
 ## License
 
 - **Core platform (`apps/api`, `apps/web`, `e2e` and the root workspace)**: licensed under the [Functional Source License 1.1, Apache 2.0 Future License (FSL-1.1-ALv2)](LICENSE.md), a Fair Source license. You can use, modify and self-host it, including inside a company and for client work. You cannot offer it, or a substantially similar product or service, to others as a commercial product or service (such as a hosted SaaS) without permission. Each version becomes available under the Apache License 2.0 two years after its release.

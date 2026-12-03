@@ -1,0 +1,68 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Restobase
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug!
+        **Security issue?** Do NOT open a public issue — please report it privately via [SECURITY.md](../../SECURITY.md).
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps to reproduce the issue.
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Restobase version / image tag
+      description: Release tag (e.g. v1.4.0) or commit SHA.
+      placeholder: "e.g. v1.4.0 or latest"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment method
+      options:
+        - Docker Compose (self-hosted)
+        - Railway
+        - Local development (pnpm dev)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: db-engine
+    attributes:
+      label: Database engine & version (if applicable)
+      placeholder: "e.g. PostgreSQL 16.4, MySQL 8.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Paste relevant logs (redact any credentials, URLs, or secrets first).
+      render: shell
+    validations:
+      required: false

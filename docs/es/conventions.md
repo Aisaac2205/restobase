@@ -42,16 +42,18 @@
 
 ## Commits — Conventional Commits
 
+Consulta [CONTRIBUTING.md](../../CONTRIBUTING.md) para el flujo completo de pull requests y releases.
+
 ### Tipos que disparan release
 
 | Tipo | Bump | Cuándo usarlo |
 |------|------|---------------|
-| `fix:` | patch (0.1.0 → 0.1.1) | Corrección de bug |
+| `fix:` | patch (0.1.0 → 0.1.1) | Corrección de bug, o mejora / endurecimiento visible de funcionalidad existente |
 | `perf:` | patch (0.1.0 → 0.1.1) | Mejora de rendimiento sin cambio de API |
-| `feat:` | minor (0.1.0 → 0.2.0) | Funcionalidad nueva visible para el usuario |
+| `feat:` | minor (0.1.0 → 0.2.0) | **Solo** funcionalidad nueva visible para el usuario |
 | `feat!:` | major (0.1.0 → 1.0.0) | Breaking change |
 
-**El test para `feat:`**: ¿puede el usuario hacer algo que ANTES NO PODÍA? Sí → `feat:`. No (wirear, extraer, migrar, polish) → `refactor:` (sin release).
+**El test para `feat:`**: ¿puede el usuario hacer algo que ANTES NO PODÍA? Sí → `feat:`. Corregir o mejorar algo que ya existía → `fix:` (si debe salir en un patch release), `perf:` (si es mejora de rendimiento) o `refactor:` (limpieza/mejora interna, sin release).
 
 ### Tipos que NO disparan release (uso libre)
 
@@ -115,6 +117,14 @@ Config en dos niveles:
 
 - `apps/api` — agrega `"module": "CommonJS"`, `emitDecoratorMetadata: true`, `experimentalDecorators: true` (requeridos por NestJS).
 - `apps/web` — agrega `"module": "ESNext"`, `"moduleResolution": "bundler"`, `"jsx": "react-jsx"` (Vite bundler mode).
+
+### Estándares de tipado y React
+
+- Mantener `strict: true` limpio en todos los workspaces. Evitar `any`; usar tipos de dominio explícitos, uniones discriminadas y `unknown` con narrowing.
+- Mantener los componentes de React modulares y con responsabilidad única (SRP); extraer lógica con estado o fetching a hooks personalizados (`use*`).
+- Evitar `useEffect` innecesarios para estado derivado o lógica disparada por eventos; calcular valores derivados durante el render.
+- Usar IDs estables de entidad como `key` en listas dinámicas (nunca el índice del arreglo), evitar parpadeos de carga al refetchear (`keepPreviousData` cuando aplique) y mantener sincronizadas las traducciones `en` / `es`.
+- Evitar comentarios innecesarios en el código. Preferir código autoexplicativo y reservar los comentarios únicamente para casos donde sea indispensable explicar el *por qué* (por ejemplo, invariantes de seguridad o restricciones externas). Si se crea funcionalidad nueva o cambia un comportamiento, documentarlo en `docs/en/` y `docs/es/` en lugar de llenar el código de comentarios que luego habrá que mantener.
 
 ---
 

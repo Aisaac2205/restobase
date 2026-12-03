@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/Aisaac2205/restobase/security/advisories/new
+    about: Report security vulnerabilities privately instead of opening a public issue.
+  - name: Documentation
+    url: https://github.com/Aisaac2205/restobase/tree/main/docs
+    about: Browse setup, architecture, operations, and troubleshooting guides (EN & ES).

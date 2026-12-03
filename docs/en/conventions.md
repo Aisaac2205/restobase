@@ -42,16 +42,18 @@
 
 ## Commits — Conventional Commits
 
+See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the full pull request and release workflow.
+
 ### Types that trigger a release
 
 | Type | Bump | When to use it |
 |------|------|----------------|
-| `fix:` | patch (0.1.0 → 0.1.1) | Bug fix |
+| `fix:` | patch (0.1.0 → 0.1.1) | Bug fix, or user-visible improvement / hardening of existing functionality |
 | `perf:` | patch (0.1.0 → 0.1.1) | Performance improvement, no API change |
-| `feat:` | minor (0.1.0 → 0.2.0) | New user-visible functionality |
+| `feat:` | minor (0.1.0 → 0.2.0) | **Only** brand-new user-visible functionality |
 | `feat!:` | major (0.1.0 → 1.0.0) | Breaking change |
 
-**The test for `feat:`**: can the user do something they COULDN'T do before? Yes → `feat:`. No (wiring, extraction, migration, polish) → `refactor:` (no release).
+**The test for `feat:`**: can the user do something they COULDN'T do before? Yes → `feat:`. Fixing or improving an existing feature → `fix:` (if it should ship in a patch release), `perf:` (if it is a performance improvement), or `refactor:` (internal cleanup/polish, no release).
 
 ### Types that do NOT trigger a release (free use)
 
@@ -115,6 +117,14 @@ Two-tier config:
 
 - `apps/api` — adds `"module": "CommonJS"`, `emitDecoratorMetadata: true`, `experimentalDecorators: true` (required by NestJS).
 - `apps/web` — adds `"module": "ESNext"`, `"moduleResolution": "bundler"`, `"jsx": "react-jsx"` (Vite bundler mode).
+
+### Typing & React standards
+
+- Keep `strict: true` clean across all workspaces. Avoid `any`; use explicit domain types, discriminated unions, and `unknown` with type narrowing.
+- Keep React components modular and single-responsibility (SRP); extract stateful and data-fetching logic into custom `use*` hooks.
+- Avoid unnecessary `useEffect` for derived state or event-driven logic; compute derived values during render.
+- Key dynamic lists by stable entity IDs (never array indices), avoid loading flicker on refetches (`keepPreviousData` where appropriate), and keep `en` / `es` i18n locales in sync.
+- Avoid unnecessary inline comments. Prefer clear naming and small functions, and reserve comments only for non-obvious *why*s (e.g., security invariants or external constraints). Document new capabilities or behavior changes in `docs/en/` and `docs/es/` rather than in code comments that must be maintained when the logic evolves.
 
 ---
 

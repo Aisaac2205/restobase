@@ -309,6 +309,14 @@ pnpm --filter @restobase/web build
 
 ---
 
+## Contribuir y seguridad
+
+- ¡Las contribuciones son bienvenidas! Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para la configuración local, reglas de Conventional Commits y releases, estándares de código y checklist de pull requests.
+- La participación en este repositorio se rige por nuestro [Código de conducta](CODE_OF_CONDUCT.md).
+- ¿Encontraste una vulnerabilidad de seguridad? Repórtala en privado siguiendo [SECURITY.md](SECURITY.md) en lugar de abrir un issue público.
+
+---
+
 ## Licencia
 
 - **Plataforma principal (`apps/api`, `apps/web`, `e2e` y el workspace raíz)**: licenciada bajo la [Functional Source License 1.1, Apache 2.0 Future License (FSL-1.1-ALv2)](LICENSE.md), una licencia Fair Source. Puede usarla, modificarla y autoalojarla, incluso dentro de una empresa y en trabajos para clientes. No puede ofrecerla, ni ofrecer un producto o servicio sustancialmente similar, a terceros como producto o servicio comercial (por ejemplo, un SaaS alojado) sin permiso. Cada versión queda disponible bajo la Apache License 2.0 dos años después de su publicación.
