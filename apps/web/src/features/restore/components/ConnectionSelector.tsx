@@ -124,7 +124,7 @@ export function ConnectionSelector({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="p-0" align="start" style={{ width: 'var(--radix-popover-trigger-width)' }}>
-        <Command shouldFilter={false}>
+        <Command>
           <CommandInput placeholder={t("target.search")} />
           <CommandList>
             <CommandEmpty>

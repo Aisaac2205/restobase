@@ -41,3 +41,54 @@ describe("RestoreForm selected backup", () => {
     expect(screen.getByText("Backup")).toBeInTheDocument();
   });
 });
+
+describe("RestoreForm target validity", () => {
+  it("disables simulating once the picked target is incompatible with the dump engine", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    Element.prototype.scrollIntoView ??= () => {};
+
+    const pg = {
+      id: "pg-1",
+      name: "Orders PG",
+      slug: "orders-pg",
+      environment: "dev",
+      dbType: "postgres" as const,
+      host: "localhost",
+      port: 5432,
+      database: "orders",
+      isActive: true,
+    };
+    const props = {
+      sourceBackupId: "job-1",
+      onDryRun: vi.fn(),
+      onRestore: vi.fn(),
+      isLoading: false,
+      connections: [pg],
+      connectionsLoading: false,
+      sourceConnections: [],
+    };
+    const view = render(
+      <MemoryRouter>
+        <RestoreForm {...props} dbType="postgres" />
+      </MemoryRouter>,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByText("Orders PG"));
+    expect(screen.getByRole("button", { name: "Iniciar simulación previa" })).toBeEnabled();
+
+    view.rerender(
+      <MemoryRouter>
+        <RestoreForm {...props} dbType="mysql" />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("button", { name: "Iniciar simulación previa" })).toBeDisabled();
+  });
+});

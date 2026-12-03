@@ -78,12 +78,15 @@ export function RestoreForm({
     return connections.filter((c) => c.dbType === effectiveDbType);
   }, [connections, effectiveDbType]);
 
-  const canSimulate = targetConnectionId !== "" && hasSource;
   const hasConnections = compatibleConnections.length > 0;
   const selectedConnection = useMemo(
     () => compatibleConnections.find((c) => c.id === targetConnectionId),
     [compatibleConnections, targetConnectionId],
   );
+  // The picked id can outlive its compatibility (the dump changed engine), so
+  // validity and the request follow the resolved connection, not the raw id.
+  const resolvedTargetId = selectedConnection?.id ?? "";
+  const canSimulate = resolvedTargetId !== "" && hasSource;
 
   function handleSimulate() {
     if (!hasSource) {
@@ -94,7 +97,7 @@ export function RestoreForm({
     const dto: RestoreDto = {
       sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
       r2Key: selectedR2Dump?.key,
-      targetConnectionId,
+      targetConnectionId: resolvedTargetId,
       isDryRun: true,
     };
     onDryRun(dto);
@@ -105,11 +108,11 @@ export function RestoreForm({
       toast.warning(t("toast.selectDumpRestore"));
       return;
     }
-    if (!targetConnectionId) return;
+    if (!resolvedTargetId) return;
     const dto: RestoreDto = {
       sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
       r2Key: selectedR2Dump?.key,
-      targetConnectionId,
+      targetConnectionId: resolvedTargetId,
       isDryRun: false,
     };
     onRestore(dto);
@@ -257,7 +260,7 @@ export function RestoreForm({
       <div className="sticky bottom-0 -mx-4 mt-4 border-t border-border bg-card px-4 pt-4 sm:-mx-6 sm:px-6">
         <RestoreActions
           canSimulate={canSimulate}
-          canExecute={!!targetConnectionId && hasSource}
+          canExecute={!!resolvedTargetId && hasSource}
           isDryRun={isDryRun}
           isLoading={isLoading}
           onSimulate={handleSimulate}
