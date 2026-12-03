@@ -226,31 +226,55 @@ describe("Connections page: deleting a non-PROD connection", () => {
     vi.restoreAllMocks();
   });
 
-  it("asks with the browser confirmation and deletes without a body", async () => {
+  it("asks in an in-app dialog and deletes without a body once confirmed", async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const mutateAsync = vi.fn().mockResolvedValue(undefined);
     mockConnectionsPage([devConnection], { deleteConnection: deleteMutation(mutateAsync) });
     render(<Connections />);
 
     await user.click(within(await openRowMenu(user, "Orders QA")).getByRole("menuitem", { name: "Eliminar" }));
 
-    expect(confirm).toHaveBeenCalledWith("¿Eliminar esta conexión de forma permanente?");
+    const dialog = await screen.findByRole("alertdialog", { name: "Eliminar conexión" });
+    expect(within(dialog).getByText("¿Eliminar esta conexión de forma permanente?")).toBeInTheDocument();
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Eliminar" }));
+
     expect(mutateAsync).toHaveBeenCalledWith({ id: "conn-2" });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith("Conexión eliminada");
   });
 
-  it("keeps the connection when the confirmation is cancelled", async () => {
+  it("keeps the connection when the dialog is cancelled", async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     const mutateAsync = vi.fn();
     mockConnectionsPage([devConnection], { deleteConnection: deleteMutation(mutateAsync) });
     render(<Connections />);
 
     await user.click(within(await openRowMenu(user, "Orders QA")).getByRole("menuitem", { name: "Eliminar" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
 
     expect(mutateAsync).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("Connections page: editing one connection after another", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("shows the second connection's data, not the first one's", async () => {
+    const user = userEvent.setup();
+    const otherConnection: Connection = { ...devConnection, id: "conn-3", name: "Billing QA", slug: "billing-qa" };
+    mockConnectionsPage([devConnection, otherConnection]);
+    render(<Connections />);
+
+    await user.click(within(await openRowMenu(user, "Orders QA")).getByRole("menuitem", { name: "Editar" }));
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Orders QA");
+
+    await user.click(within(await openRowMenu(user, "Billing QA")).getByRole("menuitem", { name: "Editar" }));
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Billing QA");
   });
 });
 

@@ -21,6 +21,7 @@ import PostgresSQL from "@/shared/assets/PostgresSQL.svg";
 import MySQL from "@/shared/assets/MySQL.svg";
 import { engineLogoClass } from "@/shared/components/EngineIcon";
 import { cn } from "@/shared/lib/cn";
+import { ENGINE_DEFAULTS, isValidPort } from "../lib/engine";
 
 interface ConnectionFormProps {
   connection?: Connection;
@@ -84,7 +85,7 @@ export default function ConnectionForm({
       setValidationError(t("form.validation.testHost"));
       return;
     }
-    if (!formData.port.trim() || isNaN(Number(formData.port))) {
+    if (!isValidPort(formData.port)) {
       setValidationError(t("form.validation.testPort"));
       return;
     }
@@ -126,7 +127,7 @@ export default function ConnectionForm({
       setValidationError(t("form.validation.host"));
       return;
     }
-    if (!formData.port.trim() || isNaN(Number(formData.port))) {
+    if (!isValidPort(formData.port)) {
       setValidationError(t("form.validation.port"));
       return;
     }
@@ -301,7 +302,7 @@ export default function ConnectionForm({
                 name="port"
                 value={formData.port}
                 onChange={handleChange}
-                placeholder="5432"
+                placeholder={ENGINE_DEFAULTS[formData.dbType].port}
                 disabled={isLoading}
               />
             </div>
@@ -341,7 +342,7 @@ export default function ConnectionForm({
                 name="username"
                 value={formData.username}
                 onChange={handleChange}
-                placeholder="postgres"
+                placeholder={ENGINE_DEFAULTS[formData.dbType].username}
                 disabled={isLoading}
               />
             </div>
