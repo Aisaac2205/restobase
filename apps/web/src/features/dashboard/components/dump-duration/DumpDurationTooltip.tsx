@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import { TooltipHeader } from "@/shared/ui/charts/tooltip";
 import { DURATION_SERIES } from "./duration-series";
 import { formatDuration } from "./format-duration";

@@ -2,7 +2,7 @@ import { useId } from "react";
 import { ArrowRight, CircleCheck, History } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/shared/lib/format";
 import { ConnectionLabel } from "@/shared/components/ConnectionLabel";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";

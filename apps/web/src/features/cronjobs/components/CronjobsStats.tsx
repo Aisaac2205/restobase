@@ -3,7 +3,7 @@ import { Stagger, StaggerItem } from "@/shared/ui/motion/Stagger";
 import { Clock, Play, CheckCircle2, Calendar } from "lucide-react";
 import type { Cronjob } from "../types";
 import { useTranslation } from "react-i18next";
-import { nextRunParts } from "@/lib/format";
+import { nextRunParts } from "@/shared/lib/format";
 
 function ValueWithUnit({ value, unit }: { value: string; unit: string }) {
   return (

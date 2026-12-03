@@ -2,7 +2,7 @@ import { StatCard } from "@/shared/ui/stat-card";
 import { Stagger, StaggerItem } from "@/shared/ui/motion/Stagger";
 import { Database, HardDrive, Calendar, Server } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import type { BackupJob } from "../types";
 import { formatSizeMb } from "@/shared/lib/format";
 

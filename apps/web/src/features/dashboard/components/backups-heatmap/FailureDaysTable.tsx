@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import type { DailyBackupPoint } from "../../types";
 import { formatCount } from "../backup-stats";
 import { parseDay } from "../dump-duration/dump-duration-data";

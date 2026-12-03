@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { formatDateTime, formatEnvironment, formatRelativeTime } from "@/lib/format";
+import { formatDateTime, formatEnvironment, formatRelativeTime } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
 import type { JobStatus, RestoreJob } from "../../types";
 import { KpiCard } from "./KpiCard";

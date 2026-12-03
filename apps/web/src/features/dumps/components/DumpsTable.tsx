@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { BackupJob } from "../types";
 import { DumpActions } from "./DumpActions";
 import { formatSize } from "@/shared/lib/format";
-import { formatDateTimeShort as formatDate, formatEnvironment } from "@/lib/format";
+import { formatDateTimeShort as formatDate, formatEnvironment } from "@/shared/lib/format";
 import cloudflareSvg from "@/shared/assets/Cloudflare.svg";
 import { EngineName } from "@/shared/components/EngineIcon";
 import { cn } from "@/shared/lib/cn";

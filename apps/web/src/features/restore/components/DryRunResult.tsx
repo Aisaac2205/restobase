@@ -2,7 +2,7 @@ import type { DryRunResult as DryRunResultType, DryRunConnectionInfo } from "../
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { formatNumber } from "@/lib/format";
+import { formatNumber } from "@/shared/lib/format";
 import postgresSvg from "@/shared/assets/PostgresSQL.svg";
 import mysqlSvg from "@/shared/assets/MySQL.svg";
 import { engineLogoClass } from "@/shared/components/EngineIcon";

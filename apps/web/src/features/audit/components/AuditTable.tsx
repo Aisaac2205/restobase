@@ -12,7 +12,7 @@ import {
   PaginationEllipsis,
 } from "@/shared/ui/pagination";
 import { useTranslation } from "react-i18next";
-import { formatDateTimeShort, formatEnvironment } from "@/lib/format";
+import { formatDateTimeShort, formatEnvironment } from "@/shared/lib/format";
 import {
   Trash2,
   Pencil,

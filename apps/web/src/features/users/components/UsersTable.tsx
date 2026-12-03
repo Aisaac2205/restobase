@@ -4,7 +4,7 @@ import { ClampText, DataTable, type Column } from "@/shared/ui/data-table";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { UserActions } from "./UserActions";
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import type { User } from "../types";
 
 function RoleBadge({ role, t }: { role: User["role"]; t: (key: string) => string }) {

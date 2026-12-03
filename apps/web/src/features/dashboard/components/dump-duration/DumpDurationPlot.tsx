@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { curveMonotoneX } from "@visx/curve";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import { ChartLegendHoverProvider } from "@/shared/ui/charts/chart-legend-hover";
 import { chartCssVars } from "@/shared/ui/charts/chart-context";
 import { Grid } from "@/shared/ui/charts/grid";

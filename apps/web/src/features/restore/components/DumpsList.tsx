@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { EnrichedR2Object } from "@/features/dumps/types";
 import { cn } from "@/shared/lib/cn";
 import { formatSize } from "@/shared/lib/format";
-import { formatDateTimeShort as formatDate } from "@/lib/format";
+import { formatDateTimeShort as formatDate } from "@/shared/lib/format";
 import postgresSvg from "@/shared/assets/PostgresSQL.svg";
 import mysqlSvg from "@/shared/assets/MySQL.svg";
 import { engineLogoClass } from "@/shared/components/EngineIcon";
