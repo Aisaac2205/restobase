@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
 import { Separator } from "@/shared/ui/separator";
-import { formatDateTimeShort, formatEnvironment } from "@/lib/format";
+import { formatDateTimeShort, formatEnvironment } from "@/shared/lib/format";
 import apiClient from "../../shared/lib/api-client";
 import type { AuditLog, AuditOutcome, AuditSeverity } from "./types";
 

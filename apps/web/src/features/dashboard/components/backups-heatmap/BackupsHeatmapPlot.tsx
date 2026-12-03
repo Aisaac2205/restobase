@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import {
   HeatmapCells,
   HeatmapChart,

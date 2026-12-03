@@ -1,6 +1,6 @@
 import type { Cronjob } from "../types";
 import { describeSchedule } from "../lib/schedule";
-import { formatDateTimeShort as formatDate, formatEnvironment } from "@/lib/format";
+import { formatDateTimeShort as formatDate, formatEnvironment } from "@/shared/lib/format";
 import { useTranslation } from "react-i18next";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { Button } from "@/shared/ui/button";

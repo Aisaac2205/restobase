@@ -1,6 +1,6 @@
 import { CircleCheck, CircleX } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { formatDateTime, formatRelativeTime, formatUpcomingTime } from "@/lib/format";
+import { formatDateTime, formatRelativeTime, formatUpcomingTime } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
 import type { ConnectionHealth, ConnectionLastBackup, ConnectionSchedule } from "../../types";
 import { formatRate } from "../backup-stats";

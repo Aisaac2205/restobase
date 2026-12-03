@@ -1,7 +1,7 @@
 import { useId, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { HardDrive, Database, Radio, Clock, SlidersHorizontal } from "lucide-react";
-import { formatDateTimeShort as formatDate } from "@/lib/format";
+import { formatDateTimeShort as formatDate } from "@/shared/lib/format";
 import { useTranslation } from "react-i18next";
 import { StatCard } from "@/shared/ui/stat-card";
 import { Card, CardContent } from "@/shared/ui/card";

@@ -3,7 +3,7 @@ import { Badge } from "@/shared/ui/badge";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { useTranslation } from "react-i18next";
-import { formatDateTimeShort } from "@/lib/format";
+import { formatDateTimeShort } from "@/shared/lib/format";
 import postgresSvg from "@/shared/assets/PostgresSQL.svg";
 import mysqlSvg from "@/shared/assets/MySQL.svg";
 import { engineLogoClass } from "@/shared/components/EngineIcon";

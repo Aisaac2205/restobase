@@ -1,4 +1,4 @@
-import { formatRelativeTime } from "@/lib/format";
+import { formatRelativeTime } from "@/shared/lib/format";
 import { useTranslation } from "react-i18next";
 
 interface AutoRefreshIndicatorProps {

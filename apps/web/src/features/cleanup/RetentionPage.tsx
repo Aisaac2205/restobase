@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { formatDateTimeShort as formatDate } from "@/lib/format";
+import { formatDateTimeShort as formatDate } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import {

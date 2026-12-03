@@ -6,7 +6,7 @@ import { EmptyState } from "@/shared/ui/empty-state";
 import TestConnectionBadge from "./TestConnectionBadge";
 import { EngineName } from "@/shared/components/EngineIcon";
 import { useTranslation } from "react-i18next";
-import { formatEnvironment } from "@/lib/format";
+import { formatEnvironment } from "@/shared/lib/format";
 import { ClipboardList } from "lucide-react";
 
 interface ConnectionsTableProps {

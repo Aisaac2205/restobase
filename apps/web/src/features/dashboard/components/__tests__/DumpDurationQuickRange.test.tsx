@@ -150,8 +150,8 @@ describe("DumpDurationChart quick ranges", () => {
 
     const summary = screen.getByRole("img").getAttribute("aria-label");
     // The whole answer: from 21 to 27 October, with no client side narrowing.
-    expect(summary).toContain("21 de oct de 2026");
-    expect(summary).toContain("27 de oct de 2026");
+    expect(summary).toContain("21 oct 2026");
+    expect(summary).toContain("27 oct 2026");
   });
 
   describe("while there is no chart", () => {

@@ -18,7 +18,7 @@ import { RestoreForm } from "./components/RestoreForm";
 import { DryRunResult } from "./components/DryRunResult";
 import { RestoreHistory } from "./components/RestoreHistory";
 import { ConfirmRestoreDialog } from "./components/ConfirmRestoreDialog";
-import { formatDateTimeShort as formatDate } from "@/lib/format";
+import { formatDateTimeShort as formatDate } from "@/shared/lib/format";
 import { PageHeader } from "@/shared/ui/page-header";
 
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
