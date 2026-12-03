@@ -123,10 +123,9 @@ export default function Restore() {
     setConfirmDialogOpen(true);
   }
 
-  function handleConfirmedRestore(_excludedTables: string[] = []) {
+  function handleConfirmedRestore() {
     if (!currentDto) return;
     setConfirmDialogOpen(false);
-    // TODO: Pass excludedTables to backend when API supports it
     void confirmRestore({ ...currentDto, isDryRun: false });
   }
 

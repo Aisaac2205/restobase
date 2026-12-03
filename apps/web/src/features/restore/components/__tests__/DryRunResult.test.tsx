@@ -117,7 +117,7 @@ describe("DryRunResult: table comparison scroll region", () => {
 describe("DryRunResult: comparison cards on phones", () => {
   // Below 42rem of table room each compared table becomes a card, the same
   // layout as the app's other tables: the name as title with the difference
-  // and the exclude control beside it, then one labelled line per side.
+  // beside it, then one labelled line per side.
   function rowOf(name: string) {
     return screen.getByText(name).closest("tr") as HTMLElement;
   }
@@ -135,18 +135,12 @@ describe("DryRunResult: comparison cards on phones", () => {
     expect(rowOf("users")).toHaveClass("@max-2xl/table:flex", "@max-2xl/table:flex-wrap");
   });
 
-  it("titles each card with the table name, the difference as its badge and the exclude control at the end", () => {
+  it("titles each card with the table name and the difference as its badge", () => {
     renderResult(withManifest);
     const row = rowOf("users");
 
     expect(within(row).getByText("users").closest("td")).toHaveClass("@max-2xl/table:order-1", "@max-2xl/table:flex-1");
     expect(within(row).getByText("+200.000").closest("td")).toHaveClass("@max-2xl/table:order-2");
-    const exclude = within(row).getByRole("button", { name: "Excluir tabla users" });
-    expect(exclude.closest("td")).toHaveClass("@max-2xl/table:order-3");
-    // No row link to sit above, and a raised cell would scroll over the sticky header.
-    expect(exclude.closest("td")).not.toHaveClass("z-10");
-    // A 20 px box with a 44 px tap area in a card.
-    expect(exclude).toHaveClass("relative", "@max-2xl/table:after:absolute", "@max-2xl/table:after:-inset-[13px]");
   });
 
   it("labels the source and target counts with their side and environment", () => {
@@ -167,16 +161,15 @@ describe("DryRunResult: comparison cards on phones", () => {
     expect(screen.getByText("Nueva").closest("td")).toHaveClass("@max-2xl/table:order-2");
   });
 
-  it("keeps excluding tables: the row fades and the footer counts it", async () => {
+  it("confirms the whole restore: there is no per-table exclusion", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     render(<DryRunResult result={withManifest} onConfirm={onConfirm} onCancel={vi.fn()} isLoading={false} />);
 
-    await user.click(screen.getByRole("button", { name: "Excluir tabla users" }));
-
-    expect(rowOf("users")).toHaveClass("opacity-40");
+    expect(screen.queryByRole("button", { name: /Excluir tabla/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Confirmar restauración" }));
-    expect(onConfirm).toHaveBeenCalledWith(["users"]);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onConfirm).toHaveBeenCalledWith();
   });
 });
 

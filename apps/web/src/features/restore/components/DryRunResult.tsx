@@ -6,7 +6,6 @@ import { formatNumber } from "@/shared/lib/format";
 import postgresSvg from "@/shared/assets/PostgresSQL.svg";
 import mysqlSvg from "@/shared/assets/MySQL.svg";
 import { engineLogoClass } from "@/shared/components/EngineIcon";
-import { Check, X } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { StackFieldLabel, stackedTableClasses as stacked } from "@/shared/ui/data-table";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -114,35 +113,9 @@ function TableScrollRegion({ labelledBy, children }: { labelledBy: string; child
   );
 }
 
-/**
- * The exclude control of a compared table: a 20 px box, with a 44 px tap area
- * in a card, where it is the row's only control. The area's inset counts from
- * inside the 1 px border: 18 + 2 x 13 = 44.
- */
-function ExcludeToggle({ name, excluded, onToggle }: { name: string; excluded: boolean; onToggle: () => void }) {
-  const { t } = useTranslation("restore");
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="relative flex h-5 w-5 items-center justify-center rounded border border-border bg-background hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring @max-2xl/table:after:absolute @max-2xl/table:after:-inset-[13px] @max-2xl/table:after:content-['']"
-      aria-label={t("dryRun.excludeAria", { name })}
-    >
-      {excluded ? (
-        <X className="h-3 w-3 text-muted-foreground" />
-      ) : (
-        <Check className="h-3 w-3 text-transparent" />
-      )}
-    </button>
-  );
-}
-
 /*
  * Cells of a compared table, by their place in a card (`stackedTableClasses`).
- * The exclude cell stays unpositioned: there is no row link to sit above, and
- * a raised cell would scroll over the sticky header.
  */
-const EXCLUDE_CELL = cn("px-3 py-2.5", stacked.cell("actions"), "static z-auto");
 const NAME_CELL = cn("px-3 py-2.5 [overflow-wrap:anywhere]", stacked.cell("title"));
 /** The figure is monospaced, not its card label. */
 const COUNT_CELL = cn("px-3 py-2.5 text-right text-xs", stacked.cell("field"));
@@ -175,7 +148,7 @@ function ConnectionCard({ conn, label }: { conn: DryRunConnectionInfo; label: st
 
 interface DryRunResultProps {
   result: DryRunResultType;
-  onConfirm: (excludedTables: string[]) => void;
+  onConfirm: () => void;
   onCancel: () => void;
   isLoading: boolean;
 }
@@ -188,20 +161,10 @@ export function DryRunResult({
 }: DryRunResultProps) {
   const { t } = useTranslation("restore");
   const { source, target, diff } = result;
-  const [excludedTables, setExcludedTables] = useState<Set<string>>(new Set());
   const captionId = useId();
 
-  function toggleTable(name: string) {
-    setExcludedTables((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  }
-
   if (!diff || !source) {
-    return <TargetOnlyView target={target} targetConnection={result.targetConnection} onConfirm={() => onConfirm([])} onCancel={onCancel} isLoading={isLoading} />;
+    return <TargetOnlyView target={target} targetConnection={result.targetConnection} onConfirm={onConfirm} onCancel={onCancel} isLoading={isLoading} />;
   }
 
   const sourceEnv = result.sourceConnection?.environment?.toUpperCase();
@@ -237,7 +200,7 @@ export function DryRunResult({
 
       <TableScrollRegion labelledBy={captionId}>
         {/* Below 42rem of room each compared table is a card: the name with
-            the difference and the exclude control, then one line per side.
+            the difference, then one line per side.
             The room is the result card's (the `table` container around this
             component), not the scroller's: at 1024 px with the sidebar open
             the table fits in 670 px, two short of 42rem. */}
@@ -247,7 +210,6 @@ export function DryRunResult({
           </caption>
           <thead className={cn("sticky top-0 z-10 bg-card/95 backdrop-blur-sm", stacked.header)}>
             <tr>
-              <th className="w-10 px-3 py-2.5"></th>
               <th className="min-w-40 px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {t("dryRun.columnTable")}
               </th>
@@ -265,9 +227,6 @@ export function DryRunResult({
           <tbody className={stacked.body}>
             {diff.added.map((name) => (
               <tr key={name} className={cn(ROW, "bg-emerald-500/5")}>
-                <td className={EXCLUDE_CELL}>
-                  <ExcludeToggle name={name} excluded={excludedTables.has(name)} onToggle={() => toggleTable(name)} />
-                </td>
                 <td className={NAME_CELL}>
                   <span className="mr-1.5 text-xs text-emerald-600">+</span>
                   <span>{name}</span>
@@ -285,12 +244,8 @@ export function DryRunResult({
             ))}
             {diff.common.map((row) => {
               const delta = row.sourceRows - row.targetRows;
-              const isExcluded = excludedTables.has(row.name);
               return (
-                <tr key={row.name} className={cn(ROW, "hover:bg-muted/40", isExcluded && "opacity-40")}>
-                  <td className={EXCLUDE_CELL}>
-                    <ExcludeToggle name={row.name} excluded={isExcluded} onToggle={() => toggleTable(row.name)} />
-                  </td>
+                <tr key={row.name} className={cn(ROW, "hover:bg-muted/40")}>
                   <td className={NAME_CELL}>
                     <span>{row.name}</span>
                   </td>
@@ -310,9 +265,6 @@ export function DryRunResult({
             })}
             {diff.removed.map((name) => (
               <tr key={name} className={cn(ROW, "bg-red-500/5")}>
-                <td className={EXCLUDE_CELL}>
-                  <ExcludeToggle name={name} excluded={excludedTables.has(name)} onToggle={() => toggleTable(name)} />
-                </td>
                 <td className={NAME_CELL}>
                   <span className="mr-1.5 text-xs text-red-500">−</span>
                   <span>{name}</span>
@@ -334,15 +286,13 @@ export function DryRunResult({
 
       <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
         <span className="text-xs text-muted-foreground">
-          {excludedTables.size > 0
-            ? t("dryRun.excludedCount", { count: excludedTables.size })
-            : t("dryRun.allTables")}
+          {t("dryRun.allTables")}
         </span>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
           <Button onClick={onCancel} disabled={isLoading} variant="ghost" size="sm">
             {t("cancel")}
           </Button>
-          <Button onClick={() => onConfirm(Array.from(excludedTables))} disabled={isLoading} size="sm">
+          <Button onClick={() => onConfirm()} disabled={isLoading} size="sm">
             {isLoading ? t("action.processing") : t("action.confirm")}
           </Button>
         </div>
