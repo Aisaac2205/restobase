@@ -25,13 +25,16 @@ export class CronjobEntity {
   @Column({ type: 'enum', enum: CronFrequency })
   frequency!: CronFrequency;
 
+  @Column({ type: 'varchar', length: 64, default: 'UTC' })
+  timeZone!: string;
+
   @Column({ default: true })
   isActive!: boolean;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   lastRunAt!: Date | null;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   nextRunAt!: Date | null;
 
   @Column({ type: 'enum', enum: JobStatus, nullable: true })
@@ -50,9 +53,9 @@ export class CronjobEntity {
   @Column({ type: 'integer', nullable: true })
   retentionMaxSizeMb!: number | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
 }
