@@ -640,8 +640,8 @@ integration('jobs analytics PostgreSQL integration', () => {
         connectionId: ALPHA,
         cronExpression: '0 * * * *',
         createdAt: '2026-03-01 00:00:01',
-        lastRunAt: '2026-03-20 12:00:00',
-        nextRunAt: '2026-03-20 13:00:00',
+        lastRunAt: '2026-03-20T12:00:00Z',
+        nextRunAt: '2026-03-20T13:00:00Z',
         lastStatus: JobStatus.COMPLETED,
       });
       await insertCronjob({

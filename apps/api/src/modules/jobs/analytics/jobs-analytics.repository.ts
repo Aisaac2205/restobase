@@ -128,8 +128,8 @@ export class JobsAnalyticsRepository {
       `SELECT cj.id::text AS "cronjobId",
               cj."connectionId" AS "connectionId",
               cj."cronExpression" AS "cronExpression",
-              (cj."nextRunAt" AT TIME ZONE 'UTC') AS "nextRunAt",
-              (cj."lastRunAt" AT TIME ZONE 'UTC') AS "lastRunAt",
+              cj."nextRunAt" AS "nextRunAt",
+              cj."lastRunAt" AS "lastRunAt",
               cj."lastStatus"::text AS "lastStatus"
        FROM cronjobs cj
        WHERE cj."isActive" = true AND cj."connectionId" = ANY($1::text[])
