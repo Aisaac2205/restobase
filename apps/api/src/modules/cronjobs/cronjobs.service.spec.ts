@@ -499,6 +499,44 @@ describe('CronjobsService update and toggle', () => {
   // The schedule is read back from the stored expression in one place, so every
   // path that answers with a cronjob agrees. `0 2 * * 1` is representable;
   // `*/7 3-5 * * 2,4` is the kind of legacy expression that is not.
+  describe('time zone', () => {
+    const base = { name: 'Nightly', connectionId: 'conn-1' };
+    const daily = { kind: 'daily', time: '02:00' } as const;
+
+    it('stores the time zone and fires the schedule at that zone wall-clock time', async () => {
+      const result = await service.create({ ...base, schedule: daily, timeZone: 'Asia/Tokyo' });
+
+      expect(mockRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ timeZone: 'Asia/Tokyo' }),
+      );
+      expect(result.nextRunAt?.getUTCHours()).toBe(17);
+    });
+
+    it('reschedules in the new zone when only the time zone changes', async () => {
+      seed({ cronExpression: '0 2 * * *', frequency: CronFrequency.DAILY, timeZone: 'UTC' });
+
+      const result = await service.update('cron-1', { timeZone: 'Asia/Tokyo' });
+
+      expect(result.nextRunAt?.getUTCHours()).toBe(17);
+      expect(rows.get('cron-1')?.nextRunAt?.getUTCHours()).toBe(17);
+    });
+
+    it('rejects an unknown time zone with 400 and stores nothing', async () => {
+      await expect(
+        service.create({ ...base, schedule: daily, timeZone: 'Mars/Olympus' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('validates the stored zone when an update changes only the expression', async () => {
+      seed({ cronExpression: '0 2 * * *', timeZone: 'Asia/Tokyo' });
+
+      const result = await service.update('cron-1', { cronExpression: '0 3 * * *' });
+
+      expect(result.nextRunAt?.getUTCHours()).toBe(18);
+    });
+  });
+
   describe('schedule in responses', () => {
     const weekly = { kind: 'weekly', time: '02:00', daysOfWeek: [1] };
 
