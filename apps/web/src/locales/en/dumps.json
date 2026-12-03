@@ -38,8 +38,6 @@
   "confirm.cancelJob.title": "Cancel running backup",
   "confirm.cancelJob.description": "This will stop the backup in progress and free its resources. Do you want to cancel it?",
   "confirm.cancelJob.confirm": "Cancel backup",
-  "loading.title": "Creating database backup...",
-  "loading.subtitle": "Connecting to the database and uploading the backup to Cloudflare R2.",
   "filter.connection": "Connection",
   "filter.environment": "Environment",
   "filter.status": "Status",

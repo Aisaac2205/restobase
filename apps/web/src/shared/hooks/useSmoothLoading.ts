@@ -34,10 +34,6 @@ export function useSmoothLoading(
         setActive(false);
         startTimeRef.current = null;
       }, remaining);
-    } else {
-      timer = setTimeout(() => {
-        setActive(false);
-      }, 0);
     }
 
     return () => {

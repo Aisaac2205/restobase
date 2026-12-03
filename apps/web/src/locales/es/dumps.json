@@ -38,8 +38,6 @@
   "confirm.cancelJob.title": "Cancelar respaldo en ejecución",
   "confirm.cancelJob.description": "Esto detendrá el respaldo en curso y liberará los recursos asignados. ¿Quieres cancelarlo?",
   "confirm.cancelJob.confirm": "Cancelar respaldo",
-  "loading.title": "Creando respaldo de la base de datos...",
-  "loading.subtitle": "Conectando a la base de datos y subiendo el archivo a Cloudflare R2.",
   "filter.connection": "Conexión",
   "filter.environment": "Entorno",
   "filter.status": "Estado",
