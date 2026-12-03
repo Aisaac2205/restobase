@@ -8,6 +8,9 @@ export const restoreApi = {
   getRestoreHistory: () =>
     apiClient.get<RestoreJob[]>("/restores").then((r) => r.data),
 
+  getRestore: (id: string) =>
+    apiClient.get<RestoreJob>(`/restores/${id}`).then((r) => r.data),
+
   executeDryRun: (dto: RestoreDto) =>
     apiClient
       .post<RestoreExecuteResult>("/restores", { ...dto, isDryRun: true })
