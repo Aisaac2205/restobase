@@ -56,8 +56,7 @@ export interface Column<T> {
    */
   width?: string;
   /**
-   * Alignment of the header and the cells. Without it the table keeps its
-   * default: the first column left, the others centred.
+   * Alignment of the header and the cells. Without it the column is left aligned.
    */
   align?: ColumnAlign;
   /**
@@ -70,6 +69,8 @@ export interface Column<T> {
 export interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
+  /** Stable row key. Without it rows are keyed by position. */
+  getRowId?: (item: T, index: number) => string;
   loading?: boolean;
   emptyMessage?: string;
   emptyContent?: ReactNode;
@@ -121,15 +122,10 @@ const PRIORITY_CLASSES: Record<ColumnPriority, string> = {
   3: "@max-4xl/table:hidden",
 };
 
-/*
- * The base cells centre every column but the first with a `:not(:first-child)`
- * rule; an aligned column overrides it with the same variant, so the class
- * merge drops the centring instead of fighting it on specificity.
- */
 const ALIGN_CLASSES: Record<ColumnAlign, string> = {
-  left: "text-left [&:not(:first-child)]:text-left",
-  center: "text-center [&:not(:first-child)]:text-center",
-  right: "text-right [&:not(:first-child)]:text-right",
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
 };
 
 /**
@@ -345,6 +341,7 @@ function priorityOf<T>(column: Column<T>): ColumnPriority {
 export function DataTable<T>({
   columns,
   data,
+  getRowId,
   loading = false,
   emptyMessage,
   emptyContent,
@@ -475,9 +472,9 @@ export function DataTable<T>({
                     >
                       <Skeleton
                         className={cn(
-                          "h-4 w-4/5 mx-auto rounded",
-                          col.align === "left" && "mx-0",
-                          col.align === "right" && "ml-auto mr-0",
+                          "h-4 w-4/5 mx-0 rounded",
+                          col.align === "center" && "mx-auto",
+                          col.align === "right" && "ml-auto",
                           stacksAt(col) && STACKED_SKELETON_BAR[col.stack ?? "field"],
                         )}
                       />
@@ -508,7 +505,7 @@ export function DataTable<T>({
             ) : (
               data.map((item, rowIdx) => (
                 <TableRow
-                  key={rowIdx}
+                  key={getRowId ? getRowId(item, rowIdx) : rowIdx}
                   className={cn(
                     "transition-colors hover:bg-muted/30",
                     rowHref && "relative focus-within:bg-muted/30",

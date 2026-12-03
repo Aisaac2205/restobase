@@ -372,15 +372,30 @@ describe('DataTable fixed layout', () => {
     renderFixed();
 
     for (const name of ['Acción', 'Usuario']) {
-      expect(screen.getByRole('columnheader', { name })).toHaveClass('text-left', '[&:not(:first-child)]:text-left');
-      expect(screen.getByRole('columnheader', { name })).not.toHaveClass('[&:not(:first-child)]:text-center');
+      expect(screen.getByRole('columnheader', { name })).toHaveClass('text-left');
     }
-    expect(screen.getByText('ops@restobase.local').closest('td')).toHaveClass('text-left', '[&:not(:first-child)]:text-left');
-    expect(screen.getByRole('columnheader', { name: 'Tamaño' })).toHaveClass('text-right', '[&:not(:first-child)]:text-right');
+    expect(screen.getByText('ops@restobase.local').closest('td')).toHaveClass('text-left');
+    expect(screen.getByRole('columnheader', { name: 'Tamaño' })).toHaveClass('text-right');
     // Stacked rows keep their figures; the table lines them up digit by digit.
     expect(screen.getByText('12 MB').closest('td')).toHaveClass('text-right', '@2xl/table:tabular-nums');
-    // A column that does not ask keeps the table's default alignment.
-    expect(screen.getByText('Cronjob').closest('td')).toHaveClass('[&:not(:first-child)]:text-center');
+    // A column that does not ask is left aligned, like the first one.
+    expect(screen.getByText('Cronjob').closest('td')).toHaveClass('text-left');
+    expect(screen.getByText('Cronjob').closest('td')).not.toHaveClass('text-center');
+  });
+
+  it('keeps a row element with its record when the order changes and getRowId is given', () => {
+    const second: Entry = { ...entries[0], id: 'e2', action: 'DELETE /api/backups' };
+    const data = [entries[0], second];
+    const view = renderFixed({ data, getRowId: (e) => e.id });
+    const firstRow = screen.getByText('POST /api/backups/trigger').closest('tr');
+
+    view.rerender(
+      <MemoryRouter>
+        <DataTable columns={fixedColumns} data={[second, entries[0]]} layout="fixed" narrowLayout="stack" getRowId={(e) => e.id} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('POST /api/backups/trigger').closest('tr')).toBe(firstRow);
   });
 
   it('pads cells compactly, the dashboard spacing', () => {

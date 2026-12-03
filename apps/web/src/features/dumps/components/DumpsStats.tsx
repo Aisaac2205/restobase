@@ -8,9 +8,10 @@ import { formatSizeMb } from "@/shared/lib/format";
 
 interface DumpsStatsProps {
   dumps: BackupJob[];
+  total: number;
 }
 
-export function DumpsStats({ dumps }: DumpsStatsProps) {
+export function DumpsStats({ dumps, total }: DumpsStatsProps) {
   const { t } = useTranslation(['dumps', 'common'])
   const completed = dumps.filter((d) => d.status === "completed");
   const totalSize = completed.reduce(
@@ -42,7 +43,7 @@ export function DumpsStats({ dumps }: DumpsStatsProps) {
         <StatCard
           variant="outlined"
           label={t('label.totalBackups')}
-          value={dumps.length}
+          value={total}
           icon={<Database className="h-4 w-4" />}
         />
       </StaggerItem>

@@ -79,7 +79,6 @@ export default function ConnectionsTable({
         );
       },
       className: "font-medium",
-      align: "left",
       stack: "title",
     },
     {
@@ -104,7 +103,6 @@ export default function ConnectionsTable({
         </span>
       ),
       width: "w-40 @4xl/table:w-52 @6xl/table:w-64",
-      align: "left",
       stack: "field",
     },
     {
@@ -118,7 +116,6 @@ export default function ConnectionsTable({
         </span>
       ),
       width: "w-32 @4xl/table:w-40 @6xl/table:w-48",
-      align: "left",
       stack: "field",
     },
     {
@@ -137,7 +134,6 @@ export default function ConnectionsTable({
         </div>
       ),
       width: "w-28",
-      align: "left",
       stack: "badge",
     },
     {
@@ -175,7 +171,6 @@ export default function ConnectionsTable({
       // A card has a result line only while there is a result to show.
       className: "@max-2xl/table:[&:not(:has([data-test-result]))]:hidden",
       width: "w-14 @4xl/table:w-48",
-      align: "left",
       stack: "footer",
     },
   ];
@@ -184,6 +179,7 @@ export default function ConnectionsTable({
     <DataTable
       columns={columns}
       data={connections}
+      getRowId={(item) => item.id}
       loading={isLoading}
       caption={t('page.title')}
       narrowLayout="stack"

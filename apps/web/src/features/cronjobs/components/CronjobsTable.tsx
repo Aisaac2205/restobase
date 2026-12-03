@@ -62,7 +62,6 @@ export default function CronjobsTable({
           </div>
         );
       },
-      align: "left",
       stack: "title",
     },
     {
@@ -102,7 +101,6 @@ export default function CronjobsTable({
         <ClampText text={describeSchedule(cronjob.schedule, t)} className="text-xs" />
       ),
       width: "w-32",
-      align: "left",
       stack: "field",
     },
     {
@@ -113,7 +111,6 @@ export default function CronjobsTable({
         </span>
       ),
       width: "w-42",
-      align: "left",
       stack: "field",
     },
     {
@@ -125,7 +122,6 @@ export default function CronjobsTable({
           <span className="text-xs text-muted-foreground">-</span>
         ),
       width: "w-32",
-      align: "left",
       stack: "field",
     },
     {
@@ -154,7 +150,6 @@ export default function CronjobsTable({
         );
       },
       width: "w-18",
-      align: "left",
       stack: "actions",
     },
     {
@@ -182,7 +177,6 @@ export default function CronjobsTable({
         </div>
       ),
       width: "w-14 @4xl/table:w-32",
-      align: "left",
       stack: "actions",
     },
   ];
@@ -191,6 +185,7 @@ export default function CronjobsTable({
     <DataTable
       columns={columns}
       data={cronjobs}
+      getRowId={(item) => item.id}
       loading={isLoading}
       caption={t('nav.cronjobs', { ns: 'common' })}
       narrowLayout="stack"

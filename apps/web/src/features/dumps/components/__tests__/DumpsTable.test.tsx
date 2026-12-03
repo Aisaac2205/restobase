@@ -156,9 +156,9 @@ describe("DumpsTable on wide screens", () => {
     renderTable();
 
     for (const name of ["Conexión", "Fecha", "Origen", "Estado", "Almacenamiento", "Acciones"]) {
-      expect(screen.getByRole("columnheader", { name })).toHaveClass("[&:not(:first-child)]:text-left");
+      expect(screen.getByRole("columnheader", { name })).toHaveClass("text-left");
     }
-    expect(screen.getByRole("columnheader", { name: "Tamaño" })).toHaveClass("[&:not(:first-child)]:text-right");
+    expect(screen.getByRole("columnheader", { name: "Tamaño" })).toHaveClass("text-right");
     expect(screen.getByText("12.00 MB").closest("td")).toHaveClass("text-right", "@2xl/table:tabular-nums");
   });
 

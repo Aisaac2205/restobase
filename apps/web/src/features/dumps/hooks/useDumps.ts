@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { BackupJob, DumpsFilters, PaginatedDumps } from "../types";
 import { dumpsApi, type GetHistoryParams } from "../api/dumps-api";
 
@@ -46,6 +46,7 @@ export function useDumps({
     queryKey,
     queryFn,
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 
   const refetch = useCallback(async () => {
