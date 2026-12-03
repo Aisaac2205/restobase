@@ -261,9 +261,9 @@ describe("CronjobsTable", () => {
   it("keeps the next run on one line and aligns every column left", () => {
     render(<CronjobsTable {...defaultProps} />);
 
-    expect(screen.getByText("Próxima ejecución", { selector: "th" })).toHaveClass("[&:not(:first-child)]:text-left");
+    expect(screen.getByText("Próxima ejecución", { selector: "th" })).toHaveClass("text-left");
     for (const name of ["Nombre", "Programación", "Último estado", "Activo", "Acciones"]) {
-      expect(screen.getByRole("columnheader", { name })).toHaveClass("[&:not(:first-child)]:text-left");
+      expect(screen.getByRole("columnheader", { name })).toHaveClass("text-left");
     }
     const nextRun = screen.getAllByText((_, el) => el?.tagName === "SPAN" && /\d{2}\/\d{2}\/\d{4}/.test(el.textContent ?? "") && el.children.length === 0)[0];
     expect(nextRun).toHaveClass("whitespace-nowrap");

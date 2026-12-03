@@ -55,7 +55,6 @@ export function UsersTable({ users, loading, filtered = false }: UsersTableProps
           </span>
         </div>
       ),
-      align: "left",
       stack: "title",
     },
     {
@@ -75,7 +74,6 @@ export function UsersTable({ users, loading, filtered = false }: UsersTableProps
       header: t('column.role'),
       accessor: (u) => <RoleBadge role={u.role} t={t} />,
       width: "w-36",
-      align: "left",
       stack: "field",
     },
     {
@@ -86,7 +84,6 @@ export function UsersTable({ users, loading, filtered = false }: UsersTableProps
         </span>
       ),
       width: "w-28",
-      align: "left",
       stack: "field",
     },
     {
@@ -101,6 +98,7 @@ export function UsersTable({ users, loading, filtered = false }: UsersTableProps
     <DataTable
       columns={columns}
       data={users}
+      getRowId={(item) => item.id}
       loading={loading}
       caption={t('page.title')}
       narrowLayout="stack"

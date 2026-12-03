@@ -143,4 +143,26 @@ describe("useDumps", () => {
       expect(mockGetHistory).toHaveBeenCalledTimes(2);
     });
   });
+  it("keeps the previous rows and stays out of loading while the next page is fetched", async () => {
+    const job = { id: "j-1", connectionId: "c-1", connectionName: "DB Prod", environment: "prod", dbType: "postgres", status: "completed", fileKey: "dump.sql", fileSizeMb: 42, startedAt: "2026-01-01T00:00:00Z", completedAt: "2026-01-01T00:05:00Z", errorMessage: null, triggeredBy: "manual", createdAt: "2026-01-01T00:00:00Z" } as const;
+    let resolveSecond: (value: PaginatedDumps) => void = () => {};
+    mockGetHistory
+      .mockResolvedValueOnce({ data: [job], total: 50, page: 1, pageSize: 25 })
+      .mockReturnValueOnce(new Promise<PaginatedDumps>((resolve) => { resolveSecond = resolve; }));
+
+    const { result, rerender } = renderHook(
+      ({ page }: { page: number }) => useDumps({ page, pageSize: 25, filters: {} }),
+      { wrapper: createWrapper(), initialProps: { page: 1 } },
+    );
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+
+    rerender({ page: 2 });
+
+    await waitFor(() => expect(mockGetHistory).toHaveBeenCalledTimes(2));
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.data).toEqual([job]);
+
+    resolveSecond({ data: [{ ...job, id: "j-2" }], total: 50, page: 2, pageSize: 25 });
+    await waitFor(() => expect(result.current.data[0].id).toBe("j-2"));
+  });
 });

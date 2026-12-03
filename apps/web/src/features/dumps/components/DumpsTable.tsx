@@ -85,7 +85,6 @@ export function DumpsTable({
           </EngineName>
         );
       },
-      align: "left",
       stack: "title",
     },
     {
@@ -104,7 +103,6 @@ export function DumpsTable({
         </time>
       ),
       width: "w-42",
-      align: "left",
       stack: "meta",
     },
     {
@@ -115,7 +113,6 @@ export function DumpsTable({
         </span>
       ),
       width: "w-18",
-      align: "left",
       priority: 3,
     },
     {
@@ -141,7 +138,6 @@ export function DumpsTable({
         );
       },
       width: "w-32",
-      align: "left",
       stack: "field",
     },
     {
@@ -156,7 +152,6 @@ export function DumpsTable({
         </div>
       ),
       width: "w-34",
-      align: "left",
       priority: 3,
     },
     {
@@ -180,7 +175,6 @@ export function DumpsTable({
         </div>
       ),
       width: "w-44",
-      align: "left",
       stack: "actions",
     },
   ];
@@ -195,6 +189,7 @@ export function DumpsTable({
       <DataTable
         columns={columns}
         data={dumps}
+        getRowId={(item) => item.id}
         loading={isLoading}
         caption={t('nav.dumps', { ns: 'common' })}
         narrowLayout="stack"

@@ -279,7 +279,6 @@ export default function AuditTable({
         </time>
       ),
       width: "w-42",
-      align: "left",
       stack: "meta",
     },
     {
@@ -293,13 +292,11 @@ export default function AuditTable({
         </span>
       ),
       width: "w-40 @4xl/table:w-56",
-      align: "left",
       stack: "meta",
     },
     {
       header: t('column.action'),
       accessor: (log) => <ActionCell log={log} />,
-      align: "left",
       stack: "title",
     },
     {
@@ -310,7 +307,6 @@ export default function AuditTable({
         </span>
       ),
       width: "w-28",
-      align: "left",
       stack: "badge",
     },
     {
@@ -326,6 +322,7 @@ export default function AuditTable({
       <DataTable
         columns={columns}
         data={logs}
+        getRowId={(item) => item.id}
         loading={isLoading}
         caption={t('page.subtitle')}
         narrowLayout="stack"

@@ -76,6 +76,24 @@ describe('Dialog', () => {
     );
   });
 
+  it('leaves the opacity to its motion entrance, with no CSS transition fighting it', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Dialog>
+        <DialogTrigger>Open</DialogTrigger>
+        <DialogContent>
+          <DialogTitle>Entrance</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+
+    expect(screen.getByRole('dialog')).not.toHaveClass('transition-opacity');
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).not.toHaveClass('transition-opacity');
+  });
+
   it('hides close button when showCloseButton is false', async () => {
     const user = userEvent.setup();
 

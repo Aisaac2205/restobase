@@ -219,7 +219,7 @@ describe("AuditTable on wide screens", () => {
     renderTable();
 
     for (const name of ["Fecha", "Usuario", "Acción", "Entorno"]) {
-      expect(screen.getByRole("columnheader", { name })).toHaveClass("[&:not(:first-child)]:text-left");
+      expect(screen.getByRole("columnheader", { name })).toHaveClass("text-left");
     }
   });
 

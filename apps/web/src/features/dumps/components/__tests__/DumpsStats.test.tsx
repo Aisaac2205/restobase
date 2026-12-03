@@ -21,7 +21,7 @@ const dump: BackupJob = {
 
 describe("DumpsStats", () => {
   it("lays the cards out two by two on a phone and in one row from lg, like the dashboard KPIs", () => {
-    const { container } = render(<DumpsStats dumps={[dump, { ...dump, id: "job-2" }]} />);
+    const { container } = render(<DumpsStats dumps={[dump, { ...dump, id: "job-2" }]} total={2} />);
 
     const grid = container.firstElementChild as HTMLElement;
     expect(grid).toHaveClass("grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4", { exact: true });
@@ -32,7 +32,7 @@ describe("DumpsStats", () => {
   });
 
   it("clamps the most backed up connection name, free text of any length, to two lines on a phone", () => {
-    render(<DumpsStats dumps={[dump]} />);
+    render(<DumpsStats dumps={[dump]} total={1} />);
 
     expect(screen.getByText("Orders DB")).toHaveClass("max-sm:line-clamp-2", "sm:truncate");
     // Short figures wrap instead.
@@ -40,9 +40,17 @@ describe("DumpsStats", () => {
   });
 });
 
+describe("DumpsStats total", () => {
+  it("shows the total across all pages, not the size of the loaded page", () => {
+    render(<DumpsStats dumps={[dump]} total={137} />);
+
+    expect(screen.getByText("137")).toBeInTheDocument();
+  });
+});
+
 describe("DumpsStats most backed up connection", () => {
   it("says the connection was deleted when the API returns no name for it", () => {
-    render(<DumpsStats dumps={[{ ...dump, connectionName: null }]} />);
+    render(<DumpsStats dumps={[{ ...dump, connectionName: null }]} total={1} />);
 
     expect(screen.getByText("Conexión eliminada")).toBeInTheDocument();
   });
@@ -56,6 +64,7 @@ describe("DumpsStats most backed up connection", () => {
           { ...dump, id: "job-3", connectionId: "conn-1" },
           { ...dump, id: "job-4", connectionId: "conn-1" },
         ]}
+        total={4}
       />,
     );
 

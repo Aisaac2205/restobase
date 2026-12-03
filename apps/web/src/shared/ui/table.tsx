@@ -64,7 +64,7 @@ function TableHead({
   return (
     <th
       className={cn(
-        "h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:not(:first-child)]:text-center [&:has([role=checkbox])]:pr-0",
+        "h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}
@@ -78,7 +78,7 @@ function TableCell({
 }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={cn("p-4 align-middle [&:not(:first-child)]:text-center [&:has([role=checkbox])]:pr-0", className)}
+      className={cn("p-4 align-middle text-left [&:has([role=checkbox])]:pr-0", className)}
       {...props}
     />
   );

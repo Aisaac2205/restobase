@@ -579,7 +579,7 @@ describe("Connections page on wide screens", () => {
     render(<Connections />);
 
     for (const name of ["Nombre", "Host", "BD", "Estado", "Acciones"]) {
-      expect(screen.getByRole("columnheader", { name })).toHaveClass("[&:not(:first-child)]:text-left");
+      expect(screen.getByRole("columnheader", { name })).toHaveClass("text-left");
     }
   });
 });

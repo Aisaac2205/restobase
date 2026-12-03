@@ -140,7 +140,7 @@ describe("UsersTable on wide screens", () => {
     renderTable();
 
     for (const name of ["Nombre", "Rol", "Creado"]) {
-      expect(screen.getByRole("columnheader", { name })).toHaveClass("[&:not(:first-child)]:text-left");
+      expect(screen.getByRole("columnheader", { name })).toHaveClass("text-left");
     }
   });
 });

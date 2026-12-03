@@ -185,7 +185,7 @@ export default function Dumps() {
           onReset={handleResetFilters}
         />
 
-        <DumpsStats dumps={dumps} />
+        <DumpsStats dumps={dumps} total={total} />
         <DumpsTable
           dumps={dumps}
           isLoading={isQueryLoading}
@@ -292,11 +292,9 @@ export default function Dumps() {
         </DialogContent>
       </Dialog>
 
-      {/* Global Loading Overlay with Tetromino animation and smooth blur */}
       <GlobalLoadingOverlay
-        open={isQueryLoading || isCreatingBackup}
-        label={isCreatingBackup ? t('loading.title') : t('loading.fetching', { defaultValue: 'Cargando respaldos...' })}
-        sublabel={isCreatingBackup ? t('loading.subtitle') : undefined}
+        open={isQueryLoading}
+        label={t('loading.fetching', { defaultValue: 'Cargando respaldos...' })}
       />
     </>
   );
