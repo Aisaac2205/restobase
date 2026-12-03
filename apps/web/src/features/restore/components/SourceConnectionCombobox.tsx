@@ -77,7 +77,7 @@ export function SourceConnectionCombobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="p-0" align="start" style={{ width: 'var(--radix-popover-trigger-width)' }}>
-        <Command shouldFilter={false}>
+        <Command>
           <CommandInput
             placeholder={t("source.search")}
             aria-label={t("source.searchAria")}
