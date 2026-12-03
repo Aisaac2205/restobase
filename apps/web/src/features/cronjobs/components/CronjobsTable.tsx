@@ -98,7 +98,12 @@ export default function CronjobsTable({
     {
       header: t('column.schedule'),
       accessor: (cronjob) => (
-        <ClampText text={describeSchedule(cronjob.schedule, t)} className="text-xs" />
+        <>
+          <ClampText text={describeSchedule(cronjob.schedule, t)} className="text-xs" />
+          <span className="block truncate text-[11px] text-muted-foreground">
+            {cronjob.timeZone}
+          </span>
+        </>
       ),
       width: "w-32",
       stack: "field",

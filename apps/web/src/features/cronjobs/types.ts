@@ -63,6 +63,8 @@ export interface Cronjob extends RetentionFields {
   connectionName?: string;
   /** `null` when the stored expression is one the schedule builder cannot represent. */
   schedule: Schedule | null;
+  /** IANA zone the schedule is read in, e.g. `America/Guatemala`. */
+  timeZone: string;
   isActive: boolean;
   lastRunAt?: string;
   nextRunAt?: string;
@@ -73,6 +75,7 @@ export interface CreateCronjobDto extends RetentionFields {
   name: string;
   connectionId: string;
   schedule: Schedule;
+  timeZone?: string;
 }
 
 export interface UpdateCronjobDto extends RetentionFields {
@@ -80,6 +83,8 @@ export interface UpdateCronjobDto extends RetentionFields {
   connectionId?: string;
   /** Left out to keep the current schedule untouched. */
   schedule?: Schedule;
+  /** Left out to keep the current zone. */
+  timeZone?: string;
   isActive?: boolean;
 }
 

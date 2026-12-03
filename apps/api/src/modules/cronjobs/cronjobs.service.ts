@@ -144,7 +144,7 @@ export class CronjobsService implements OnApplicationBootstrap {
         'Provide either "schedule" or both "cronExpression" and "frequency"',
       );
     }
-    this.validateCronExpression(data.cronExpression);
+    this.validateCronExpression(data.cronExpression, data.timeZone);
     await this.assertProdConnection(dto.connectionId);
     const cronjob = await this.repository.create(data);
     if (cronjob.isActive) {
@@ -160,8 +160,11 @@ export class CronjobsService implements OnApplicationBootstrap {
       throw new NotFoundException(`Cronjob con ID "${id}" no encontrado`);
     }
     const data = this.resolveSchedule(dto);
-    if (data.cronExpression !== undefined) {
-      this.validateCronExpression(data.cronExpression);
+    if (data.cronExpression !== undefined || data.timeZone !== undefined) {
+      this.validateCronExpression(
+        data.cronExpression ?? existing.cronExpression,
+        data.timeZone ?? existing.timeZone,
+      );
     }
     if (dto.connectionId !== undefined) {
       await this.assertProdConnection(dto.connectionId);
@@ -264,9 +267,12 @@ export class CronjobsService implements OnApplicationBootstrap {
     cronjob.nextRunAt = nextRunAt;
   }
 
-  private validateCronExpression(expression: string): void {
+  private validateCronExpression(expression: string, timeZone?: string): void {
+    if (timeZone !== undefined && !isValidTimeZone(timeZone)) {
+      throw new BadRequestException(`Zona horaria inválida: "${timeZone}".`);
+    }
     try {
-      new CronJob(expression, () => undefined);
+      new CronJob(expression, () => undefined, null, false, timeZone);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       throw new BadRequestException(
@@ -277,18 +283,26 @@ export class CronjobsService implements OnApplicationBootstrap {
 
   private registerCronJob(cronjob: CronjobEntity): void {
     try {
-      const job = new CronJob(cronjob.cronExpression, () => {
-        this.executeCronjob(cronjob.id).catch((err) => {
-          this.logger.error(
-            `Unhandled error in cronjob "${cronjob.name}": ${
-              err instanceof Error ? `${err.message}\n${err.stack}` : String(err)
-            }`,
-          );
-        });
-      });
+      const job = new CronJob(
+        cronjob.cronExpression,
+        () => {
+          this.executeCronjob(cronjob.id).catch((err) => {
+            this.logger.error(
+              `Unhandled error in cronjob "${cronjob.name}": ${
+                err instanceof Error ? `${err.message}\n${err.stack}` : String(err)
+              }`,
+            );
+          });
+        },
+        null,
+        false,
+        cronjob.timeZone,
+      );
       this.schedulerRegistry.addCronJob(cronjob.id, job);
       job.start();
-      this.logger.log(`Registered cronjob "${cronjob.name}" [${cronjob.cronExpression}]`);
+      this.logger.log(
+        `Registered cronjob "${cronjob.name}" [${cronjob.cronExpression}] (${cronjob.timeZone ?? 'system'})`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to register cronjob "${cronjob.name}": ${error instanceof Error ? error.message : String(error)}`,
@@ -532,5 +546,14 @@ export class CronjobsService implements OnApplicationBootstrap {
     } catch {
       return null;
     }
+  }
+}
+
+function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+    return true;
+  } catch {
+    return false;
   }
 }

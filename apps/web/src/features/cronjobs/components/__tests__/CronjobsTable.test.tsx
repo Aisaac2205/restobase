@@ -23,6 +23,7 @@ const mockCronjobs = [
     connectionId: "conn-1",
     connectionName: "Prod DB",
     schedule: { kind: "daily" as const, time: "02:00" },
+    timeZone: "Asia/Tokyo",
     isActive: true,
     lastRunAt: "2026-06-13T02:00:00Z",
     nextRunAt: "2026-06-14T02:00:00Z",
@@ -34,6 +35,7 @@ const mockCronjobs = [
     connectionId: "conn-2",
     connectionName: "Dev DB",
     schedule: { kind: "every_hours" as const, everyHours: 6 as const },
+    timeZone: "UTC",
     isActive: false,
     nextRunAt: "2026-06-13T18:00:00Z",
     lastStatus: undefined,
@@ -93,6 +95,13 @@ describe("CronjobsTable", () => {
     render(<CronjobsTable {...defaultProps} />);
     // The header should still show Entorno
     expect(screen.getByText("Entorno")).toBeInTheDocument();
+  });
+
+  it("shows the time zone each schedule is read in", () => {
+    render(<CronjobsTable {...defaultProps} />);
+
+    expect(screen.getAllByText("Asia/Tokyo").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("UTC").length).toBeGreaterThan(0);
   });
 
   it("renders the schedule column header", () => {

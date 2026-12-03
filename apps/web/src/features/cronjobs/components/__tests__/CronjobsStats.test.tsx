@@ -10,6 +10,7 @@ const cronjobs: Cronjob[] = [
     connectionId: "conn-1",
     connectionName: "Prod DB",
     schedule: { kind: "daily", time: "02:00" },
+    timeZone: "UTC",
     isActive: true,
     lastRunAt: "2026-06-13T02:00:00Z",
     nextRunAt: "2026-06-14T02:00:00Z",
@@ -21,6 +22,7 @@ const cronjobs: Cronjob[] = [
     connectionId: "conn-2",
     connectionName: "Dev DB",
     schedule: { kind: "every_hours", everyHours: 6 },
+    timeZone: "UTC",
     isActive: false,
   },
 ];

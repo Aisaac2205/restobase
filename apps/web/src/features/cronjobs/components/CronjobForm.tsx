@@ -57,6 +57,8 @@ export default function CronjobForm({
     schedule,
     scheduleOption,
     scheduleSummary,
+    timeZone,
+    timeZones,
     validationError,
     weekdaysError,
     isCustom,
@@ -66,6 +68,7 @@ export default function CronjobForm({
     hasDuplicateNames,
     handleChange,
     handleScheduleOptionChange,
+    handleTimeZoneChange,
     handleRepeatChange,
     handleEveryHoursChange,
     handleTimeChange,
@@ -213,6 +216,26 @@ export default function CronjobForm({
                   </option>
                 ))}
                 <option value="custom">{t("form.schedule.custom")}</option>
+              </select>
+            </div>
+
+            {/* Zona horaria */}
+            <div className="flex flex-col gap-1">
+              <label htmlFor="cronjob-timezone" className={labelClass}>
+                {t("form.field.timeZone")}
+              </label>
+              <select
+                id="cronjob-timezone"
+                className={inputClass}
+                value={timeZone}
+                onChange={handleTimeZoneChange}
+                disabled={isLoading}
+              >
+                {timeZones.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone}
+                  </option>
+                ))}
               </select>
             </div>
 

@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsInt,
   Min,
+  IsTimeZone,
   ValidateIf,
 } from 'class-validator';
 import { CronFrequency } from '../../../database/enums/cron-frequency.enum';
@@ -39,6 +40,14 @@ export class CreateCronjobDto {
   @unlessScheduleIsSent
   @IsEnum(CronFrequency)
   frequency?: CronFrequency;
+
+  // IANA zone the schedule is read in. Left out, a new cronjob is stored as UTC.
+  // Validated only when sent, so a null is a 400 instead of a database error.
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsString()
+  @IsTimeZone()
+  @MaxLength(64)
+  timeZone?: string;
 
   // --- Retention policy (optional) ---
   @IsOptional()
