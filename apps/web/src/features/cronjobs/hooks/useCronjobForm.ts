@@ -20,6 +20,7 @@ import {
   scheduleEquals,
   type SchedulePreset,
 } from "../lib/schedule";
+import { browserTimeZone, listTimeZones } from "../lib/timezone";
 
 /**
  * What the frequency select shows: a preset, the custom builder, or, for a job
@@ -46,6 +47,8 @@ export interface UseCronjobFormReturn {
   schedule: Schedule | null;
   scheduleOption: ScheduleOption;
   scheduleSummary: string;
+  timeZone: string;
+  timeZones: string[];
   validationError: string | null;
   weekdaysError: boolean;
   isCustom: boolean;
@@ -56,6 +59,7 @@ export interface UseCronjobFormReturn {
   hasDuplicateNames: boolean;
   handleChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   handleScheduleOptionChange: (e: ChangeEvent<HTMLSelectElement>) => void;
+  handleTimeZoneChange: (e: ChangeEvent<HTMLSelectElement>) => void;
   handleRepeatChange: (e: ChangeEvent<HTMLSelectElement>) => void;
   handleEveryHoursChange: (e: ChangeEvent<HTMLSelectElement>) => void;
   handleTimeChange: (e: ChangeEvent<HTMLInputElement>) => void;
@@ -87,6 +91,11 @@ export function useCronjobForm({
   const [schedule, setSchedule] = useState<Schedule | null>(
     isEditMode ? (cronjob.schedule ?? null) : DEFAULT_SCHEDULE,
   );
+
+  const [timeZone, setTimeZone] = useState(
+    cronjob?.timeZone ?? browserTimeZone(),
+  );
+  const timeZones = useMemo(() => listTimeZones(timeZone), [timeZone]);
 
   // Picking Custom keeps the builder open even when its values happen to
   // match a preset, so it does not vanish while the user is still editing.
@@ -145,6 +154,10 @@ export function useCronjobForm({
       setCustomChosen(false);
     }
     setValidationError(null);
+  };
+
+  const handleTimeZoneChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    setTimeZone(e.target.value);
   };
 
   const handleRepeatChange = (e: ChangeEvent<HTMLSelectElement>) => {
@@ -221,9 +234,14 @@ export function useCronjobForm({
         const changed =
           schedule !== null &&
           !scheduleEquals(schedule, cronjob.schedule ?? null);
-        await onSubmit(changed ? { ...base, schedule } : base);
+        const update = {
+          ...base,
+          ...(changed ? { schedule } : {}),
+          ...(timeZone !== cronjob.timeZone ? { timeZone } : {}),
+        };
+        await onSubmit(update);
       } else if (schedule !== null) {
-        await onSubmit({ ...base, schedule });
+        await onSubmit({ ...base, schedule, timeZone });
       }
     } catch {
       // Parent handle components will catch this error
@@ -235,6 +253,8 @@ export function useCronjobForm({
     schedule,
     scheduleOption,
     scheduleSummary,
+    timeZone,
+    timeZones,
     validationError,
     weekdaysError: weekdaysBlocked && hasNoWeekdays,
     isCustom: scheduleOption === "custom",
@@ -244,6 +264,7 @@ export function useCronjobForm({
     hasDuplicateNames,
     handleChange,
     handleScheduleOptionChange,
+    handleTimeZoneChange,
     handleRepeatChange,
     handleEveryHoursChange,
     handleTimeChange,

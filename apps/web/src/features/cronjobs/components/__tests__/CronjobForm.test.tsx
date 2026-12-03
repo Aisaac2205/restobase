@@ -19,6 +19,7 @@ function makeCronjob(schedule: Schedule | null): Cronjob {
     name: "Nightly backup",
     connectionId: "conn-1",
     schedule,
+    timeZone: "UTC",
     isActive: true,
   } as Cronjob;
 }
@@ -126,6 +127,7 @@ describe("CronjobForm: new cronjob", () => {
     expect(dto).toEqual({
       name: "Nightly backup",
       connectionId: "conn-1",
+      timeZone: expect.any(String),
       schedule: { kind: "daily", time: "02:00" },
     });
     expect(dto).not.toHaveProperty("cronExpression");
@@ -148,6 +150,7 @@ describe("CronjobForm: new cronjob", () => {
       expect(submittedDto(onSubmit)).toEqual({
         name: "Nightly backup",
         connectionId: "conn-1",
+        timeZone: expect.any(String),
         schedule,
       });
     },
@@ -199,6 +202,7 @@ describe("CronjobForm: custom schedule builder", () => {
     expect(submittedDto(onSubmit)).toEqual({
       name: "Nightly backup",
       connectionId: "conn-1",
+      timeZone: expect.any(String),
       schedule: { kind: "every_hours", everyHours: 8 },
     });
   });
@@ -217,6 +221,7 @@ describe("CronjobForm: custom schedule builder", () => {
     expect(submittedDto(onSubmit)).toEqual({
       name: "Nightly backup",
       connectionId: "conn-1",
+      timeZone: expect.any(String),
       schedule: { kind: "daily", time: "07:30" },
     });
   });
@@ -274,6 +279,7 @@ describe("CronjobForm: custom schedule builder", () => {
     expect(submittedDto(onSubmit)).toEqual({
       name: "Nightly backup",
       connectionId: "conn-1",
+      timeZone: expect.any(String),
       schedule: { kind: "weekly", time: "02:00", daysOfWeek: [0, 1, 5] },
     });
   });
@@ -325,6 +331,7 @@ describe("CronjobForm: custom schedule builder", () => {
     expect(submittedDto(onSubmit)).toEqual({
       name: "Nightly backup",
       connectionId: "conn-1",
+      timeZone: expect.any(String),
       schedule: { kind: "monthly", time: "02:00", dayOfMonth: 15 },
     });
   });
@@ -544,5 +551,56 @@ describe("CronjobForm: Spanish", () => {
       "true",
     );
     expect(summary()).toHaveTextContent("Cada lunes a las 02:00");
+  });
+});
+
+describe("CronjobForm: time zone", () => {
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  it("preselects the browser zone for a new cronjob and submits it", async () => {
+    const { onSubmit, user } = renderForm();
+    await fillRequiredFields(user);
+
+    expect(screen.getByLabelText("Time zone")).toHaveValue(browserZone);
+    await user.click(screen.getByRole("button", { name: "Create cronjob" }));
+
+    expect(submittedDto(onSubmit)).toMatchObject({ timeZone: browserZone });
+  });
+
+  it("submits the zone the user picked", async () => {
+    const { onSubmit, user } = renderForm();
+    await fillRequiredFields(user);
+
+    await user.selectOptions(screen.getByLabelText("Time zone"), "Asia/Tokyo");
+    await user.click(screen.getByRole("button", { name: "Create cronjob" }));
+
+    expect(submittedDto(onSubmit)).toMatchObject({ timeZone: "Asia/Tokyo" });
+  });
+
+  it("shows the stored zone when editing, even UTC", () => {
+    renderForm({ cronjob: makeCronjob({ kind: "daily", time: "02:00" }) });
+
+    expect(screen.getByLabelText("Time zone")).toHaveValue("UTC");
+  });
+
+  it("does not send the zone when an edit leaves it alone", async () => {
+    const { onSubmit, user } = renderForm({
+      cronjob: makeCronjob({ kind: "daily", time: "02:00" }),
+    });
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(submittedDto(onSubmit)).not.toHaveProperty("timeZone");
+  });
+
+  it("sends the zone when an edit changes it", async () => {
+    const { onSubmit, user } = renderForm({
+      cronjob: makeCronjob({ kind: "daily", time: "02:00" }),
+    });
+
+    await user.selectOptions(screen.getByLabelText("Time zone"), "America/Guatemala");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(submittedDto(onSubmit)).toMatchObject({ timeZone: "America/Guatemala" });
   });
 });

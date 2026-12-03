@@ -75,6 +75,7 @@
   "form.field.repeat": "Repetir",
   "form.field.everyHours": "Intervalo",
   "form.field.time": "Hora",
+  "form.field.timeZone": "Zona horaria",
   "form.field.weekdays": "Días de la semana",
   "form.field.dayOfMonth": "Día del mes",
   "form.field.retention": "Retención",
