@@ -124,6 +124,7 @@ Config en dos niveles:
 - Mantener los componentes de React modulares y con responsabilidad única (SRP); extraer lógica con estado o fetching a hooks personalizados (`use*`).
 - Evitar `useEffect` innecesarios para estado derivado o lógica disparada por eventos; calcular valores derivados durante el render.
 - Usar IDs estables de entidad como `key` en listas dinámicas (nunca el índice del arreglo), evitar parpadeos de carga al refetchear (`keepPreviousData` cuando aplique) y mantener sincronizadas las traducciones `en` / `es`.
+- Evitar comentarios innecesarios en el código. Preferir código autoexplicativo y reservar los comentarios únicamente para casos donde sea indispensable explicar el *por qué* (por ejemplo, invariantes de seguridad o restricciones externas). Si se crea funcionalidad nueva o cambia un comportamiento, documentarlo en `docs/en/` y `docs/es/` en lugar de llenar el código de comentarios que luego habrá que mantener.
 
 ---
 

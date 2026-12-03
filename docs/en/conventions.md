@@ -124,6 +124,7 @@ Two-tier config:
 - Keep React components modular and single-responsibility (SRP); extract stateful and data-fetching logic into custom `use*` hooks.
 - Avoid unnecessary `useEffect` for derived state or event-driven logic; compute derived values during render.
 - Key dynamic lists by stable entity IDs (never array indices), avoid loading flicker on refetches (`keepPreviousData` where appropriate), and keep `en` / `es` i18n locales in sync.
+- Avoid unnecessary inline comments. Prefer clear naming and small functions, and reserve comments only for non-obvious *why*s (e.g., security invariants or external constraints). Document new capabilities or behavior changes in `docs/en/` and `docs/es/` rather than in code comments that must be maintained when the logic evolves.
 
 ---
 

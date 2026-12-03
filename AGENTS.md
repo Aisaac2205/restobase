@@ -25,7 +25,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/en/conventions.md](docs/en/con
   - Mirror backend enums (`apps/api/src/database/enums/`) in frontend union types (`apps/web/src/types/` or `features/<feature>/types.ts`) in the same PR.
   - Mirror authorization features in both `apps/api/src/common/authorization/permissions.ts` (`@RequirePermission`) and `apps/web/src/shared/lib/sections.ts` in the same PR.
 - **Security & Env**: Never commit real secrets or `.env` files. Update `.env.example` and `docs/{en,es}/environment-variables.md` when adding or changing variables. Never weaken PROD restore guardrails or audit integrity.
-- **Docs**: Keep `docs/en/` and `docs/es/` in sync when changing user-facing behavior or architecture.
+- **Comments & Docs**: Avoid unnecessary inline comments — write self-documenting code and only comment non-obvious *why*s (e.g. security invariants or external constraints). Document new features or behavior changes in both `docs/en/` and `docs/es/` instead of adding comments that have to be maintained when logic changes.
 
 ## Verification
 

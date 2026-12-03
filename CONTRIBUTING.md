@@ -82,7 +82,7 @@ Do **not** include scopes in parentheses in commit subjects:
   - Backend enums in `apps/api/src/database/enums/` must be mirrored as union types in `apps/web/src/types/` or `apps/web/src/features/<feature>/types.ts`.
   - Access control features must be added to both `apps/api/src/common/authorization/permissions.ts` (`@RequirePermission('<feature>')`) and `apps/web/src/shared/lib/sections.ts`.
 - **Environment variables & secrets**: Never commit `.env` files with real values. Document any new or changed variable in `.env.example`, `docs/en/environment-variables.md`, and `docs/es/environment-variables.md`.
-- **Bilingual documentation**: When updating user-facing or architectural docs, keep `docs/en/` and `docs/es/` in sync.
+- **Comments & bilingual documentation**: Avoid unnecessary inline comments that narrate the code and drift over time; reserve code comments strictly for non-obvious *why*s (security invariants, workarounds, external constraints). When adding new functionality or changing behavior, document it in both `docs/en/` and `docs/es/` instead.
 
 ---
 
