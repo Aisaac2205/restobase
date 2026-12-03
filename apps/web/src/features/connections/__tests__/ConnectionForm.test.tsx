@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import ConnectionForm from "../components/ConnectionForm";
 import type { Connection } from "../types";
 
@@ -73,5 +74,37 @@ describe("ConnectionForm: phone layout", () => {
       "sm:items-center",
       "sm:justify-end",
     );
+  });
+});
+
+describe("ConnectionForm: engine hints and port validation", () => {
+  it("hints each engine's own port and user", async () => {
+    const user = userEvent.setup();
+    render(<ConnectionForm onSubmit={vi.fn()} onCancel={vi.fn()} isLoading={false} />);
+
+    expect(screen.getByLabelText("Puerto")).toHaveAttribute("placeholder", "5432");
+    expect(screen.getByLabelText("Usuario")).toHaveAttribute("placeholder", "postgres");
+
+    await user.click(screen.getByRole("button", { name: /MySQL/ }));
+
+    expect(screen.getByLabelText("Puerto")).toHaveAttribute("placeholder", "3306");
+    expect(screen.getByLabelText("Usuario")).toHaveAttribute("placeholder", "root");
+  });
+
+  it.each(["0", "70000", "1.5"])("refuses to save with port %s", async (port) => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<ConnectionForm onSubmit={onSubmit} onCancel={vi.fn()} isLoading={false} />);
+
+    await user.type(screen.getByLabelText("Nombre"), "Orders");
+    await user.type(screen.getByLabelText("Host"), "db.internal");
+    await user.type(screen.getByLabelText("Puerto"), port);
+    await user.type(screen.getByLabelText(/Nombre de la base de datos/), "orders");
+    await user.type(screen.getByLabelText("Usuario"), "orders_user");
+    await user.type(screen.getByLabelText("Contraseña"), "secret");
+    await user.click(screen.getByRole("button", { name: "Crear conexión" }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText("El puerto debe ser un número entero entre 1 y 65535")).toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ import {
 import ConnectionsTable from "./components/ConnectionsTable";
 import ConnectionForm from "./components/ConnectionForm";
 import { ConfirmProdDeleteDialog } from "./components/ConfirmProdDeleteDialog";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { ConnectionsStats } from "./components/ConnectionsStats";
 import {
   ConnectionFilters,
@@ -54,7 +55,8 @@ export default function Connections() {
   const [formLoading, setFormLoading] = useState(false);
   const [testResults, setTestResults] = useState<Record<string, ConnectionTestResult>>({});
   const [testLoading, setTestLoading] = useState<Record<string, boolean>>({});
-  // A PROD connection is deleted through the step-up dialog, not `window.confirm`.
+  // A non-PROD connection asks a plain confirmation; a PROD one goes through the step-up dialog.
+  const [deleteTarget, setDeleteTarget] = useState<Connection | null>(null);
   const [prodDeleteTarget, setProdDeleteTarget] = useState<Connection | null>(null);
   const [prodDeleteError, setProdDeleteError] = useState<string | null>(null);
   const [prodDeleting, setProdDeleting] = useState(false);
@@ -119,25 +121,27 @@ export default function Connections() {
   );
 
   const handleDelete = useCallback(
-    async (connection: Connection) => {
+    (connection: Connection) => {
       if (isProdConnection(connection)) {
         setProdDeleteError(null);
         setProdDeleteTarget(connection);
         return;
       }
 
-      const confirmed = window.confirm(t('confirm.delete'));
-      if (!confirmed) return;
-
-      try {
-        await deleteMutation.mutateAsync({ id: connection.id });
-        handleDeleted(connection.id);
-      } catch {
-        // Error surfaced via mutation state
-      }
+      setDeleteTarget(connection);
     },
-    [deleteMutation, handleDeleted, t],
+    [],
   );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteMutation.mutateAsync({ id: deleteTarget.id });
+      handleDeleted(deleteTarget.id);
+    } catch {
+      // Error surfaced via mutation state
+    }
+  }, [deleteTarget, deleteMutation, handleDeleted]);
 
   const handleProdDeleteOpenChange = useCallback(
     (open: boolean) => {
@@ -286,6 +290,7 @@ export default function Connections() {
 
         {showForm && (
           <ConnectionForm
+            key={editingConnection?.id ?? "new"}
             connection={editingConnection}
             onSubmit={handleSubmit}
             onCancel={handleCancel}
@@ -302,12 +307,25 @@ export default function Connections() {
           connections={filtered}
           isLoading={isQueryLoading}
           onEdit={handleEdit}
-          onDelete={(connection) => void handleDelete(connection)}
+          onDelete={handleDelete}
           onTest={(id) => void handleTest(id)}
           testResults={testResults}
           testLoading={testLoading}
         />
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title={t('confirm.deleteTitle')}
+        description={t('confirm.delete')}
+        confirmLabel={t('confirm.deleteAction')}
+        cancelLabel={t('confirm.cancel')}
+        destructive
+        onConfirm={() => void handleConfirmDelete()}
+      />
 
       <ConfirmProdDeleteDialog
         open={prodDeleteTarget !== null}
