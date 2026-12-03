@@ -76,6 +76,7 @@ Do **not** include scopes in parentheses in commit subjects:
 
 ## Project Invariants to Keep in Mind
 
+- **Modern TypeScript & React**: Keep `strict: true` clean and avoid `any` (use explicit types, discriminated unions, and `unknown` with narrowing). In `apps/web`, keep components modular (SRP), move stateful/fetching logic into custom `use*` hooks, avoid unnecessary `useEffect`, use stable entity IDs as keys, and keep `en`/`es` UI strings in sync.
 - **No cross-app imports**: `apps/web` must never import from `apps/api`.
 - **Sync cross-app contracts in the same PR**:
   - Backend enums in `apps/api/src/database/enums/` must be mirrored as union types in `apps/web/src/types/` or `apps/web/src/features/<feature>/types.ts`.

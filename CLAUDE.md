@@ -1,1 +1,1 @@
-Read AGENTS.md before proceeding.
+Read `AGENTS.md` and `CONTRIBUTING.md` before proceeding.

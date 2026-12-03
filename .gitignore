@@ -88,5 +88,5 @@ PRODUCT.md
 DESIGN.md
 plan-ejecucion*.md
 
-# Local agent instructions
-AGENTS.md
+# Local agent instructions (keep repo-wide AGENTS.md tracked)
+AGENTS.local.md
