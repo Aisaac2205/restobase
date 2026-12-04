@@ -17,6 +17,7 @@ export default function Audit() {
     page,
     pageSize,
     isLoading,
+    isPlaceholderData,
     error,
     filters,
     setPage,
@@ -61,6 +62,7 @@ export default function Audit() {
         <AuditTable
           logs={logs}
           isLoading={isLoading}
+          isPlaceholderData={isPlaceholderData}
           total={total}
           page={page}
           pageSize={pageSize}

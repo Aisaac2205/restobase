@@ -72,6 +72,8 @@ export interface DataTableProps<T> {
   /** Stable row key. Without it rows are keyed by position. */
   getRowId?: (item: T, index: number) => string;
   loading?: boolean;
+  /** True while showing previous query data during a background refetch/page change. */
+  isPlaceholderData?: boolean;
   emptyMessage?: string;
   emptyContent?: ReactNode;
   className?: string;
@@ -343,6 +345,7 @@ export function DataTable<T>({
   data,
   getRowId,
   loading = false,
+  isPlaceholderData = false,
   emptyMessage,
   emptyContent,
   className,
@@ -402,7 +405,8 @@ export function DataTable<T>({
       className={cn(
         wrapperClass,
         responsive && "@container/table",
-        "[&_tbody]:[[data-loaded]_&]:opacity-100 @starting-style:[&_tbody]:[[data-loaded]_&]:opacity-0",
+        !isPlaceholderData && "[&_tbody]:[[data-loaded]_&]:opacity-100",
+        "@starting-style:[&_tbody]:[[data-loaded]_&]:opacity-0",
         "[&_tbody]:transition-opacity [&_tbody]:duration-[var(--duration-normal)]",
       )}
       data-loaded=""
@@ -450,7 +454,10 @@ export function DataTable<T>({
             </TableRow>
           </TableHeader>
 
-          <TableBody className={cn(stacked && STACKED_BODY)}>
+          <TableBody
+            aria-busy={isPlaceholderData || undefined}
+            className={cn(stacked && STACKED_BODY, isPlaceholderData && "opacity-60")}
+          >
             {loading ? (
               Array.from({ length: skeletonRows }).map((_, rowIdx) => (
                 <TableRow

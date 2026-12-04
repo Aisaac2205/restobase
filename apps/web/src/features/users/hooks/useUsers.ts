@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/shared/lib/auth-client";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -25,6 +25,7 @@ function filtersKey(filters: UseUsersFilters) {
 export function useUsers(filters: UseUsersFilters = {}) {
   return useQuery<UsersResult>({
     queryKey: filtersKey(filters),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const query: Parameters<typeof authClient.admin.listUsers>[0]["query"] = {
         limit: 100,

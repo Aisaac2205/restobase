@@ -38,6 +38,7 @@ function formatHumanErrorMessage(
 interface DumpsTableProps {
   dumps: BackupJob[];
   isLoading: boolean;
+  isPlaceholderData?: boolean;
   total: number;
   page: number;
   pageSize: number;
@@ -48,6 +49,7 @@ interface DumpsTableProps {
 export function DumpsTable({
   dumps,
   isLoading,
+  isPlaceholderData,
   total,
   page,
   pageSize,
@@ -191,6 +193,7 @@ export function DumpsTable({
         data={dumps}
         getRowId={(item) => item.id}
         loading={isLoading}
+        isPlaceholderData={isPlaceholderData}
         caption={t('nav.dumps', { ns: 'common' })}
         narrowLayout="stack"
         layout="fixed"

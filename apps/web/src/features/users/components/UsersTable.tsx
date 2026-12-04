@@ -29,11 +29,17 @@ function BannedBadge({ t }: { t: (key: string) => string }) {
 interface UsersTableProps {
   users: User[];
   loading: boolean;
+  isPlaceholderData?: boolean;
   /** When true, shows a different empty state (used when filters are active). */
   filtered?: boolean;
 }
 
-export function UsersTable({ users, loading, filtered = false }: UsersTableProps) {
+export function UsersTable({
+  users,
+  loading,
+  isPlaceholderData,
+  filtered = false,
+}: UsersTableProps) {
   const { t } = useTranslation('users')
 
   // Narrower than 42rem each user becomes a card: the name (and a suspended
@@ -100,6 +106,7 @@ export function UsersTable({ users, loading, filtered = false }: UsersTableProps
       data={users}
       getRowId={(item) => item.id}
       loading={loading}
+      isPlaceholderData={isPlaceholderData}
       caption={t('page.title')}
       narrowLayout="stack"
       layout="fixed"

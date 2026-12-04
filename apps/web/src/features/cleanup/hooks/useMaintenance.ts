@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { maintenanceApi } from "../api/maintenance-api";
@@ -25,6 +25,7 @@ export function useDbHygienePreview(olderThanDays: number, enabled: boolean) {
     queryFn: () => maintenanceApi.dbHygienePreview(olderThanDays),
     enabled,
     staleTime: 10_000,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -59,19 +60,33 @@ export function useRunReconcile() {
   });
 }
 
+const HYGIENE_DEBOUNCE_MS = 300;
+
 export function useDbHygienePanel() {
   const { t } = useTranslation("cleanup");
   const [days, setDays] = useState("30");
+  const [debouncedDays, setDebouncedDays] = useState("30");
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedDays(days), HYGIENE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [days]);
+
   const daysNum = Number(days);
   const valid =
     days.trim() !== "" && Number.isInteger(daysNum) && daysNum >= 1;
+  const debouncedDaysNum = Number(debouncedDays);
+  const debouncedValid =
+    debouncedDays.trim() !== "" &&
+    Number.isInteger(debouncedDaysNum) &&
+    debouncedDaysNum >= 1;
 
   const {
     data: preview,
     isError: previewError,
     error: previewErrorDetail,
-  } = useDbHygienePreview(valid ? daysNum : 0, valid);
+  } = useDbHygienePreview(debouncedValid ? debouncedDaysNum : 0, debouncedValid);
   const run = useRunDbHygiene();
 
   const count = preview?.failedCount ?? 0;

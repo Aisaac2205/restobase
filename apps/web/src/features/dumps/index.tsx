@@ -55,6 +55,7 @@ export default function Dumps() {
     data: dumps,
     total,
     isLoading: dumpsLoading,
+    isPlaceholderData: dumpsPlaceholderData,
     error: dumpsError,
   } = useDumps({ page, pageSize, filters });
 
@@ -189,6 +190,7 @@ export default function Dumps() {
         <DumpsTable
           dumps={dumps}
           isLoading={isQueryLoading}
+          isPlaceholderData={dumpsPlaceholderData}
           total={total}
           page={page}
           pageSize={pageSize}
