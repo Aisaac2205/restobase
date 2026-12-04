@@ -1,9 +1,12 @@
-import { Provider } from '@nestjs/common';
+import { Logger, Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Redis, RedisOptions } from 'ioredis';
+import { sanitizeMessage } from '../../common/sanitization/sanitize-message';
 import { buildRedisConnectionOptions } from '../../config/redis-connection';
 
 export const SSE_REDIS = Symbol('SSE_REDIS');
+
+const logger = new Logger('SseRedis');
 
 /**
  * The two Redis connections one API process uses for job event streams.
@@ -33,10 +36,16 @@ export function createSseRedisClient(config: ConfigService, connectionName: stri
   };
 
   const target = buildRedisConnectionOptions(config);
-  if ('url' in target) {
-    return new Redis(target.url, tuning);
-  }
-  return new Redis({ ...tuning, ...target });
+  const client = 'url' in target ? new Redis(target.url, tuning) : new Redis({ ...tuning, ...target });
+
+  // ioredis emits 'error' on every connection-level failure; without a listener Node
+  // re-throws it as an uncaughtException, which registerFatalRuntimePolicy turns into a
+  // process exit. Log it instead and let retryStrategy reconnect.
+  client.on('error', (error: Error) => {
+    logger.warn(`${connectionName} connection error: ${sanitizeMessage(error.message)}`);
+  });
+
+  return client;
 }
 
 export const sseRedisProvider: Provider = {
