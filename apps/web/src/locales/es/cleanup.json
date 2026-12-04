@@ -1,6 +1,7 @@
 {
   "page.title": "Limpieza",
   "page.subtitle": "Supervisa el espacio utilizado y mantén tu almacenamiento y base de datos optimizados.",
+  "loading": "Cargando limpieza...",
   "section.storage.title": "Almacenamiento",
   "section.storage.description": "Espacio total ocupado en Cloudflare R2 por cada conexión.",
   "section.retention.title": "Política de retención",

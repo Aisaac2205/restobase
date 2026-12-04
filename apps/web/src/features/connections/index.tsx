@@ -336,7 +336,7 @@ export default function Connections() {
         onConfirm={(confirmation) => void handleConfirmProdDelete(confirmation)}
       />
 
-      <GlobalLoadingOverlay open={isQueryLoading} label={t('loading', { defaultValue: 'Cargando conexiones...' })} />
+      <GlobalLoadingOverlay open={isQueryLoading} label={t('loading')} />
     </>
   );
 }

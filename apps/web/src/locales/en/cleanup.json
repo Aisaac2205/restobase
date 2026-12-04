@@ -1,6 +1,7 @@
 {
   "page.title": "Cleanup",
   "page.subtitle": "Monitor used space and keep your storage and database optimized.",
+  "loading": "Loading cleanup...",
   "section.storage.title": "Storage",
   "section.storage.description": "Total space used in Cloudflare R2 per connection.",
   "section.retention.title": "Retention policy",

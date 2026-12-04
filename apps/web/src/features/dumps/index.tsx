@@ -296,7 +296,7 @@ export default function Dumps() {
 
       <GlobalLoadingOverlay
         open={isQueryLoading}
-        label={t('loading.fetching', { defaultValue: 'Cargando respaldos...' })}
+        label={t('loading.fetching')}
       />
     </>
   );

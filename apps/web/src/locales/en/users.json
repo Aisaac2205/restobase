@@ -1,6 +1,13 @@
 {
   "page.title": "Users",
   "page.subtitle": "User and role management",
+  "loading": "Loading users...",
+  "filter.search": "Search",
+  "filter.searchPlaceholder": "Name...",
+  "filter.role": "Role",
+  "filter.allRoles": "All roles",
+  "filter.admins": "Administrators",
+  "filter.users": "Users",
   "column.name": "Name",
   "column.email": "Email",
   "column.role": "Role",

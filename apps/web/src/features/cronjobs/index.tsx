@@ -218,7 +218,7 @@ export default function Cronjobs() {
         </div>
       )}
 
-    <GlobalLoadingOverlay open={isQueryLoading} label={t('loading', { defaultValue: 'Cargando cronjobs...' })} />
+    <GlobalLoadingOverlay open={isQueryLoading} label={t('loading')} />
   </>
   );
 }

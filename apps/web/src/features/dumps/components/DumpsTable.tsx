@@ -13,26 +13,18 @@ import { cn } from "@/shared/lib/cn";
 
 function formatHumanErrorMessage(
   rawError: string,
-  t: (key: string, options?: { defaultValue?: string }) => string,
+  t: (key: string) => string,
 ): string {
   if (/ENOENT|spawn (pg_dump|mysqldump|mariadb-dump)/i.test(rawError)) {
-    return t("error.binaryNotFound", {
-      defaultValue: "Herramienta no disponible",
-    });
+    return t("error.binaryNotFound");
   }
   if (/password authentication failed/i.test(rawError)) {
-    return t("error.authFailed", {
-      defaultValue: "Error de acceso",
-    });
+    return t("error.authFailed");
   }
   if (/ECONNREFUSED|Connection refused/i.test(rawError)) {
-    return t("error.connectionRefused", {
-      defaultValue: "Conexión rechazada",
-    });
+    return t("error.connectionRefused");
   }
-  return t("error.genericFailure", {
-    defaultValue: "Error en el respaldo",
-  });
+  return t("error.genericFailure");
 }
 
 interface DumpsTableProps {
