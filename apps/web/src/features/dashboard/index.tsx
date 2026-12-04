@@ -114,7 +114,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <GlobalLoadingOverlay open={isLoading} label={t('header.loading', { defaultValue: 'Cargando dashboard...' })} />
+      <GlobalLoadingOverlay open={isLoading} label={t('header.loading')} />
     </>
   );
 }

@@ -47,7 +47,7 @@ export default function UsersPage() {
       />
     </div>
 
-    <GlobalLoadingOverlay open={isLoading} label={t('loading', { defaultValue: 'Cargando usuarios...' })} />
+    <GlobalLoadingOverlay open={isLoading} label={t('loading')} />
   </>
   );
 }

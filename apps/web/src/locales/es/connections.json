@@ -1,6 +1,7 @@
 {
   "page.title": "Conexiones",
   "page.subtitle": "Gestión y monitoreo de conexiones a bases de datos",
+  "loading": "Cargando conexiones...",
   "column.name": "Nombre",
   "column.environment": "Entorno",
   "column.type": "Tipo",

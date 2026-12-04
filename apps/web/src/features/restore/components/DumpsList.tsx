@@ -78,7 +78,11 @@ export function DumpsList({
               type="button"
               role="option"
               aria-selected={isSelected}
-              aria-label={`Volcado ${dbLabel} ${dump.timestamp} (${formatSize(dump.size)})`}
+              aria-label={t("dumps.optionAria", {
+                db: dbLabel,
+                timestamp: dump.timestamp,
+                size: formatSize(dump.size),
+              })}
               disabled={disabled}
               onClick={() => onChange(dump)}
               className={cn(

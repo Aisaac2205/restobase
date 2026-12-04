@@ -72,7 +72,7 @@ export default function Audit() {
       </div>
     </div>
 
-    <GlobalLoadingOverlay open={isLoading} label={t('loading', { defaultValue: 'Cargando auditoría...' })} />
+    <GlobalLoadingOverlay open={isLoading} label={t('loading')} />
   </>
   );
 }

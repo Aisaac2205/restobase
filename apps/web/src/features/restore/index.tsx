@@ -273,7 +273,7 @@ export default function Restore() {
       {/* Global Loading Overlay with Tetromino animation */}
       <GlobalLoadingOverlay
         open={connectionsLoading || sourceConnectionsLoading || state === "running" || restoreLoading}
-        label={state === "running" || restoreLoading ? t('progress.restoring') : t('progress.loading', { defaultValue: 'Cargando...' })}
+        label={state === "running" || restoreLoading ? t('progress.restoring') : t('progress.loading')}
         sublabel={state === "running" || restoreLoading ? t('progress.wait') : undefined}
       />
     </div>

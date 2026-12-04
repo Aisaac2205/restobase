@@ -1,6 +1,13 @@
 {
   "page.title": "Usuarios",
   "page.subtitle": "Gestión de usuarios y roles del sistema",
+  "loading": "Cargando usuarios...",
+  "filter.search": "Buscar",
+  "filter.searchPlaceholder": "Nombre...",
+  "filter.role": "Rol",
+  "filter.allRoles": "Todos los roles",
+  "filter.admins": "Administradores",
+  "filter.users": "Usuarios",
   "column.name": "Nombre",
   "column.email": "Correo",
   "column.role": "Rol",

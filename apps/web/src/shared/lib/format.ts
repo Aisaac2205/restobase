@@ -116,19 +116,19 @@ export function formatEnvironment(env: string | null | undefined): string {
   if (!env) return '-'
   const normalized = env.toLowerCase().trim()
   if (normalized === 'prod' || normalized === 'production') {
-    return i18n.t('env.prod', { ns: 'common', defaultValue: 'Producción' })
+    return i18n.t('env.prod', { ns: 'common' })
   }
   if (normalized === 'dev' || normalized === 'development') {
-    return i18n.t('env.dev', { ns: 'common', defaultValue: 'Desarrollo' })
+    return i18n.t('env.dev', { ns: 'common' })
   }
   if (normalized === 'qa') {
-    return i18n.t('env.qa', { ns: 'common', defaultValue: 'QA' })
+    return i18n.t('env.qa', { ns: 'common' })
   }
   if (normalized === 'staging') {
-    return i18n.t('env.staging', { ns: 'common', defaultValue: 'Staging' })
+    return i18n.t('env.staging', { ns: 'common' })
   }
   if (normalized === 'test' || normalized === 'testing') {
-    return i18n.t('env.test', { ns: 'common', defaultValue: 'Test' })
+    return i18n.t('env.test', { ns: 'common' })
   }
   const key = `env.${normalized}`
   return i18n.exists(key, { ns: 'common' })

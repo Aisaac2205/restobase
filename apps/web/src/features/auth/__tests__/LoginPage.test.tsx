@@ -253,5 +253,13 @@ describe("LoginPage", () => {
       ).not.toBe(LOGIN_THEME_COLOR);
       expect(screen.queryByLabelText("Correo electrónico")).not.toBeInTheDocument();
     });
+
+    it("localizes the password visibility toggle aria-label in Spanish", () => {
+      renderLoginPage();
+
+      expect(
+        screen.getByRole("button", { name: "Mostrar contraseña" }),
+      ).toBeInTheDocument();
+    });
   });
 });
