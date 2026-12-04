@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
 import { useRestore } from "../useRestore";
 import { restoreApi } from "../../api/restore-api";
 import type { RestoreDto, RestoreJob } from "../../types";
@@ -82,5 +83,45 @@ describe("useRestore job tracking", () => {
     const calls = vi.mocked(restoreApi.getRestore).mock.calls.length;
     await vi.advanceTimersByTimeAsync(5000);
     expect(vi.mocked(restoreApi.getRestore).mock.calls.length).toBe(calls);
+  });
+
+  it("extracts API error body on dry-run failure and falls back instead of showing raw Axios status on restore failure", async () => {
+    const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders() };
+    const apiErr = new AxiosError(
+      "Request failed with status code 403",
+      "ERR_BAD_REQUEST",
+      config,
+      undefined,
+      {
+        status: 403,
+        statusText: "Forbidden",
+        headers: {},
+        config,
+        data: { error: { message: "Target DB is PROD" } },
+      },
+    );
+    const proxyErr = new AxiosError(
+      "Request failed with status code 502",
+      "ERR_BAD_RESPONSE",
+      config,
+      undefined,
+      {
+        status: 502,
+        statusText: "Bad Gateway",
+        headers: {},
+        config,
+        data: "<html>Bad Gateway</html>",
+      },
+    );
+
+    vi.mocked(restoreApi.executeDryRun).mockRejectedValueOnce(apiErr);
+    vi.mocked(restoreApi.executeRestore).mockRejectedValueOnce(proxyErr);
+    const { result } = setup();
+
+    await act(() => result.current.executeDryRun({ ...dto, isDryRun: true }));
+    expect(result.current.error).toBe("Target DB is PROD");
+
+    await act(() => result.current.confirmRestore(dto));
+    expect(result.current.error).not.toContain("status code 502");
   });
 });

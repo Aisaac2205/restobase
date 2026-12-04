@@ -4,6 +4,7 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { useTranslation } from "react-i18next";
 import { formatDateTimeShort } from "@/shared/lib/format";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import postgresSvg from "@/shared/assets/PostgresSQL.svg";
 import mysqlSvg from "@/shared/assets/MySQL.svg";
 import { engineLogoClass } from "@/shared/components/EngineIcon";
@@ -95,7 +96,7 @@ export function RestoreHistory({
       await queryClient.invalidateQueries({ queryKey: ["restore", "history"] });
       setJobToCancel(null);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("toast.cancelError");
+      const message = apiErrorMessage(err, t("toast.cancelError"));
       toast.error(t("toast.cancelError"), { description: message });
     } finally {
       setCancellingJobId(null);

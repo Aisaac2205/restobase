@@ -2,6 +2,7 @@ import { useId, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { HardDrive, Database, Radio, Clock, SlidersHorizontal } from "lucide-react";
 import { formatDateTimeShort as formatDate } from "@/shared/lib/format";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { useTranslation } from "react-i18next";
 import { StatCard } from "@/shared/ui/stat-card";
 import { Card, CardContent } from "@/shared/ui/card";
@@ -94,10 +95,7 @@ export function StoragePanel() {
           className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {t("error.loadStorage", {
-            message:
-              error instanceof Error
-                ? error.message
-                : t("error.generic", { ns: "common" }),
+            message: apiErrorMessage(error, t("error.generic", { ns: "common" })),
           })}
         </div>
       )}

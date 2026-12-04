@@ -9,6 +9,7 @@ import { connectionRetentionApi } from "../api/connection-retention-api";
 import { BACKUP_CATEGORIES } from "@/types/backup.types";
 import type { BackupCategory } from "@/types/backup.types";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { RETENTION_QUERY_KEY, useRetentionRun } from "./useRetentionRun";
 import { useTranslation } from "react-i18next";
 import type {
@@ -268,8 +269,7 @@ export function useConnectionRetention(connectionSlug: string) {
       });
       return true;
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : t("toast.policyError");
+      const message = apiErrorMessage(err, t("toast.policyError"));
       toast.error(t("toast.policyError"), { description: message });
       return false;
     }
@@ -280,8 +280,7 @@ export function useConnectionRetention(connectionSlug: string) {
       // Only enqueues; the outcome is reported when the job ends.
       await runRetention.run();
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : t("toast.cleanupRunError");
+      const message = apiErrorMessage(err, t("toast.cleanupRunError"));
       toast.error(t("toast.cleanupRunError"), { description: message });
     } finally {
       setConfirmOpen(false);

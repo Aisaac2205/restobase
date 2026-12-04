@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { maintenanceApi } from "../api/maintenance-api";
 import type {
   StorageOverview,
@@ -99,7 +100,7 @@ export function useDbHygienePanel() {
         toast.success(t("toast.hygieneSuccess", { count: result.deleted }));
       },
       onError: (error) => {
-        toast.error(error.message || t("toast.hygieneError"));
+        toast.error(apiErrorMessage(error, t("toast.hygieneError")));
       },
     });
   }
@@ -159,7 +160,7 @@ export function useReconcilePanel() {
         }
       },
       onError: (error) =>
-        toast.error(error.message || t("toast.reconcileError")),
+        toast.error(apiErrorMessage(error, t("toast.reconcileError"))),
     });
   }
 

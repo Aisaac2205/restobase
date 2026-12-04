@@ -1,5 +1,6 @@
 import { Loader2, AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import {
@@ -49,9 +50,7 @@ export function DbHygienePanel() {
             role="alert"
             className="rounded-md border border-error-border bg-error-bg px-3 py-2 text-xs text-error-foreground"
           >
-            {previewErrorDetail instanceof Error
-              ? previewErrorDetail.message
-              : t("hygiene.errorPreview")}
+            {apiErrorMessage(previewErrorDetail, t("hygiene.errorPreview"))}
           </div>
         )}
 

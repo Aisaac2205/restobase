@@ -37,6 +37,7 @@ import {
 } from "@/shared/ui/pagination";
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
 import { useSmoothLoading } from "@/shared/hooks/useSmoothLoading";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { DumpsStats } from "./components/DumpsStats";
 import { DumpsTable } from "./components/DumpsTable";
 import DumpsFilters from "./components/DumpsFilters";
@@ -95,8 +96,7 @@ export default function Dumps() {
       track(jobId);
       await queryClient.invalidateQueries({ queryKey: ["dumps"] });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : t('toast.createError');
+      const message = apiErrorMessage(err, t('toast.createError'));
       setBackupError(message);
       toast.error(t('toast.createError'), { description: message });
     } finally {
@@ -174,7 +174,7 @@ export default function Dumps() {
         {(dumpsError || backupError) && (
           <Alert variant="destructive">
             <AlertDescription>
-              {backupError ?? dumpsError?.message ?? "Error desconocido"}
+              {backupError ?? apiErrorMessage(dumpsError, t('error.generic', { ns: 'common' }))}
             </AlertDescription>
           </Alert>
         )}

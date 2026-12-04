@@ -230,7 +230,7 @@ export default function Connections() {
         <PageHeader title={t('page.title')} />
         <Alert variant="destructive">
           <AlertDescription>
-            {t('error.load', { message: queryError instanceof Error ? queryError.message : t('error.generic', { ns: 'common' }) })}
+            {t('error.load', { message: apiErrorMessage(queryError, t('error.generic', { ns: 'common' })) })}
           </AlertDescription>
         </Alert>
       </div>

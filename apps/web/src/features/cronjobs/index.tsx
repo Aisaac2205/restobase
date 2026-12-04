@@ -23,6 +23,7 @@ import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
 import { useSmoothLoading } from "@/shared/hooks/useSmoothLoading";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { Clock, Plus } from "lucide-react";
 import type { Cronjob, CreateCronjobDto, UpdateCronjobDto } from "./types";
 
@@ -85,9 +86,7 @@ export default function Cronjobs() {
         setShowForm(false);
         setEditingCronjob(undefined);
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : t('toast.error');
-        toast.error(message);
+        toast.error(apiErrorMessage(err, t('toast.error')));
       }
     },
     [editingCronjob, createMutation, updateMutation, t],
@@ -99,9 +98,7 @@ export default function Cronjobs() {
         await deleteMutation.mutateAsync(id);
         toast.success(t('toast.deleted'));
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : t('toast.deleteError');
-        toast.error(message);
+        toast.error(apiErrorMessage(err, t('toast.deleteError')));
       }
     },
     [deleteMutation, t],
@@ -121,9 +118,7 @@ export default function Cronjobs() {
           newActive ? t('toast.activated') : t('toast.paused'),
         );
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : t('toast.statusError');
-        toast.error(message);
+        toast.error(apiErrorMessage(err, t('toast.statusError')));
       } finally {
         setToggleLoading((prev) => ({ ...prev, [id]: false }));
       }
@@ -146,7 +141,7 @@ export default function Cronjobs() {
           <PageHeader title="Cronjobs" />
           <Alert variant="destructive">
             <AlertDescription>
-              {t('error.load', { message: queryError instanceof Error ? queryError.message : t('error.generic', { ns: 'common' }) })}
+              {t('error.load', { message: apiErrorMessage(queryError, t('error.generic', { ns: 'common' })) })}
             </AlertDescription>
           </Alert>
         </div>
@@ -186,9 +181,7 @@ export default function Cronjobs() {
           {mutationError && (
             <Alert variant="destructive">
               <AlertDescription>
-                {mutationError instanceof Error
-                  ? mutationError.message
-                  : t('error.unexpected', { ns: 'common' })}
+                {apiErrorMessage(mutationError, t('error.unexpected', { ns: 'common' }))}
               </AlertDescription>
             </Alert>
           )}
