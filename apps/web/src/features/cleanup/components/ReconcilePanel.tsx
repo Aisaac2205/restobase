@@ -1,5 +1,6 @@
 import { Loader2, AlertTriangle, CheckCircle2, AlertCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import {
@@ -109,7 +110,7 @@ export function ReconcilePanel() {
             className="rounded-md border border-error-border bg-error-bg px-4 py-3 text-sm text-error-foreground"
           >
             {t("reconcile.errorAnalysis")}{" "}
-            {error instanceof Error ? error.message : t("error.generic", { ns: "common" })}
+            {apiErrorMessage(error, t("error.generic", { ns: "common" }))}
           </div>
         </CardContent>
       </Card>

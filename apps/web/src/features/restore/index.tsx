@@ -19,6 +19,7 @@ import { DryRunResult } from "./components/DryRunResult";
 import { RestoreHistory } from "./components/RestoreHistory";
 import { ConfirmRestoreDialog } from "./components/ConfirmRestoreDialog";
 import { formatDateTimeShort as formatDate } from "@/shared/lib/format";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { PageHeader } from "@/shared/ui/page-header";
 
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
@@ -142,7 +143,11 @@ export default function Restore() {
     reset();
   }
 
-  const displayError = restoreError ?? (connectionsError?.message ?? null);
+  const displayError =
+    restoreError ??
+    (connectionsError
+      ? apiErrorMessage(connectionsError, t("error.generic", { ns: "common" }))
+      : null);
 
   const subtitle =
     state === "idle"
