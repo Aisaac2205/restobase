@@ -31,6 +31,7 @@ import type { AuditLog } from "../types";
 interface AuditTableProps {
   logs: AuditLog[];
   isLoading: boolean;
+  isPlaceholderData?: boolean;
   total: number;
   page: number;
   pageSize: number;
@@ -255,6 +256,7 @@ function AuditPagination({
 export default function AuditTable({
   logs,
   isLoading,
+  isPlaceholderData,
   total,
   page,
   pageSize,
@@ -324,6 +326,7 @@ export default function AuditTable({
         data={logs}
         getRowId={(item) => item.id}
         loading={isLoading}
+        isPlaceholderData={isPlaceholderData}
         caption={t('page.subtitle')}
         narrowLayout="stack"
         layout="fixed"

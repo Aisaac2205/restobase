@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAudit } from "./useAudit";
 import type { AuditLog } from "../types";
@@ -85,5 +85,36 @@ describe("useAudit", () => {
 
     expect(result.current.logs).toHaveLength(0);
     expect(result.current.total).toBe(0);
+  });
+
+  it("keeps previous logs and flags placeholder data while fetching the next page", async () => {
+    let resolvePage2: (value: unknown) => void = () => {};
+    mockApiClient.get
+      .mockResolvedValueOnce({
+        data: { data: [mockLog], total: 50, page: 1, pageSize: 25 },
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePage2 = resolve;
+        }),
+      );
+
+    const { result } = renderHook(() => useAudit(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.logs).toHaveLength(1));
+
+    act(() => result.current.setPage(2));
+
+    await waitFor(() => expect(mockApiClient.get).toHaveBeenCalledTimes(2));
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.isPlaceholderData).toBe(true);
+    expect(result.current.logs).toEqual([mockLog]);
+
+    resolvePage2({
+      data: { data: [{ ...mockLog, id: "2" }], total: 50, page: 2, pageSize: 25 },
+    });
+    await waitFor(() => expect(result.current.isPlaceholderData).toBe(false));
+    expect(result.current.logs[0].id).toBe("2");
   });
 });

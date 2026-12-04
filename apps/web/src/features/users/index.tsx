@@ -4,6 +4,7 @@ import { UsersFilters, useUserFilters } from "./components/UsersFilters";
 import { UsersTable } from "./components/UsersTable";
 import { CreateUserDialog } from "./components/CreateUserDialog";
 import { PageHeader } from "@/shared/ui/page-header";
+import { Alert, AlertDescription } from "@/shared/ui/alert";
 
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,7 @@ export default function UsersPage() {
   const { t } = useTranslation('users')
   const { filters, setFilters } = useUserFilters();
   const queryFilters = toQueryFilters(filters);
-  const { data, isLoading } = useUsers(queryFilters);
+  const { data, isLoading, isPlaceholderData, error } = useUsers(queryFilters);
   const users = data?.users ?? [];
   const hasActiveFilters = filters.search !== "" || filters.role !== "";
 
@@ -31,11 +32,17 @@ export default function UsersPage() {
         subtitle={t('page.subtitle')}
         actions={<CreateUserDialog />}
       />
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      )}
       <UsersStats users={users} loading={isLoading} />
       <UsersFilters filters={filters} onChange={setFilters} />
       <UsersTable
         users={users}
         loading={isLoading}
+        isPlaceholderData={isPlaceholderData}
         filtered={hasActiveFilters}
       />
     </div>
