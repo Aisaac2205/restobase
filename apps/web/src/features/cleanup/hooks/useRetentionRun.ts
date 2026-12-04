@@ -118,6 +118,8 @@ export function useRetentionRun(
       queryClient.removeQueries({
         queryKey: [...RETENTION_QUERY_KEY, connectionSlug, "run"],
       });
+      finishedRef.current.delete(data.jobId);
+      sawLiveRef.current.delete(data.jobId);
       startedHereRef.current = data.jobId;
       setProgress(null);
       setStreamFailed(false);

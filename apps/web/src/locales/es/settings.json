@@ -33,6 +33,7 @@
   "sessions.revoke": "Cerrar",
   "sessions.revoked": "Sesión cerrada",
   "sessions.revokeError": "No se pudo cerrar la sesión",
+  "sessions.loadError": "No se pudieron cargar las sesiones activas.",
   "sessions.empty": "No se encontraron sesiones activas.",
   "sessions.unknownDevice": "Navegador o dispositivo desconocido",
   "notifications.providerTitle": "Correo electrónico",
