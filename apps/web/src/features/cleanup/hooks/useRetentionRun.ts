@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { APP_CONFIG } from "@/config";
+import { parseSseEvent } from "@/shared/lib/sse-event";
 import { connectionRetentionApi } from "../api/connection-retention-api";
 import type { RetentionRunStatus } from "../types";
 
@@ -32,30 +33,6 @@ export function retentionRunStreamUrl(connectionSlug: string, jobId: string): st
   return `${APP_CONFIG.apiBaseUrl}/maintenance/retention/${encodeURIComponent(
     connectionSlug,
   )}/run/${encodeURIComponent(jobId)}/stream`;
-}
-
-function isStreamEvent(value: unknown): value is RunStreamEvent {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    "type" in value &&
-    typeof value.type === "string"
-  );
-}
-
-/** Frames arrive bare or wrapped as `{ data: event }` by the API's interceptor. */
-function parseEvent(raw: unknown): RunStreamEvent | null {
-  if (typeof raw !== "string") return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (isStreamEvent(parsed)) return parsed;
-    if (parsed && typeof parsed === "object" && "data" in parsed && isStreamEvent(parsed.data)) {
-      return parsed.data;
-    }
-  } catch {
-    // Ignored: the status endpoint settles the outcome anyway.
-  }
-  return null;
 }
 
 /**
@@ -158,7 +135,7 @@ export function useRetentionRun(
       });
 
     source.onmessage = (message: MessageEvent) => {
-      const event = parseEvent(message.data);
+      const event = parseSseEvent<RunStreamEvent>(message.data);
       if (!event) return;
       if (event.type === "progress") {
         const { percent, processed = 0, total = 0 } = event.payload;

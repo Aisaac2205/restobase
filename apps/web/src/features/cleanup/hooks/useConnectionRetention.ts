@@ -6,7 +6,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { connectionRetentionApi } from "../api/connection-retention-api";
-import { useConnections } from "@/features/connections/hooks/useConnections";
 import { BACKUP_CATEGORIES } from "@/types/backup.types";
 import type { BackupCategory } from "@/types/backup.types";
 import { toast } from "sonner";
@@ -360,24 +359,4 @@ function useRetentionSchedule() {
     queryFn: connectionRetentionApi.getSchedule,
     staleTime: 60 * 60_000,
   });
-}
-
-export function useConnectionRetentionPanel() {
-  const { data: connections = [], isLoading: connectionsLoading } =
-    useConnections();
-  const [connectionSlug, setConnectionSlug] = useState<string>("");
-
-  const retention = useConnectionRetention(connectionSlug);
-
-  return {
-    ...retention,
-    connections,
-    connectionsLoading,
-    connectionSlug,
-    setConnectionSlug,
-    connectionSelected: connectionSlug !== "",
-    isLoading: connectionsLoading || retention.isLoading,
-    policiesError: retention.isError,
-    policiesErrorObj: retention.error,
-  };
 }

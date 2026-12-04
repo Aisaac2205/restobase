@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { APP_CONFIG } from "@/config";
+import { parseSseEvent } from "@/shared/lib/sse-event";
 import type { BackupJob } from "../types";
 
 /** Upper bound of EventSource connections this page keeps open at once. */
@@ -47,34 +48,6 @@ interface UseBackupStreamsReturn {
 
 export function backupStreamUrl(jobId: string): string {
   return `${APP_CONFIG.apiBaseUrl}/backups/${encodeURIComponent(jobId)}/stream`;
-}
-
-function isStreamEvent(value: unknown): value is BackupStreamEvent {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    "type" in value &&
-    typeof value.type === "string"
-  );
-}
-
-/**
- * The API's global TransformInterceptor maps every SSE message too, so each
- * frame arrives as `{"data":{"type":...,"payload":...}}` rather than the bare
- * event. Both shapes are accepted.
- */
-function parseEvent(raw: unknown): BackupStreamEvent | null {
-  if (typeof raw !== "string") return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (isStreamEvent(parsed)) return parsed;
-    if (parsed && typeof parsed === "object" && "data" in parsed && isStreamEvent(parsed.data)) {
-      return parsed.data;
-    }
-  } catch {
-    // Malformed frames are ignored; the terminal event still closes the stream.
-  }
-  return null;
 }
 
 function isActive(job: BackupJob): boolean {
@@ -125,7 +98,7 @@ export function useBackupStreams(jobs: BackupJob[]): UseBackupStreamsReturn {
 
       source.onmessage = (message: MessageEvent) => {
         if (!isCurrent()) return;
-        const event = parseEvent(message.data);
+        const event = parseSseEvent<BackupStreamEvent>(message.data);
         if (!event) return;
 
         if (event.type === "completed") {
