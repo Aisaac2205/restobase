@@ -1,17 +1,3 @@
-export type AuditAction =
-  | "backup.created"
-  | "backup.deleted"
-  | "restore.started"
-  | "restore.completed"
-  | "restore.failed"
-  | "connection.created"
-  | "connection.updated"
-  | "connection.deleted"
-  | "cronjob.created"
-  | "cronjob.updated"
-  | "cronjob.deleted"
-  | "cronjob.toggled";
-
 export type ResourceType =
   | "auth"
   | "backup"
@@ -29,7 +15,7 @@ export type AuditSeverity = "low" | "medium" | "high" | "critical";
 
 export interface AuditLog {
   id: string;
-  action: AuditAction | string;
+  action: string;
   userId: string;
   username: string;
   resourceType: ResourceType | string;
