@@ -24,7 +24,15 @@ export default function Dashboard() {
     isLoading: dashboardLoading,
     errors: dashboardErrors,
   } = useDashboard();
-  const { data: connections = [], isLoading: connectionsLoading } = useConnectionStats();
+  const {
+    data: connections = [],
+    isLoading: connectionsLoading,
+    error: connectionsError,
+  } = useConnectionStats();
+  const pageErrors = [
+    ...dashboardErrors,
+    ...(connectionsError ? [connectionsError] : []),
+  ];
   // The card shows the failures; the page reads the same query (one request) so a new failure is announced.
   const { data: recentFailures = [] } = useRecentFailures();
 
@@ -41,11 +49,11 @@ export default function Dashboard() {
 
   return (
     <>
-      {dashboardErrors.length > 0 ? (
+      {pageErrors.length > 0 ? (
         <div className="w-full space-y-5 sm:space-y-8 p-4 sm:p-6">
           <Alert variant="destructive">
             <AlertDescription>
-              {t('error.load', { message: dashboardErrors[0]?.message ?? t('error.generic', { ns: 'common' }) })}
+              {t('error.load', { message: pageErrors[0]?.message ?? t('error.generic', { ns: 'common' }) })}
             </AlertDescription>
           </Alert>
         </div>

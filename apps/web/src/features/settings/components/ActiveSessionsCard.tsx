@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Laptop, Loader2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
+import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Badge, BadgeDot } from "@/shared/ui/badge";
 import { Card, CardContent } from "@/shared/ui/card";
 import { useActiveSessions } from "../hooks/useActiveSessions";
@@ -12,7 +13,7 @@ interface ActiveSessionsCardProps {
 
 export function ActiveSessionsCard({ userId, sessionId }: ActiveSessionsCardProps) {
   const { t } = useTranslation(["settings", "common"]);
-  const { sessions, isLoading, revokingToken, revokeSession } = useActiveSessions(
+  const { sessions, isLoading, isError, error, revokingToken, revokeSession } = useActiveSessions(
     userId,
     sessionId,
   );
@@ -35,6 +36,12 @@ export function ActiveSessionsCard({ userId, sessionId }: ActiveSessionsCardProp
             <Loader2 className="size-3.5 animate-spin" />
             <span>{t("common:route.loading")}</span>
           </div>
+        ) : isError ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {error instanceof Error ? error.message : t("settings:sessions.loadError")}
+            </AlertDescription>
+          </Alert>
         ) : sessions.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("settings:sessions.empty")}</p>
         ) : (
