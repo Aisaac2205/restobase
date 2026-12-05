@@ -9,6 +9,7 @@ import {
 import { toJsonRecord } from './audit/to-json-record';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './password-policy/password-policy';
 import { createPasswordPolicyHook } from './password-policy/password-policy-hook';
+import { createAuthSecurityHook } from './security/auth-security-hook';
 import { SESSION_IDLE_TIMEOUT_SECONDS, SESSION_REFRESH_INTERVAL_SECONDS } from './session-lifetime';
 
 export const authPool = new Pool({
@@ -34,6 +35,7 @@ const captureAuthAuditActor = createAuthAuditBeforeHook(
   },
 );
 
+const enforceAuthSecurity = createAuthSecurityHook();
 const enforcePasswordPolicy = createPasswordPolicyHook();
 
 export const auth = betterAuth({
@@ -41,11 +43,13 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   basePath: '/api/auth',
   secret: process.env.BETTER_AUTH_SECRET,
+  disabledPaths: ['/verify-password'],
   trustedOrigins: process.env.CORS_ORIGIN
     ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
     : [],
   emailAndPassword: {
     enabled: true,
+    disableSignUp: true,
     // Better Auth enforces these on sign-up, change-password, reset-password
     // and admin set-user-password, but NOT on admin create-user (1.7.10 only
     // checks the maximum there). The hook below applies the whole policy,
@@ -55,12 +59,17 @@ export const auth = betterAuth({
     minPasswordLength: PASSWORD_MIN_LENGTH,
     maxPasswordLength: PASSWORD_MAX_LENGTH,
   },
-  plugins: [admin()],
+  plugins: [
+    admin({
+      impersonationSessionDuration: SESSION_IDLE_TIMEOUT_SECONDS,
+    }),
+  ],
   hooks: {
     // Captures the signed-in caller before /sign-out deletes the session or an
-    // /admin/* check rejects, then enforces password policy on new passwords.
+    // /admin/* check rejects, then enforces auth security guards and password policy.
     before: createAuthMiddleware(async (ctx) => {
       await captureAuthAuditActor(ctx);
+      await enforceAuthSecurity(ctx);
       await enforcePasswordPolicy(ctx);
     }),
     after: createAuthMiddleware(async (ctx) => {

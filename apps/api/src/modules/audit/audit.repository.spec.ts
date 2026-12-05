@@ -93,6 +93,18 @@ describe('AuditRepository', () => {
         }),
       );
     });
+
+    it('treats Object.prototype keys like constructor as literal resourceType values', async () => {
+      mockRepo.findAndCount!.mockResolvedValue([[], 0]);
+
+      await auditRepo.findAll({ resourceType: 'constructor' }, { page: 1, pageSize: 25 });
+
+      expect(mockRepo.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { resourceType: 'constructor' },
+        }),
+      );
+    });
   });
 
   describe('findAll — unpaginated (backward compat)', () => {
