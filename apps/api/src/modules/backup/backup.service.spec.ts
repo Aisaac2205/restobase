@@ -8,7 +8,7 @@ import { BackupService } from './backup.service';
 import { isJobStreamClosed } from './backup-stream';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
-import { R2Service } from './r2.service';
+import { STORAGE_PROVIDER } from './storage-provider.interface';
 import { ConnectionsService } from '../connections/connections.service';
 import { SseService } from '../../shared/sse/sse.service';
 import { BACKUP_QUEUE_NAME } from './backup.constants';
@@ -144,7 +144,7 @@ describe('BackupService', () => {
         BackupService,
         { provide: BackupRepository, useValue: mockBackupRepository },
         { provide: BackupLeaseRepository, useValue: mockBackupLeaseRepository },
-        { provide: R2Service, useValue: mockR2Service },
+        { provide: STORAGE_PROVIDER, useValue: mockR2Service },
         { provide: ConnectionsService, useValue: mockConnectionsService },
         { provide: SseService, useValue: mockSseService },
         { provide: getQueueToken(BACKUP_QUEUE_NAME), useValue: mockQueue },

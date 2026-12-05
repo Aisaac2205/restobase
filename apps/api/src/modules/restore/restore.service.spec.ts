@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Readable } from 'stream';
 import { BackupService } from '../backup/backup.service';
-import { R2Service } from '../backup/r2.service';
+import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
 import { RestoreStrategy } from '../backup/interfaces/restore-strategy.interface';
 import { RestoreRollbackError } from '../backup/strategies/mysql-schema-objects';
 import { ConnectionsService } from '../connections/connections.service';
@@ -75,7 +75,7 @@ describe('RestoreService finalizer', () => {
             }),
           },
         },
-        { provide: R2Service, useValue: { download: async () => Readable.from('dump'), downloadJson: async () => null } },
+        { provide: STORAGE_PROVIDER, useValue: { download: async () => Readable.from('dump'), downloadJson: async () => null } },
         {
           provide: BackupService,
           useValue: {
@@ -166,7 +166,7 @@ describe('RestoreService finalizer', () => {
             }),
           },
         },
-        { provide: R2Service, useValue: { download: async () => Readable.from('dump'), downloadJson: async () => null } },
+        { provide: STORAGE_PROVIDER, useValue: { download: async () => Readable.from('dump'), downloadJson: async () => null } },
         {
           provide: BackupService,
           useValue: {
@@ -296,7 +296,7 @@ describe('RestoreService engine compatibility by sourceBackupId', () => {
             writeDump: jest.fn(),
           },
         },
-        { provide: R2Service, useValue: { download: jest.fn().mockResolvedValue(Readable.from('dump')) } },
+        { provide: STORAGE_PROVIDER, useValue: { download: jest.fn().mockResolvedValue(Readable.from('dump')) } },
         { provide: BackupService, useValue: backupService },
         { provide: ConnectionsService, useValue: connectionsService },
         { provide: ServerFingerprintService, useValue: { assertNotProduction: async () => undefined } },
@@ -544,7 +544,7 @@ describe('RestoreService executeRestoreAsync lease renewal heartbeat', () => {
           },
         },
         {
-          provide: R2Service,
+          provide: STORAGE_PROVIDER,
           useValue: {
             download: jest.fn().mockResolvedValue(Readable.from('dump content')),
           },
@@ -731,7 +731,7 @@ describe('RestoreService queue and cancelRestore', () => {
           },
         },
         {
-          provide: R2Service,
+          provide: STORAGE_PROVIDER,
           useValue: {
             download: jest.fn().mockResolvedValue(Readable.from('dump content')),
             downloadJson: jest.fn().mockResolvedValue(null),
@@ -932,7 +932,7 @@ describe('RestoreService deadline of the whole restore', () => {
         { provide: RestoreLeaseRepository, useValue: leaseRepository },
         { provide: RestoreExecutionOwnershipService, useValue: ownership },
         { provide: RestoreStagingService, useValue: staging },
-        { provide: R2Service, useValue: r2 },
+        { provide: STORAGE_PROVIDER, useValue: r2 },
         {
           provide: BackupService,
           useValue: {

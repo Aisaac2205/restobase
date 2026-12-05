@@ -15,6 +15,7 @@ import { BackupLeaseRepository } from './backup-lease.repository';
 import { BackupProcessor } from './backup.processor';
 import { BACKUP_QUEUE_NAME } from './backup.constants';
 import { R2Service } from './r2.service';
+import { STORAGE_PROVIDER } from './storage-provider.interface';
 import { PgToolchain } from './strategies/pg-toolchain';
 import { PostgresBackupStrategy } from './strategies/postgres-backup.strategy';
 import { MySQLBackupStrategy } from './strategies/mysql-backup.strategy';
@@ -46,6 +47,7 @@ import { RestoreStrategy } from './interfaces/restore-strategy.interface';
     BackupLeaseRepository,
     BackupProcessor,
     R2Service,
+    { provide: STORAGE_PROVIDER, useExisting: R2Service },
     PgToolchain,
     PostgresBackupStrategy,
     MySQLBackupStrategy,
@@ -84,6 +86,7 @@ import { RestoreStrategy } from './interfaces/restore-strategy.interface';
     BackupLeaseRepository,
     BackupProcessor,
     R2Service,
+    STORAGE_PROVIDER,
     'BACKUP_STRATEGIES',
     'RESTORE_STRATEGIES',
   ],

@@ -5,7 +5,7 @@ import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, QueryRunner } from 'typeorm';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
-import { R2Service } from '../backup/r2.service';
+import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
 import { ConnectionsService } from '../connections/connections.service';
 import { CronjobsRepository } from '../cronjobs/cronjobs.repository';
 import { CronjobsService } from '../cronjobs/cronjobs.service';
@@ -82,7 +82,7 @@ async function createMaintenanceHarness(): Promise<LockHarness> {
     providers: [
       MaintenanceService,
       { provide: BackupService, useValue: {} }, { provide: BackupRepository, useValue: {} },
-      { provide: R2Service, useValue: {} }, { provide: RestoreRepository, useValue: {} },
+      { provide: STORAGE_PROVIDER, useValue: {} }, { provide: RestoreRepository, useValue: {} },
       { provide: ConnectionsService, useValue: connections },
       { provide: getRepositoryToken(ManualRetentionSettingEntity), useValue: {} },
       { provide: getRepositoryToken(ConnectionRetentionPolicyEntity), useValue: policies },

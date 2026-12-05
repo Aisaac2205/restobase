@@ -25,7 +25,7 @@ import {
 } from './restore-execution-ownership.service';
 import { RestoreStaging, RestoreStagingService } from './restore-staging.service';
 import { RESTORE_QUEUE_NAME } from './restore.constants';
-import { R2Service } from '../backup/r2.service';
+import { STORAGE_PROVIDER, StorageProvider } from '../backup/storage-provider.interface';
 import { BackupService } from '../backup/backup.service';
 import { ConnectionsService } from '../connections/connections.service';
 import { ServerFingerprintService } from '../connections/server-fingerprint.service';
@@ -88,7 +88,8 @@ export class RestoreService implements OnApplicationBootstrap {
     private readonly restoreLeaseRepository: RestoreLeaseRepository,
     private readonly restoreExecutionOwnershipService: RestoreExecutionOwnershipService,
     private readonly restoreStagingService: RestoreStagingService,
-    private readonly r2Service: R2Service,
+    @Inject(STORAGE_PROVIDER)
+    private readonly r2Service: StorageProvider,
     private readonly backupService: BackupService,
     private readonly connectionsService: ConnectionsService,
     private readonly serverFingerprintService: ServerFingerprintService,

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UnrecoverableError } from 'bullmq';
 import { spawn } from 'child_process';
@@ -8,7 +8,7 @@ import {
   BackupExecutionResult,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
-import { R2Service } from '../r2.service';
+import { STORAGE_PROVIDER, StorageProvider } from '../storage-provider.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 import { sanitizeMessage } from '../../../common/sanitization/sanitize-message';
 import { PgToolchain } from './pg-toolchain';
@@ -22,7 +22,8 @@ export class PostgresBackupStrategy implements BackupStrategy {
   private readonly toolchain: PgToolchain;
 
   constructor(
-    private readonly r2Service: R2Service,
+    @Inject(STORAGE_PROVIDER)
+    private readonly r2Service: StorageProvider,
     @Optional() configService?: ConfigService,
     @Optional() toolchain?: PgToolchain,
   ) {

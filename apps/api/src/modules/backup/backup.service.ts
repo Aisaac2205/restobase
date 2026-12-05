@@ -25,7 +25,7 @@ import { CreateBackupDto } from './dto/create-backup.dto';
 import { ListHistoryQueryDto } from './dto/list-history-query.dto';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
-import { R2Service } from './r2.service';
+import { STORAGE_PROVIDER, StorageProvider } from './storage-provider.interface';
 import {
   BACKUP_LEASE_HEARTBEAT_MS,
   BACKUP_LEASE_RENEWAL_DEADLINE_MS,
@@ -101,7 +101,8 @@ export class BackupService implements OnApplicationBootstrap {
   constructor(
     private readonly backupRepository: BackupRepository,
     private readonly backupLeaseRepository: BackupLeaseRepository,
-    private readonly r2Service: R2Service,
+    @Inject(STORAGE_PROVIDER)
+    private readonly r2Service: StorageProvider,
     private readonly connectionsService: ConnectionsService,
     private readonly sseService: SseService,
     @InjectQueue(BACKUP_QUEUE_NAME)

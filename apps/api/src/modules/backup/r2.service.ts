@@ -12,6 +12,7 @@ import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
 import { R2Object } from './interfaces/r2-object.interface';
+import { StorageProvider } from './storage-provider.interface';
 
 export interface R2RequestOptions {
   /** Ends the request when it fires. */
@@ -22,7 +23,7 @@ export interface R2RequestOptions {
 const R2_DELETE_BATCH_SIZE = 1000;
 
 @Injectable()
-export class R2Service {
+export class R2Service implements StorageProvider {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly logger = new Logger(R2Service.name);

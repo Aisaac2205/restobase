@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { spawn } from 'child_process';
 import { createHash } from 'crypto';
@@ -7,7 +7,7 @@ import {
   BackupExecutionResult,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
-import { R2Service } from '../r2.service';
+import { STORAGE_PROVIDER, StorageProvider } from '../storage-provider.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 
 const DEFAULT_BACKUP_TIMEOUT_MS = 1_800_000;
@@ -17,7 +17,8 @@ export class MySQLBackupStrategy implements BackupStrategy {
   private readonly timeoutMs: number;
 
   constructor(
-    private readonly r2Service: R2Service,
+    @Inject(STORAGE_PROVIDER)
+    private readonly r2Service: StorageProvider,
     @Optional() configService?: ConfigService,
   ) {
     this.timeoutMs =
