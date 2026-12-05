@@ -6,6 +6,7 @@ import { createConnection as createMysqlConnection } from 'mysql2/promise';
 import { RestoreStrategy, stopChildProcess } from '../interfaces/restore-strategy.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 import { sanitizeMessage } from '../../../common/sanitization/sanitize-message';
+import { assertSafeCliConnection, buildSubprocessEnv } from './cli-subprocess';
 import {
   RestoreRollbackError,
   listBaseTables,
@@ -49,6 +50,8 @@ export class MySQLRestoreStrategy implements RestoreStrategy {
     if (options?.abortSignal?.aborted) {
       throw new Error('Operación cancelada por el usuario');
     }
+
+    assertSafeCliConnection(connection);
 
     const ts = Date.now();
     const shadowDb = `${connection.database}_shadow_${ts}`;
@@ -156,6 +159,8 @@ export class MySQLRestoreStrategy implements RestoreStrategy {
         String(connection.port),
         '-u',
         connection.username,
+        '--local-infile=0',
+        '--database',
         database ?? connection.database,
         '-e',
         sql,
@@ -163,7 +168,7 @@ export class MySQLRestoreStrategy implements RestoreStrategy {
 
       // MYSQL_PWD keeps the password out of argv (not visible in ps aux / /proc).
       const child = spawn('mysql', args, {
-        env: { ...process.env, MYSQL_PWD: connection.password },
+        env: buildSubprocessEnv({ MYSQL_PWD: connection.password }),
       });
 
       // Rejects only once the child has exited (see stopChildProcess).
@@ -242,6 +247,9 @@ export class MySQLRestoreStrategy implements RestoreStrategy {
         String(connection.port),
         '-u',
         connection.username,
+        '--binary-mode',
+        '--local-infile=0',
+        '--database',
         database ?? connection.database,
       ];
 
@@ -253,7 +261,7 @@ export class MySQLRestoreStrategy implements RestoreStrategy {
 
       // MYSQL_PWD keeps the password out of argv (not visible in ps aux / /proc).
       const mysqlChild = spawn('mysql', args, {
-        env: { ...process.env, MYSQL_PWD: connection.password },
+        env: buildSubprocessEnv({ MYSQL_PWD: connection.password }),
       });
 
       // Rejects only once the child has exited (see stopChildProcess).

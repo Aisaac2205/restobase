@@ -126,7 +126,11 @@ describe('PostgresRestoreStrategy', () => {
 
     expect(spawn).toHaveBeenCalledTimes(1);
     // The newest client lists the archive: it reads every format.
-    expect(spawn).toHaveBeenCalledWith(pgRestorePath(18), ['-l', '/tmp/corrupt.dump']);
+    expect(spawn).toHaveBeenCalledWith(
+      pgRestorePath(18),
+      ['-l', '/tmp/corrupt.dump'],
+      expect.objectContaining({ env: expect.any(Object) }),
+    );
     expect(readServerMajor).not.toHaveBeenCalled();
   });
 
@@ -137,7 +141,12 @@ describe('PostgresRestoreStrategy', () => {
     await expect(result).resolves.toBeUndefined();
 
     expect(spawn).toHaveBeenCalledTimes(2);
-    expect(spawn).toHaveBeenNthCalledWith(1, pgRestorePath(18), ['-l', '/tmp/valid.dump']);
+    expect(spawn).toHaveBeenNthCalledWith(
+      1,
+      pgRestorePath(18),
+      ['-l', '/tmp/valid.dump'],
+      expect.objectContaining({ env: expect.any(Object) }),
+    );
     expect(spawn).toHaveBeenNthCalledWith(
       2,
       pgRestorePath(17),
@@ -146,6 +155,7 @@ describe('PostgresRestoreStrategy', () => {
         '-p', '5432',
         '-U', 'postgres',
         '-d', 'target_db',
+        '--no-password',
         '--no-owner',
         '--no-privileges',
         '--clean',
@@ -155,8 +165,20 @@ describe('PostgresRestoreStrategy', () => {
       ],
       expect.objectContaining({ env: expect.objectContaining({ PGPASSWORD: 'secret' }) }),
     );
+    expect((spawn.mock.calls[1][2].env as Record<string, string | undefined>).ENCRYPTION_KEY).toBeUndefined();
     expect(readServerMajor).toHaveBeenCalledWith(mockConnection);
     expect(onLog).toHaveBeenCalledWith(expect.stringContaining('pg_restore 17'));
+  });
+
+  it('rejects libpq conninfo strings in database before spawning pg_restore', async () => {
+    await expect(
+      strategy.execute(
+        { ...mockConnection, database: 'hostaddr=10.0.0.1 dbname=prod' } as ConnectionEntity,
+        '/tmp/valid.dump',
+        onLog,
+      ),
+    ).rejects.toThrow();
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   it.each([

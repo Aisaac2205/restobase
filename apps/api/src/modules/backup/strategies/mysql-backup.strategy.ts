@@ -9,6 +9,7 @@ import {
 } from '../interfaces/backup-strategy.interface';
 import { R2Service } from '../r2.service';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
+import { assertSafeCliConnection, buildSubprocessEnv } from './cli-subprocess';
 
 const DEFAULT_BACKUP_TIMEOUT_MS = 1_800_000;
 
@@ -33,6 +34,13 @@ export class MySQLBackupStrategy implements BackupStrategy {
   ): Promise<BackupExecutionResult> {
 
     return new Promise((resolve, reject) => {
+      try {
+        assertSafeCliConnection(connection);
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
+
       let stderrBuffer = '';
       let settled = false;
       let uploadPromise: Promise<void> | null = null;
@@ -56,11 +64,12 @@ export class MySQLBackupStrategy implements BackupStrategy {
         '--no-tablespaces',
         '--set-gtid-purged=OFF',
         '--default-character-set=utf8mb4',
+        '--',
         connection.database,
       ];
 
       const mySqlDump = spawn('mysqldump', args, {
-        env: { ...process.env, MYSQL_PWD: connection.password },
+        env: buildSubprocessEnv({ MYSQL_PWD: connection.password }),
       });
 
       if (options?.abortSignal) {

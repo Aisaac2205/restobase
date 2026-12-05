@@ -108,14 +108,15 @@ describe('PostgresBackupStrategy', () => {
         '-h', 'localhost',
         '-p', '5432',
         '-U', 'postgres',
-        '-d', 'prod_db',
         '-F', 'c',
         '--no-password',
       ],
       expect.objectContaining({
-        env: expect.objectContaining({ PGPASSWORD: 'secret' }),
+        env: expect.objectContaining({ PGPASSWORD: 'secret', PGDATABASE: 'prod_db' }),
       }),
     );
+    const spawnedEnv = spawn.mock.calls[0][2].env as Record<string, string | undefined>;
+    expect(spawnedEnv.ENCRYPTION_KEY).toBeUndefined();
     expect(mockR2Service.upload).toHaveBeenCalledWith(
       'backups/test.dump',
       expect.anything(),
