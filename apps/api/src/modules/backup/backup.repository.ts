@@ -35,6 +35,22 @@ export interface InsertPendingBackupJobInput {
   storageKeyVersion: StorageKeyVersion;
 }
 
+export interface BackupHistorySummaryAggregate {
+  total: number;
+  totalSizeMb: number;
+  lastBackupAt: Date | null;
+  topConnectionId: string | null;
+  topConnectionCount: number;
+}
+
+interface BackupHistorySummaryRow {
+  total: number | string;
+  totalSizeMb: number | string | null;
+  lastBackupAt: Date | string | null;
+  topConnectionId: string | null;
+  topConnectionCount: number | string | null;
+}
+
 const MAX_COALESCE_ATTEMPTS = 3;
 
 @Injectable()
@@ -92,6 +108,97 @@ export class BackupRepository {
       order: { createdAt: 'DESC' },
     });
     return { data, total: data.length };
+  }
+
+  async getSummary(options?: {
+    connectionId?: string;
+    environment?: Environment;
+    status?: JobStatus;
+    from?: string;
+    to?: string;
+  }): Promise<BackupHistorySummaryAggregate> {
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (options?.connectionId) {
+      params.push(options.connectionId);
+      conditions.push(`"connectionId" = $${params.length}`);
+    }
+    if (options?.environment) {
+      params.push(options.environment);
+      conditions.push(`environment = $${params.length}`);
+    }
+    if (options?.status) {
+      params.push(options.status);
+      conditions.push(`status = $${params.length}`);
+    }
+    if (options?.from) {
+      params.push(new Date(options.from));
+      conditions.push(`"createdAt" >= $${params.length}`);
+    }
+    if (options?.to) {
+      params.push(new Date(options.to));
+      conditions.push(`"createdAt" <= $${params.length}`);
+    }
+
+    params.push(JobStatus.COMPLETED);
+    const completedParam = `$${params.length}`;
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const rows = await this.dataSource.query<BackupHistorySummaryRow[]>(
+      `WITH filtered AS (
+         SELECT "connectionId", status, "fileSizeMb", "completedAt"
+         FROM backup_jobs
+         ${whereClause}
+       ),
+       totals AS (
+         SELECT
+           COUNT(*)::int AS total,
+           COALESCE(SUM("fileSizeMb") FILTER (WHERE status = ${completedParam}), 0)::float8 AS "totalSizeMb",
+           MAX("completedAt") FILTER (WHERE status = ${completedParam}) AS "lastBackupAt"
+         FROM filtered
+       ),
+       top_conn AS (
+         SELECT
+           "connectionId",
+           COUNT(*)::int AS count
+         FROM filtered
+         WHERE status = ${completedParam}
+         GROUP BY "connectionId"
+         ORDER BY count DESC, MAX("completedAt") DESC NULLS LAST, "connectionId" ASC
+         LIMIT 1
+       )
+       SELECT
+         t.total,
+         t."totalSizeMb",
+         t."lastBackupAt",
+         tc."connectionId" AS "topConnectionId",
+         COALESCE(tc.count, 0)::int AS "topConnectionCount"
+       FROM totals t
+       LEFT JOIN top_conn tc ON true`,
+      params,
+    );
+
+    const row = rows[0];
+    if (!row) {
+      return {
+        total: 0,
+        totalSizeMb: 0,
+        lastBackupAt: null,
+        topConnectionId: null,
+        topConnectionCount: 0,
+      };
+    }
+
+    const totalSizeMb = Number(row.totalSizeMb);
+    return {
+      total: Number(row.total) || 0,
+      totalSizeMb: Number.isFinite(totalSizeMb) ? totalSizeMb : 0,
+      lastBackupAt: row.lastBackupAt ? new Date(row.lastBackupAt) : null,
+      topConnectionId: row.topConnectionId ?? null,
+      topConnectionCount: Number(row.topConnectionCount) || 0,
+    };
   }
 
   findById(id: string): Promise<BackupJobEntity | null> {

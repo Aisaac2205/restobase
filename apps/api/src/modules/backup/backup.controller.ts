@@ -21,6 +21,7 @@ import { setAuditContext } from '../../common/audit/audit-context';
 import { BackupService } from './backup.service';
 import { SseService, SseEvent } from '../../shared/sse/sse.service';
 import { CreateBackupDto } from './dto/create-backup.dto';
+import { HistorySummaryQueryDto } from './dto/history-summary-query.dto';
 import { ListEnrichedDumpsQueryDto } from './dto/list-enriched-dumps.query.dto';
 import { ListHistoryQueryDto } from './dto/list-history-query.dto';
 import { Environment } from '../../database/enums/environment.enum';
@@ -57,6 +58,11 @@ export class BackupController {
   }
 
   // Literal routes must come before parameterized ones (:id)
+  @Get('history/summary')
+  getHistorySummary(@Query() query: HistorySummaryQueryDto) {
+    return this.service.getHistorySummary(query);
+  }
+
   @Get('history')
   getHistory(@Query() query: ListHistoryQueryDto) {
     return this.service.getHistory(query);

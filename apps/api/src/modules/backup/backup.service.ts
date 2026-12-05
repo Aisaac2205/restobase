@@ -22,6 +22,7 @@ import {
 } from 'mysql2/promise';
 import { sanitizeMessage } from '../../common/sanitization/sanitize-message';
 import { CreateBackupDto } from './dto/create-backup.dto';
+import { HistorySummaryQueryDto } from './dto/history-summary-query.dto';
 import { ListHistoryQueryDto } from './dto/list-history-query.dto';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
@@ -37,6 +38,7 @@ import { SseService } from '../../shared/sse/sse.service';
 import { markJobStreamClosed } from './backup-stream';
 import { BackupResult } from './interfaces/backup-result.interface';
 import { BackupHistoryItem } from './interfaces/backup-history-item.interface';
+import { BackupHistorySummary } from './interfaces/backup-history-summary.interface';
 import { R2Object } from './interfaces/r2-object.interface';
 import { EnrichedR2Object } from './interfaces/enriched-r2-object.interface';
 import { BackupStrategy } from './interfaces/backup-strategy.interface';
@@ -747,6 +749,39 @@ export class BackupService implements OnApplicationBootstrap {
       query?.page ?? 1,
       query?.pageSize ?? 25,
     );
+  }
+
+  async getHistorySummary(
+    query?: HistorySummaryQueryDto,
+  ): Promise<BackupHistorySummary> {
+    const aggregate = await this.backupRepository.getSummary({
+      connectionId: query?.connectionId,
+      environment: query?.environment,
+      status: query?.status,
+      from: query?.from,
+      to: query?.to,
+    });
+
+    let topConnection: BackupHistorySummary['topConnection'] = null;
+    if (aggregate.topConnectionId) {
+      const nameMap = await this.connectionsService.findByIds([
+        aggregate.topConnectionId,
+      ]);
+      topConnection = {
+        id: aggregate.topConnectionId,
+        name: nameMap.get(aggregate.topConnectionId) ?? null,
+        count: aggregate.topConnectionCount,
+      };
+    }
+
+    return {
+      total: aggregate.total,
+      totalSizeMb: aggregate.totalSizeMb,
+      lastBackupAt: aggregate.lastBackupAt
+        ? aggregate.lastBackupAt.toISOString()
+        : null,
+      topConnection,
+    };
   }
 
   async triggerManual(connectionId: string, user: AuthUser): Promise<BackupResult> {
