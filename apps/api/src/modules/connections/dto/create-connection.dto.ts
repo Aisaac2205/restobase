@@ -1,6 +1,40 @@
-import { IsString, IsNotEmpty, MaxLength, IsEnum, IsInt, Min, Max, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  MaxLength,
+  IsEnum,
+  IsInt,
+  Min,
+  Max,
+  IsOptional,
+  ValidateBy,
+} from 'class-validator';
 import { Environment } from '../../../database/enums/environment.enum';
 import { DbTypeEnum } from '../../../database/enums/db-type.enum';
+import {
+  isSafeCliArgument,
+  isSafeDatabaseName,
+} from '../../backup/strategies/cli-subprocess';
+
+const SafeCliArg = () =>
+  ValidateBy({
+    name: 'isSafeCliArgument',
+    validator: {
+      validate: (value: unknown) => isSafeCliArgument(value),
+      defaultMessage: (args) =>
+        `${args?.property ?? 'value'} must not start with "-" or contain control characters`,
+    },
+  });
+
+const SafeDatabaseName = () =>
+  ValidateBy({
+    name: 'isSafeDatabaseName',
+    validator: {
+      validate: (value: unknown) => isSafeDatabaseName(value),
+      defaultMessage: () =>
+        'database must not start with "-", contain control characters or "=", or use a postgres(ql):// URI',
+    },
+  });
 
 export class CreateConnectionDto {
   @IsString()
@@ -21,6 +55,7 @@ export class CreateConnectionDto {
 
   @IsString()
   @IsNotEmpty()
+  @SafeCliArg()
   host!: string;
 
   @IsInt()
@@ -30,10 +65,12 @@ export class CreateConnectionDto {
 
   @IsString()
   @IsNotEmpty()
+  @SafeDatabaseName()
   database!: string;
 
   @IsString()
   @IsNotEmpty()
+  @SafeCliArg()
   username!: string;
 
   @IsString()

@@ -11,6 +11,7 @@ import {
 } from '../interfaces/restore-strategy.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 import { sanitizeMessage } from '../../../common/sanitization/sanitize-message';
+import { assertSafeCliConnection, buildSubprocessEnv } from './cli-subprocess';
 import {
   ArchiveHeader,
   PgClientResolver,
@@ -96,6 +97,8 @@ export class PostgresRestoreStrategy implements RestoreStrategy {
     onLog: (message: string) => void,
     options?: { abortSignal?: AbortSignal },
   ): Promise<void> {
+    assertSafeCliConnection(connection);
+
     const resolver = this.toolchain.resolver();
     const archive = await this.runPreflight(resolver, filePath, onLog, options?.abortSignal);
 
@@ -152,7 +155,9 @@ export class PostgresRestoreStrategy implements RestoreStrategy {
     const listBinary = resolver.newestBinaryFor('pg_restore');
     return new Promise((resolve, reject) => {
       onLog('Ejecutando preflight estructural de dump (pg_restore -l)...');
-      const proc = spawn(listBinary, ['-l', filePath]);
+      const proc = spawn(listBinary, ['-l', filePath], {
+        env: buildSubprocessEnv({}),
+      });
       let stderrOutput = '';
       let header = '';
       let settled = false;
@@ -251,6 +256,7 @@ export class PostgresRestoreStrategy implements RestoreStrategy {
         connection.username,
         '-d',
         connection.database,
+        '--no-password',
         '--no-owner',
         '--no-privileges',
         '--clean',
@@ -262,11 +268,10 @@ export class PostgresRestoreStrategy implements RestoreStrategy {
       // The name tells the lock watcher which session is this restore's.
       const applicationName = `restobase-restore-${randomUUID()}`;
       const pgRestore = spawn(pgRestoreBinary, args, {
-        env: {
-          ...process.env,
+        env: buildSubprocessEnv({
           PGPASSWORD: connection.password,
           PGAPPNAME: applicationName,
-        },
+        }),
       });
 
       // Rejects only once pg_restore has exited (see stopChildProcess): the

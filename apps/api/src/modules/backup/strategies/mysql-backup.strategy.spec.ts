@@ -81,14 +81,29 @@ describe('MySQLBackupStrategy', () => {
         '--no-tablespaces',
         '--set-gtid-purged=OFF',
         '--default-character-set=utf8mb4',
+        '--',
         'prod_mysql_db',
       ],
       expect.objectContaining({
         env: expect.objectContaining({ MYSQL_PWD: 'secret' }),
       }),
     );
+    const spawnedEnv = spawn.mock.calls[0][2].env as Record<string, string | undefined>;
+    expect(spawnedEnv.ENCRYPTION_KEY).toBeUndefined();
     expect(result).toHaveProperty('sha256');
     expect(result).toHaveProperty('fileSizeMb');
     expect(result).toHaveProperty('bytes');
+  });
+
+  it('rejects option-like database names before spawning mysqldump', async () => {
+    const strategy = new MySQLBackupStrategy(mockR2Service as R2Service);
+
+    await expect(
+      strategy.execute(
+        { ...mockConnection, database: '--host=prod' } as ConnectionEntity,
+        'backups/bad.dump',
+      ),
+    ).rejects.toThrow();
+    expect(spawn).not.toHaveBeenCalled();
   });
 });

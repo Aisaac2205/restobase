@@ -11,6 +11,7 @@ import {
 import { R2Service } from '../r2.service';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 import { sanitizeMessage } from '../../../common/sanitization/sanitize-message';
+import { assertSafeCliConnection, buildSubprocessEnv } from './cli-subprocess';
 import { PgToolchain } from './pg-toolchain';
 
 const DEFAULT_BACKUP_TIMEOUT_MS = 1_800_000;
@@ -41,6 +42,8 @@ export class PostgresBackupStrategy implements BackupStrategy {
     if (options?.abortSignal?.aborted) {
       throw new Error('Operación cancelada por el usuario');
     }
+
+    assertSafeCliConnection(connection);
 
     const pgDumpBinary = await this.selectPgDump(connection);
     return this.runPgDump(pgDumpBinary, connection, fileKey, metadata, options);
@@ -98,13 +101,15 @@ export class PostgresBackupStrategy implements BackupStrategy {
         '-h', connection.host,
         '-p', String(connection.port),
         '-U', connection.username,
-        '-d', connection.database,
         '-F', 'c',
         '--no-password',
       ];
 
       const pgDump = spawn(pgDumpBinary, args, {
-        env: { ...process.env, PGPASSWORD: connection.password },
+        env: buildSubprocessEnv({
+          PGPASSWORD: connection.password,
+          PGDATABASE: connection.database,
+        }),
       });
 
       if (options?.abortSignal) {
