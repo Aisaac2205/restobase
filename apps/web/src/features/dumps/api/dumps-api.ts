@@ -1,5 +1,12 @@
 import apiClient from "@/shared/lib/api-client";
-import type { BackupJob, Connection, EnrichedR2Object, PaginatedDumps, DumpsFilters } from "../types";
+import type {
+  BackupHistorySummary,
+  BackupJob,
+  Connection,
+  DumpsFilters,
+  EnrichedR2Object,
+  PaginatedDumps,
+} from "../types";
 import type { BackupCategory } from "@/types/backup.types";
 
 export interface GetHistoryParams {
@@ -24,6 +31,13 @@ export const dumpsApi = {
           pageSize: params?.pageSize ?? 25,
           ...params?.filters,
         },
+      })
+      .then((r) => r.data),
+
+  getHistorySummary: (filters?: DumpsFilters) =>
+    apiClient
+      .get<BackupHistorySummary>("/backups/history/summary", {
+        params: filters,
       })
       .then((r) => r.data),
 
