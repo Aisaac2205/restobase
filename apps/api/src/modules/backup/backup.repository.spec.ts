@@ -314,5 +314,71 @@ describe('BackupRepository', () => {
       expect(failed).toBe(false);
     });
   });
+
+  describe('getSummary', () => {
+    it('aggregates live backup_jobs in one parameterized CTE query with all filters', async () => {
+      const lastBackupAt = new Date('2026-12-01T04:00:00Z');
+      querySpy.mockResolvedValue([
+        {
+          total: '42',
+          totalSizeMb: '1536.5',
+          lastBackupAt,
+          topConnectionId: 'conn-1',
+          topConnectionCount: '19',
+        },
+      ]);
+
+      const result = await backupRepo.getSummary({
+        connectionId: 'conn-1',
+        environment: Environment.PROD,
+        status: JobStatus.COMPLETED,
+        from: '2026-11-01T00:00:00Z',
+        to: '2026-12-01T23:59:59Z',
+      });
+
+      expect(result).toEqual({
+        total: 42,
+        totalSizeMb: 1536.5,
+        lastBackupAt,
+        topConnectionId: 'conn-1',
+        topConnectionCount: 19,
+      });
+      const [sql, params] = querySpy.mock.calls[0];
+      expect(sql).toContain('WITH filtered AS');
+      expect(sql).toContain('FILTER (WHERE status = $6)');
+      expect(sql).toContain('ORDER BY count DESC, MAX("completedAt") DESC NULLS LAST, "connectionId" ASC');
+      expect(params).toEqual([
+        'conn-1',
+        Environment.PROD,
+        JobStatus.COMPLETED,
+        new Date('2026-11-01T00:00:00Z'),
+        new Date('2026-12-01T23:59:59Z'),
+        JobStatus.COMPLETED,
+      ]);
+    });
+
+    it('returns zeroed summary when no rows match', async () => {
+      querySpy.mockResolvedValue([
+        {
+          total: 0,
+          totalSizeMb: 0,
+          lastBackupAt: null,
+          topConnectionId: null,
+          topConnectionCount: 0,
+        },
+      ]);
+
+      const result = await backupRepo.getSummary();
+
+      expect(result).toEqual({
+        total: 0,
+        totalSizeMb: 0,
+        lastBackupAt: null,
+        topConnectionId: null,
+        topConnectionCount: 0,
+      });
+      expect(querySpy).toHaveBeenCalledWith(expect.any(String), [JobStatus.COMPLETED]);
+    });
+  });
 });
 

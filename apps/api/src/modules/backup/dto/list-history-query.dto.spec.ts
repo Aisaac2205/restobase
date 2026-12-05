@@ -1,6 +1,7 @@
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { ListHistoryQueryDto } from './list-history-query.dto';
+import { HistorySummaryQueryDto } from './history-summary-query.dto';
 import { Environment } from '../../../database/enums/environment.enum';
 import { JobStatus } from '../../../database/enums/job-status.enum';
 
@@ -76,5 +77,28 @@ describe('ListHistoryQueryDto', () => {
     const errors = await validate(dto);
     expect(errors.length).toBeGreaterThan(0);
     expect(errors[0].property).toBe('from');
+  });
+});
+
+describe('HistorySummaryQueryDto', () => {
+  it('validates filter params without pagination fields', async () => {
+    const dto = plainToInstance(HistorySummaryQueryDto, {
+      connectionId: 'conn-1',
+      environment: 'prod',
+      status: 'completed',
+      from: '2026-06-16T22:38:15Z',
+      to: '2026-06-17T22:38:15Z',
+    });
+    const errors = await validate(dto);
+    expect(errors).toHaveLength(0);
+    expect(dto.connectionId).toBe('conn-1');
+    expect(dto.environment).toBe(Environment.PROD);
+    expect(dto.status).toBe(JobStatus.COMPLETED);
+  });
+
+  it('rejects unknown pagination fields under forbidNonWhitelisted', async () => {
+    const dto = plainToInstance(HistorySummaryQueryDto, { page: 2, pageSize: 25 });
+    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+    expect(errors.map((e) => e.property)).toEqual(expect.arrayContaining(['page', 'pageSize']));
   });
 });

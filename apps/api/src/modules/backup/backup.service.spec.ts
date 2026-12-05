@@ -39,6 +39,7 @@ describe('BackupService', () => {
     updateStatus: jest.Mock;
     findById: jest.Mock;
     findAll: jest.Mock;
+    getSummary: jest.Mock;
     insertPendingOrFindExisting: jest.Mock;
     findAllUnfinished: jest.Mock;
     failPendingStale: jest.Mock;
@@ -97,6 +98,7 @@ describe('BackupService', () => {
       updateStatus: jest.fn(),
       findById: jest.fn(),
       findAll: jest.fn(),
+      getSummary: jest.fn(),
       insertPendingOrFindExisting: jest.fn(),
       findAllUnfinished: jest.fn().mockResolvedValue([]),
       failPendingStale: jest.fn().mockResolvedValue(false),
@@ -1222,6 +1224,59 @@ describe('BackupService', () => {
       await expect(service.getBackupById('job-orphan')).resolves.toMatchObject({
         connectionName: 'Prod DB',
       });
+    });
+
+    it('getHistorySummary resolves live and deleted top connection names', async () => {
+      const lastBackupAt = new Date('2026-12-01T04:00:00.000Z');
+      mockBackupRepository.getSummary.mockResolvedValueOnce({
+        total: 10,
+        totalSizeMb: 250.5,
+        lastBackupAt,
+        topConnectionId: 'conn-1',
+        topConnectionCount: 7,
+      });
+      mockConnectionsService.findByIds.mockResolvedValueOnce(new Map([['conn-1', 'Prod DB']]));
+
+      await expect(service.getHistorySummary({ environment: Environment.PROD })).resolves.toEqual({
+        total: 10,
+        totalSizeMb: 250.5,
+        lastBackupAt: '2026-12-01T04:00:00.000Z',
+        topConnection: { id: 'conn-1', name: 'Prod DB', count: 7 },
+      });
+
+      mockBackupRepository.getSummary.mockResolvedValueOnce({
+        total: 2,
+        totalSizeMb: 50,
+        lastBackupAt,
+        topConnectionId: 'deleted-conn',
+        topConnectionCount: 2,
+      });
+      mockConnectionsService.findByIds.mockResolvedValueOnce(new Map());
+
+      await expect(service.getHistorySummary()).resolves.toEqual({
+        total: 2,
+        totalSizeMb: 50,
+        lastBackupAt: '2026-12-01T04:00:00.000Z',
+        topConnection: { id: 'deleted-conn', name: null, count: 2 },
+      });
+    });
+
+    it('getHistorySummary returns null topConnection without querying connections when none completed', async () => {
+      mockBackupRepository.getSummary.mockResolvedValueOnce({
+        total: 3,
+        totalSizeMb: 0,
+        lastBackupAt: null,
+        topConnectionId: null,
+        topConnectionCount: 0,
+      });
+
+      await expect(service.getHistorySummary({ status: JobStatus.FAILED })).resolves.toEqual({
+        total: 3,
+        totalSizeMb: 0,
+        lastBackupAt: null,
+        topConnection: null,
+      });
+      expect(mockConnectionsService.findByIds).not.toHaveBeenCalled();
     });
   });
 });

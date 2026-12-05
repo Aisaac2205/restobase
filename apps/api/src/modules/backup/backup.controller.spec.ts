@@ -18,6 +18,7 @@ describe('BackupController', () => {
     triggerManual: jest.Mock;
     getBackupById: jest.Mock;
     getHistory: jest.Mock;
+    getHistorySummary: jest.Mock;
     listBackups: jest.Mock;
     getDownloadUrl: jest.Mock;
     listEnrichedDumps: jest.Mock;
@@ -54,6 +55,12 @@ describe('BackupController', () => {
         status: JobStatus.RUNNING,
       }),
       getHistory: jest.fn().mockResolvedValue({ data: [], total: 0 }),
+      getHistorySummary: jest.fn().mockResolvedValue({
+        total: 0,
+        totalSizeMb: 0,
+        lastBackupAt: null,
+        topConnection: null,
+      }),
       listBackups: jest.fn().mockResolvedValue([]),
       getDownloadUrl: jest.fn().mockResolvedValue({ url: 'https://r2/test.dump', fileKey: 'test.dump' }),
       listEnrichedDumps: jest.fn().mockResolvedValue([]),
@@ -121,5 +128,20 @@ describe('BackupController', () => {
       status: JobStatus.FAILED,
     });
     expect(mockBackupService.cancelBackup).toHaveBeenCalledWith('job-123', mockUser);
+  });
+
+  it('getHistorySummary delegates filters to service', async () => {
+    const summary = {
+      total: 12,
+      totalSizeMb: 512,
+      lastBackupAt: '2026-12-01T00:00:00.000Z',
+      topConnection: { id: 'conn-1', name: 'Prod DB', count: 8 },
+    };
+    mockBackupService.getHistorySummary.mockResolvedValueOnce(summary);
+
+    const result = await controller.getHistorySummary({ connectionId: 'conn-1' });
+
+    expect(result).toEqual(summary);
+    expect(mockBackupService.getHistorySummary).toHaveBeenCalledWith({ connectionId: 'conn-1' });
   });
 });
