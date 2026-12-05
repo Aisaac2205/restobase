@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { useBackupStreams, useDumps, useProdConnections } from "./hooks";
+import { useBackupStreams, useDumps, useDumpsSummary, useProdConnections } from "./hooks";
 import { dumpsApi } from "./api/dumps-api";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
@@ -59,6 +59,12 @@ export default function Dumps() {
     isPlaceholderData: dumpsPlaceholderData,
     error: dumpsError,
   } = useDumps({ page, pageSize, filters });
+
+  const {
+    data: summary,
+    isPlaceholderData: summaryPlaceholderData,
+    error: summaryError,
+  } = useDumpsSummary(filters);
 
   // Follows pending/running backups (and the ones triggered here) until they finish.
   const { track } = useBackupStreams(dumps);
@@ -171,10 +177,14 @@ export default function Dumps() {
           }
         />
 
-        {(dumpsError || backupError) && (
+        {(dumpsError || summaryError || backupError) && (
           <Alert variant="destructive">
             <AlertDescription>
-              {backupError ?? apiErrorMessage(dumpsError, t('error.generic', { ns: 'common' }))}
+              {backupError ??
+                apiErrorMessage(
+                  dumpsError ?? summaryError,
+                  t('error.generic', { ns: 'common' }),
+                )}
             </AlertDescription>
           </Alert>
         )}
@@ -186,7 +196,7 @@ export default function Dumps() {
           onReset={handleResetFilters}
         />
 
-        <DumpsStats dumps={dumps} total={total} />
+        <DumpsStats summary={summary} isPlaceholderData={summaryPlaceholderData} />
         <DumpsTable
           dumps={dumps}
           isLoading={isQueryLoading}

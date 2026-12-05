@@ -6,6 +6,7 @@ import Dumps from "../index";
 
 vi.mock("../hooks", () => ({
   useDumps: () => ({ data: [], total: 0, isLoading: false, error: null }),
+  useDumpsSummary: () => ({ data: undefined, isLoading: false, isPlaceholderData: false, error: null }),
   useBackupStreams: () => ({ track: () => {} }),
   useProdConnections: () => ({
     data: [{ id: "c1", name: "orders-production-primary-eu-west", dbType: "postgres", environment: "prod" }],
