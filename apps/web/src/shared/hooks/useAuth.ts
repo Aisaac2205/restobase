@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth-client";
-import { PERMISSIONS_QUERY_KEY } from "../lib/permissions-query-key";
 import { clearSessionRejected, markSessionRejected } from "../lib/session-rejected";
 
 export interface AuthUser {
@@ -43,8 +42,9 @@ export function useAuth(): UseAuthReturn {
       // Network failure: treated like a refusal, below.
     }
 
-    // The next person to sign in must never start from this one's permissions.
-    queryClient.removeQueries({ queryKey: PERMISSIONS_QUERY_KEY });
+    // Drop every cached query (sessions, connections, audit logs, permissions)
+    // so nothing from this account survives in memory after sign-out.
+    queryClient.clear();
 
     if (signedOut) {
       clearSessionRejected();
