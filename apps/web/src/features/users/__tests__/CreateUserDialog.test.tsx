@@ -91,15 +91,19 @@ describe("CreateUserDialog: password rules", () => {
     await user.type(screen.getByLabelText("Nombre"), "Ada Lovelace");
     await user.type(screen.getByLabelText("Correo electrónico"), "ada@example.com");
     await user.type(screen.getByLabelText("Contraseña", { selector: "input" }), "password1234");
+    await user.type(screen.getByLabelText("Tu contraseña actual"), "admin-secret-pass");
     await user.click(screen.getByRole("button", { name: "Crear usuario" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SERVER_MESSAGE));
-    expect(authClient.admin.createUser).toHaveBeenCalledWith({
-      email: "ada@example.com",
-      password: "password1234",
-      name: "Ada Lovelace",
-      role: "user",
-    });
+    expect(authClient.admin.createUser).toHaveBeenCalledWith(
+      {
+        email: "ada@example.com",
+        password: "password1234",
+        name: "Ada Lovelace",
+        role: "user",
+      },
+      { body: { currentPassword: "admin-secret-pass" } },
+    );
     expect(toast.success).not.toHaveBeenCalled();
     // The admin can fix the password without retyping the rest.
     expect(screen.getByLabelText("Nombre")).toHaveValue("Ada Lovelace");
@@ -116,6 +120,7 @@ describe("CreateUserDialog: password rules", () => {
       screen.getByLabelText("Contraseña", { selector: "input" }),
       "correct horse battery staple",
     );
+    await user.type(screen.getByLabelText("Tu contraseña actual"), "admin-secret-pass");
     await user.click(screen.getByRole("button", { name: "Crear usuario" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Usuario creado"));

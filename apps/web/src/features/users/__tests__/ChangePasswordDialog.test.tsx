@@ -89,13 +89,17 @@ describe("ChangePasswordDialog: password rules", () => {
       screen.getByLabelText("Nueva contraseña", { selector: "input" }),
       "ada lovelace 2026",
     );
+    await user.type(screen.getByLabelText("Tu contraseña actual"), "admin-secret-pass");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SERVER_MESSAGE));
-    expect(authClient.admin.setUserPassword).toHaveBeenCalledWith({
-      userId: "user-1",
-      newPassword: "ada lovelace 2026",
-    });
+    expect(authClient.admin.setUserPassword).toHaveBeenCalledWith(
+      {
+        userId: "user-1",
+        newPassword: "ada lovelace 2026",
+      },
+      { body: { currentPassword: "admin-secret-pass" } },
+    );
     expect(toast.success).not.toHaveBeenCalled();
     // The admin can fix the password without opening the dialog again.
     expect(screen.getByLabelText("Nueva contraseña", { selector: "input" })).toHaveValue(
@@ -111,6 +115,7 @@ describe("ChangePasswordDialog: password rules", () => {
       screen.getByLabelText("Nueva contraseña", { selector: "input" }),
       "correct horse battery staple",
     );
+    await user.type(screen.getByLabelText("Tu contraseña actual"), "admin-secret-pass");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     await waitFor(() =>

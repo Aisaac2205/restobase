@@ -22,6 +22,7 @@ export function CreateUserDialog() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<UserRole>("user");
 
@@ -31,6 +32,7 @@ export function CreateUserDialog() {
     setEmail("");
     setName("");
     setPassword("");
+    setCurrentPassword("");
     setShowPassword(false);
     setRole("user");
   }
@@ -59,7 +61,7 @@ export function CreateUserDialog() {
           onSubmit={(e) => {
             e.preventDefault();
             mutation.mutate(
-              { email, password, name, role },
+              { email, password, name, role, currentPassword },
               {
                 onSuccess: () => {
                   setOpen(false);
@@ -156,6 +158,22 @@ export function CreateUserDialog() {
               <option value="user">{t("createUser.role.user")}</option>
               <option value="admin">{t("createUser.role.admin")}</option>
             </select>
+          </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cu-current-pass"
+              className="text-sm font-medium text-foreground"
+            >
+              {t("stepUp.currentPassword")}
+            </label>
+            <Input
+              id="cu-current-pass"
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+            />
           </div>
           <DialogFooter>
             <DialogClose asChild>

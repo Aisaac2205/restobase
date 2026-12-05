@@ -7,6 +7,7 @@ import { useAuth } from "@/shared/hooks/useAuth";
 import { useToggleRole, useDeleteUser } from "../hooks/useUsers";
 import { EditUserDialog } from "./EditUserDialog";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
+import { ChangeRoleDialog } from "./ChangeRoleDialog";
 import { DeleteUserDialog } from "./DeleteUserDialog";
 import type { User, UserRole } from "../types";
 
@@ -30,11 +31,19 @@ export function UserActions({ user }: UserActionsProps) {
   const toggleRole = useToggleRole();
   const deleteUser = useDeleteUser();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [roleOpen, setRoleOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   const nextRole = NEXT_ROLE[user.role];
   const isSelf = currentUser?.id === user.id;
+
+  function handleRoleChange(currentPassword: string) {
+    toggleRole.mutate(
+      { userId: user.id, role: nextRole, currentPassword },
+      { onSuccess: () => setRoleOpen(false) },
+    );
+  }
 
   function handleDelete() {
     deleteUser.mutate(
@@ -52,7 +61,7 @@ export function UserActions({ user }: UserActionsProps) {
           size="icon"
           title={t("actions.changeRole", { role: nextRole })}
           aria-label={t("actions.changeRoleAria", { name: user.name, role: nextRole })}
-          onClick={() => toggleRole.mutate({ userId: user.id, role: nextRole })}
+          onClick={() => setRoleOpen(true)}
           disabled={toggleRole.isPending}
         >
           <Shield className="h-4 w-4" />
@@ -66,6 +75,8 @@ export function UserActions({ user }: UserActionsProps) {
         <ChangePasswordDialog
           userId={user.id}
           userName={user.name}
+          disabled={isSelf}
+          disabledTitle={t("actions.changePasswordSelf")}
           open={passwordOpen}
           onOpenChange={setPasswordOpen}
         />
@@ -101,9 +112,7 @@ export function UserActions({ user }: UserActionsProps) {
             >
               <DropdownMenuPrimitive.Item
                 className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent focus:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-                onSelect={() =>
-                  toggleRole.mutate({ userId: user.id, role: nextRole })
-                }
+                onSelect={() => setRoleOpen(true)}
                 disabled={toggleRole.isPending}
               >
                 <Shield className="h-4 w-4" />
@@ -118,10 +127,17 @@ export function UserActions({ user }: UserActionsProps) {
               </DropdownMenuPrimitive.Item>
               <DropdownMenuPrimitive.Item
                 className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent focus:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-                onSelect={() => setPasswordOpen(true)}
+                onSelect={(e) => {
+                  if (isSelf) {
+                    e.preventDefault();
+                    return;
+                  }
+                  setPasswordOpen(true);
+                }}
+                disabled={isSelf}
               >
                 <KeyRound className="h-4 w-4" />
-                {t("changePassword.title")}
+                {isSelf ? t("actions.changePasswordSelf") : t("changePassword.title")}
               </DropdownMenuPrimitive.Item>
               <DropdownMenuPrimitive.Separator className="my-1 h-px bg-border" />
               <DropdownMenuPrimitive.Item
@@ -139,6 +155,15 @@ export function UserActions({ user }: UserActionsProps) {
           </DropdownMenuPrimitive.Portal>
         </DropdownMenuPrimitive.Root>
       </div>
+
+      <ChangeRoleDialog
+        open={roleOpen}
+        onOpenChange={setRoleOpen}
+        userName={user.name}
+        nextRole={nextRole}
+        isLoading={toggleRole.isPending}
+        onConfirm={handleRoleChange}
+      />
 
       <DeleteUserDialog
         open={deleteOpen}

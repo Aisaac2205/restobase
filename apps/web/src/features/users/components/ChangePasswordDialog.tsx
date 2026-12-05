@@ -18,6 +18,8 @@ import { useChangePassword } from "../hooks/useUsers";
 interface ChangePasswordDialogProps {
   userId: string;
   userName: string;
+  disabled?: boolean;
+  disabledTitle?: string;
   /** Controlled open state, for a second way in such as the phone row menu. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -26,6 +28,8 @@ interface ChangePasswordDialogProps {
 export function ChangePasswordDialog({
   userId,
   userName,
+  disabled = false,
+  disabledTitle,
   open: openProp,
   onOpenChange,
 }: ChangePasswordDialogProps) {
@@ -33,6 +37,7 @@ export function ChangePasswordDialog({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = openProp ?? uncontrolledOpen;
   const [password, setPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const mutation = useChangePassword();
@@ -46,6 +51,7 @@ export function ChangePasswordDialog({
     setOpen(next);
     if (!next) {
       setPassword("");
+      setCurrentPassword("");
       setShowPassword(false);
     }
   }
@@ -56,7 +62,8 @@ export function ChangePasswordDialog({
         <Button
           variant="ghost"
           size="icon"
-          title={t("changePassword.title")}
+          disabled={disabled}
+          title={disabled && disabledTitle ? disabledTitle : t("changePassword.title")}
           aria-label={t("changePassword.ariaLabel", { name: userName })}
         >
           <KeyRound className="h-4 w-4" />
@@ -71,11 +78,12 @@ export function ChangePasswordDialog({
           onSubmit={(e) => {
             e.preventDefault();
             mutation.mutate(
-              { userId, newPassword: password },
+              { userId, newPassword: password, currentPassword },
               {
                 onSuccess: () => {
                   setOpen(false);
                   setPassword("");
+                  setCurrentPassword("");
                   setShowPassword(false);
                 },
               },
@@ -121,6 +129,22 @@ export function ChangePasswordDialog({
             <p id="cp-pass-hint" className="text-xs text-muted-foreground">
               {t("changePassword.hint.policy")}
             </p>
+          </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="cp-current-pass"
+              className="text-sm font-medium text-foreground"
+            >
+              {t("stepUp.currentPassword")}
+            </label>
+            <Input
+              id="cp-current-pass"
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+            />
           </div>
           <DialogFooter>
             <DialogClose asChild>
