@@ -76,7 +76,10 @@ export class AuditRepository {
     }
 
     if (filters.resourceType) {
-      const aliases = RESOURCE_TYPE_ALIASES[filters.resourceType.toLowerCase()];
+      const key = filters.resourceType.toLowerCase();
+      const aliases = Object.hasOwn(RESOURCE_TYPE_ALIASES, key)
+        ? RESOURCE_TYPE_ALIASES[key]
+        : undefined;
       where.resourceType = aliases ? In([...aliases]) : filters.resourceType;
     }
 

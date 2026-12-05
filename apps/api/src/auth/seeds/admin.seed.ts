@@ -40,26 +40,18 @@ export class AdminSeedService implements OnApplicationBootstrap {
           this.logger.log('Admin user already exists — skipping seed');
           return;
         }
-        // User exists but isn't admin — promote
-        await authPool.query(
-          'UPDATE "user" SET "role" = $1 WHERE "id" = $2',
-          ['admin', rows[0].id],
+        // Fail closed: never promote a pre-existing non-admin account whose
+        // password has not been verified against BETTER_AUTH_ADMIN_PASSWORD.
+        this.logger.error(
+          'Refusing to promote existing non-admin account matching BETTER_AUTH_ADMIN_EMAIL. ' +
+            'Promote it explicitly via an existing admin or use a distinct admin email.',
         );
-        this.logger.log('Existing user promoted to admin');
         return;
       }
 
-      // Create user via public signup (no admin session needed)
-      const result = await auth.api.signUpEmail({
-        body: { email, password, name: ADMIN_NAME },
+      await auth.api.createUser({
+        body: { email, password, name: ADMIN_NAME, role: 'admin' },
       });
-
-      // Set role directly in DB — auth.api.setRole requires an admin
-      // session which doesn't exist yet (chicken-and-egg).
-      await authPool.query(
-        'UPDATE "user" SET "role" = $1 WHERE "id" = $2',
-        ['admin', result.user.id],
-      );
 
       this.logger.log('Default admin user created');
     } catch (error) {

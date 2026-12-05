@@ -3,10 +3,10 @@ import { AdminSeedService } from './admin.seed';
 
 // better-auth is ESM-only and this repo's Jest config does not transform
 // node_modules, so the auth instance and its pool are stand-ins.
-const mockSignUpEmail = jest.fn();
+const mockCreateUser = jest.fn();
 const mockQuery = jest.fn();
 jest.mock('../auth.config', () => ({
-  auth: { api: { signUpEmail: (...args: unknown[]) => mockSignUpEmail(...args) } },
+  auth: { api: { createUser: (...args: unknown[]) => mockCreateUser(...args) } },
   authPool: { query: (...args: unknown[]) => mockQuery(...args) },
 }));
 
@@ -27,7 +27,7 @@ describe('AdminSeedService', () => {
   beforeEach(() => {
     process.env.BETTER_AUTH_ADMIN_EMAIL = 'ops@example.com';
     process.env.BETTER_AUTH_ADMIN_PASSWORD = 'correct horse battery staple';
-    mockSignUpEmail.mockReset();
+    mockCreateUser.mockReset();
     mockQuery.mockReset();
     mockQuery.mockResolvedValue({ rows: [] });
     error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -40,18 +40,20 @@ describe('AdminSeedService', () => {
     jest.restoreAllMocks();
   });
 
-  it('creates the admin and promotes it when the password is accepted', async () => {
-    mockSignUpEmail.mockResolvedValue({ user: { id: 'admin-1' } });
+  it('creates the admin directly with role admin via server-side createUser', async () => {
+    mockCreateUser.mockResolvedValue({ user: { id: 'admin-1', role: 'admin' } });
 
     await new AdminSeedService().onApplicationBootstrap();
 
-    expect(mockSignUpEmail).toHaveBeenCalledWith({
-      body: { email: 'ops@example.com', password: 'correct horse battery staple', name: 'Admin' },
+    expect(mockCreateUser).toHaveBeenCalledWith({
+      body: {
+        email: 'ops@example.com',
+        password: 'correct horse battery staple',
+        name: 'Admin',
+        role: 'admin',
+      },
     });
-    expect(mockQuery).toHaveBeenLastCalledWith(expect.stringContaining('UPDATE "user"'), [
-      'admin',
-      'admin-1',
-    ]);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith('Default admin user created');
     expect(error).not.toHaveBeenCalled();
   });
@@ -63,7 +65,7 @@ describe('AdminSeedService', () => {
     );
 
     it('does not crash the boot and does not create or promote anything', async () => {
-      mockSignUpEmail.mockRejectedValue(refusal);
+      mockCreateUser.mockRejectedValue(refusal);
 
       await expect(new AdminSeedService().onApplicationBootstrap()).resolves.toBeUndefined();
 
@@ -71,7 +73,7 @@ describe('AdminSeedService', () => {
     });
 
     it('logs which setting is at fault and which rule it broke', async () => {
-      mockSignUpEmail.mockRejectedValue(refusal);
+      mockCreateUser.mockRejectedValue(refusal);
 
       await new AdminSeedService().onApplicationBootstrap();
 
@@ -84,7 +86,7 @@ describe('AdminSeedService', () => {
     });
 
     it('says what the account is called, since the name is one of the rules', async () => {
-      mockSignUpEmail.mockRejectedValue(
+      mockCreateUser.mockRejectedValue(
         apiError('PASSWORD_TOO_WEAK', "Password cannot contain the user's name."),
       );
 
@@ -97,7 +99,7 @@ describe('AdminSeedService', () => {
 
     it('never logs the password itself', async () => {
       process.env.BETTER_AUTH_ADMIN_PASSWORD = 'Welcome12345!';
-      mockSignUpEmail.mockRejectedValue(refusal);
+      mockCreateUser.mockRejectedValue(refusal);
 
       await new AdminSeedService().onApplicationBootstrap();
 
@@ -105,7 +107,7 @@ describe('AdminSeedService', () => {
     });
 
     it('is not mistaken for an existing admin, whatever the message says', async () => {
-      mockSignUpEmail.mockRejectedValue(
+      mockCreateUser.mockRejectedValue(
         apiError('PASSWORD_TOO_WEAK', 'something unique that was already there'),
       );
 
@@ -118,7 +120,7 @@ describe('AdminSeedService', () => {
 
   describe('other failures keep their behavior', () => {
     it('treats a duplicate user as an existing admin', async () => {
-      mockSignUpEmail.mockRejectedValue(new Error('User already exists'));
+      mockCreateUser.mockRejectedValue(new Error('User already exists'));
 
       await new AdminSeedService().onApplicationBootstrap();
 
@@ -127,7 +129,7 @@ describe('AdminSeedService', () => {
     });
 
     it('logs any other failure and keeps booting', async () => {
-      mockSignUpEmail.mockRejectedValue(new Error('connection refused'));
+      mockCreateUser.mockRejectedValue(new Error('connection refused'));
 
       await expect(new AdminSeedService().onApplicationBootstrap()).resolves.toBeUndefined();
 
@@ -140,22 +142,20 @@ describe('AdminSeedService', () => {
 
       await new AdminSeedService().onApplicationBootstrap();
 
-      expect(mockSignUpEmail).not.toHaveBeenCalled();
+      expect(mockCreateUser).not.toHaveBeenCalled();
       expect(log).toHaveBeenCalledWith('Admin user already exists — skipping seed');
       expect(error).not.toHaveBeenCalled();
     });
 
-    it('promotes an existing non-admin user without touching the password', async () => {
+    it('refuses to promote an existing non-admin user without verification', async () => {
       process.env.BETTER_AUTH_ADMIN_PASSWORD = '12345678';
       mockQuery.mockResolvedValueOnce({ rows: [{ id: 'user-1', role: 'user' }] });
 
       await new AdminSeedService().onApplicationBootstrap();
 
-      expect(mockSignUpEmail).not.toHaveBeenCalled();
-      expect(mockQuery).toHaveBeenLastCalledWith(expect.stringContaining('UPDATE "user"'), [
-        'admin',
-        'user-1',
-      ]);
+      expect(mockCreateUser).not.toHaveBeenCalled();
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('non-admin'));
     });
 
     it('skips quietly when the environment has no admin credentials', async () => {
@@ -164,7 +164,7 @@ describe('AdminSeedService', () => {
       await new AdminSeedService().onApplicationBootstrap();
 
       expect(mockQuery).not.toHaveBeenCalled();
-      expect(mockSignUpEmail).not.toHaveBeenCalled();
+      expect(mockCreateUser).not.toHaveBeenCalled();
     });
   });
 });
