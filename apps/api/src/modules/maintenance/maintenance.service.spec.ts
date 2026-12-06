@@ -5,7 +5,7 @@ import { DataSource } from 'typeorm';
 import { MaintenanceService } from './maintenance.service';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
-import { R2Service } from '../backup/r2.service';
+import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
 import { ManualRetentionSettingEntity } from '../../database/entities/manual-retention-setting.entity';
@@ -94,7 +94,7 @@ describe('MaintenanceService', () => {
         MaintenanceService,
         { provide: BackupService, useValue: mockBackupService },
         { provide: BackupRepository, useValue: mockBackupRepository },
-        { provide: R2Service, useValue: mockR2Service },
+        { provide: STORAGE_PROVIDER, useValue: mockR2Service },
         { provide: RestoreRepository, useValue: mockRestoreRepository },
         { provide: ConnectionsService, useValue: mockConnectionsService },
         {

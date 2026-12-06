@@ -3,7 +3,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { BackupService } from '../backup/backup.service';
-import { R2Service } from '../backup/r2.service';
+import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
 import {
   RestoreIncompatibleError,
   RestoreStrategy,
@@ -88,7 +88,7 @@ describe('RestoreService request-time compatibility', () => {
         { provide: RestoreLeaseRepository, useValue: { release: jest.fn() } },
         { provide: RestoreExecutionOwnershipService, useValue: {} },
         { provide: RestoreStagingService, useValue: {} },
-        { provide: R2Service, useValue: r2Service },
+        { provide: STORAGE_PROVIDER, useValue: r2Service },
         {
           provide: BackupService,
           useValue: {

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -14,7 +15,7 @@ import { Job, Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
-import { R2Service } from '../backup/r2.service';
+import { STORAGE_PROVIDER, StorageProvider } from '../backup/storage-provider.interface';
 import { SseEvent, SseService } from '../../shared/sse/sse.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
@@ -87,7 +88,8 @@ export class MaintenanceService {
   constructor(
     private readonly backupService: BackupService,
     private readonly backupRepository: BackupRepository,
-    private readonly r2Service: R2Service,
+    @Inject(STORAGE_PROVIDER)
+    private readonly r2Service: StorageProvider,
     private readonly restoreRepository: RestoreRepository,
     private readonly connectionsService: ConnectionsService,
     @InjectRepository(ManualRetentionSettingEntity)

@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import {
   HealthCheck,
   HealthCheckService,
@@ -7,7 +7,10 @@ import {
 } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../common/authorization/public.decorator';
-import { R2Service } from '../modules/backup/r2.service';
+import {
+  STORAGE_PROVIDER,
+  StorageProvider,
+} from '../modules/backup/storage-provider.interface';
 
 // Probed directly by Docker and Kubernetes, which carry no session.
 @Public()
@@ -17,7 +20,8 @@ export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly db: TypeOrmHealthIndicator,
-    private readonly r2Service: R2Service,
+    @Inject(STORAGE_PROVIDER)
+    private readonly r2Service: StorageProvider,
   ) {}
 
   @Get()

@@ -2,7 +2,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
 import { HealthController } from './health.controller';
-import { R2Service } from '../modules/backup/r2.service';
+import { STORAGE_PROVIDER } from '../modules/backup/storage-provider.interface';
 
 describe('HealthController', () => {
   let controller: HealthController;
@@ -41,7 +41,7 @@ describe('HealthController', () => {
       providers: [
         { provide: HealthCheckService, useValue: mockHealth },
         { provide: TypeOrmHealthIndicator, useValue: mockDb },
-        { provide: R2Service, useValue: mockR2Service },
+        { provide: STORAGE_PROVIDER, useValue: mockR2Service },
       ],
     }).compile();
 

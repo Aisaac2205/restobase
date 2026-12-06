@@ -15,7 +15,7 @@ import { ConnectionsRepository } from '../connections/connections.repository';
 import { ConnectionsService } from '../connections/connections.service';
 import { ServerFingerprintService } from '../connections/server-fingerprint.service';
 import { BackupService } from '../backup/backup.service';
-import { R2Service } from '../backup/r2.service';
+import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
 import { RestoreStrategy } from '../backup/interfaces/restore-strategy.interface';
 import { SseService } from '../../shared/sse/sse.service';
 import { RestoreLeaseRepository } from './restore-lease.repository';
@@ -143,7 +143,7 @@ integration('restore lease PostgreSQL integration', () => {
           provide: RestoreExecutionOwnershipService,
           useValue: secondOwnershipService,
         },
-        { provide: R2Service, useValue: {} },
+        { provide: STORAGE_PROVIDER, useValue: {} },
         { provide: BackupService, useValue: {} },
         { provide: ConnectionsService, useValue: {} },
         { provide: ServerFingerprintService, useValue: { assertNotProduction: async () => undefined } },
