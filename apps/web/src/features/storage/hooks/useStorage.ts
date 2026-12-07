@@ -4,6 +4,7 @@ import type {
   CreateStorageConnectionDto,
   StorageConnection,
   StorageTestResult,
+  UpdateStorageConnectionDto,
 } from "../types";
 
 export const STORAGE_QUERY_KEY = ["storage"] as const;
@@ -26,6 +27,18 @@ export function useCreateStorageConnection() {
       const response = await apiClient.post<StorageConnection>("/storage", dto);
       return response.data;
     },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: STORAGE_QUERY_KEY }),
+  });
+}
+
+export function useUpdateStorageConnection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, dto }: { id: string; dto: UpdateStorageConnectionDto }) => {
+      const response = await apiClient.patch<StorageConnection>(`/storage/${id}`, dto);
+      return response.data;
+    },
+    // Promoting a default demotes another row, so the whole list is refetched.
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: STORAGE_QUERY_KEY }),
   });
 }

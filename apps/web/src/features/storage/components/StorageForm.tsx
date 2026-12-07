@@ -6,15 +6,23 @@ import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/cn";
 import TestStorageBadge from "./TestStorageBadge";
 import { STORAGE_COLORS, STORAGE_TYPES, STORAGE_TYPE_META } from "../lib/storage-types";
-import type { CreateStorageConnectionDto, StorageTestResult, StorageType } from "../types";
+import type {
+  CreateStorageConnectionDto,
+  StorageConnection,
+  StorageTestResult,
+  StorageType,
+  UpdateStorageConnectionDto,
+} from "../types";
 
 interface StorageFormProps {
-  onSubmit: (dto: CreateStorageConnectionDto) => Promise<void>;
+  /** The connection being edited; absent when creating one. */
+  connection?: StorageConnection;
+  onSubmit: (dto: CreateStorageConnectionDto | UpdateStorageConnectionDto) => Promise<void>;
   onCancel: () => void;
   isLoading: boolean;
-  /** Probes the values typed so far without saving them. */
+  /** Probes the values typed so far without saving them (create only). */
   testRaw: (dto: CreateStorageConnectionDto) => Promise<StorageTestResult>;
-  /** Colours already taken, so the form opens on the first free one. */
+  /** Colours already taken, so a new connection opens on the first free one. */
   usedColors?: string[];
 }
 
@@ -23,21 +31,39 @@ const inputClass =
 const labelClass = "text-xs font-semibold text-muted-foreground";
 const MAX_LOCAL_PATHS = 3;
 
-export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, usedColors = [] }: StorageFormProps) {
-  const { t } = useTranslation("storage");
+/** The API stores colours lowercased; the palette is uppercase. */
+const sameColor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-  const [name, setName] = useState("");
-  const [storageType, setStorageType] = useState<StorageType>("s3");
+export default function StorageForm({
+  connection,
+  onSubmit,
+  onCancel,
+  isLoading,
+  testRaw,
+  usedColors = [],
+}: StorageFormProps) {
+  const { t } = useTranslation("storage");
+  const isEditing = connection !== undefined;
+
+  const [name, setName] = useState(connection?.name ?? "");
+  // Fixed once created: the API refuses to change a connection's type.
+  const [storageType, setStorageType] = useState<StorageType>(connection?.storageType ?? "s3");
   const [color, setColor] = useState(
-    STORAGE_COLORS.find((c) => !usedColors.includes(c)) ?? STORAGE_COLORS[0],
+    connection?.color ??
+      STORAGE_COLORS.find((c) => !usedColors.some((used) => sameColor(used, c))) ??
+      STORAGE_COLORS[0],
   );
-  const [endpoint, setEndpoint] = useState("");
-  const [region, setRegion] = useState("");
-  const [bucket, setBucket] = useState("");
-  const [forcePathStyle, setForcePathStyle] = useState(false);
+  const [isDefault, setIsDefault] = useState(connection?.isDefault ?? false);
+  const [endpoint, setEndpoint] = useState(connection?.endpoint ?? "");
+  const [region, setRegion] = useState(connection?.region ?? "");
+  const [bucket, setBucket] = useState(connection?.bucket ?? "");
+  const [forcePathStyle, setForcePathStyle] = useState(connection?.forcePathStyle ?? false);
+  // Secrets are write-only: the API never sends them back, so an edit opens them blank.
   const [accessKey, setAccessKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
-  const [localPaths, setLocalPaths] = useState<string[]>([""]);
+  const [localPaths, setLocalPaths] = useState<string[]>(
+    connection?.localPaths?.length ? [...connection.localPaths] : [""],
+  );
 
   const [validationError, setValidationError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<StorageTestResult | null>(null);
@@ -49,11 +75,11 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
     setTestResult(null);
   };
 
+  const cleanPaths = () => localPaths.map((p) => p.trim()).filter(Boolean);
+
   const buildDto = (): CreateStorageConnectionDto => {
-    const base = { name: name.trim(), storageType, color };
-    if (storageType === "local") {
-      return { ...base, localPaths: localPaths.map((p) => p.trim()).filter(Boolean) };
-    }
+    const base = { name: name.trim(), storageType, color, isDefault };
+    if (storageType === "local") return { ...base, localPaths: cleanPaths() };
     return {
       ...base,
       endpoint: endpoint.trim(),
@@ -65,18 +91,32 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
     };
   };
 
+  // Only what the API accepts for this type. A blank field is left out, not sent
+  // empty: the API refuses empty values and keeps the stored one when it is absent.
+  const buildUpdate = (): UpdateStorageConnectionDto => {
+    const base = { name: name.trim(), color, isDefault };
+    if (storageType === "local") return { ...base, localPaths: cleanPaths() };
+    return {
+      ...base,
+      endpoint: endpoint.trim(),
+      region: region.trim() || undefined,
+      bucket: bucket.trim(),
+      forcePathStyle,
+      accessKey: accessKey.trim() || undefined,
+      secretKey: secretKey.trim() ? secretKey : undefined,
+    };
+  };
+
   const validate = (): string | null => {
     if (!name.trim()) return t("form.validation.name");
     if (storageType === "local") {
-      if (localPaths.map((p) => p.trim()).filter(Boolean).length === 0) {
-        return t("form.validation.localPaths");
-      }
-      return null;
+      return cleanPaths().length === 0 ? t("form.validation.localPaths") : null;
     }
     if (!endpoint.trim()) return t("form.validation.endpoint");
     if (!bucket.trim()) return t("form.validation.bucket");
-    if (!accessKey.trim()) return t("form.validation.accessKey");
-    if (!secretKey.trim()) return t("form.validation.secretKey");
+    // Editing, blank secrets mean "keep the stored ones".
+    if (!isEditing && !accessKey.trim()) return t("form.validation.accessKey");
+    if (!isEditing && !secretKey.trim()) return t("form.validation.secretKey");
     return null;
   };
 
@@ -86,7 +126,7 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
     if (error) return setValidationError(error);
     setValidationError(null);
     try {
-      await onSubmit(buildDto());
+      await onSubmit(isEditing ? buildUpdate() : buildDto());
     } catch {
       // Surfaced by the parent via mutation state.
     }
@@ -114,11 +154,15 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
   };
 
   const isObject = storageType !== "local";
+  const secretPlaceholder = isEditing ? t("form.placeholder.keepSecret") : undefined;
+  const submitLabel = isLoading
+    ? t(isEditing ? "form.button.saving" : "form.button.creating")
+    : t(isEditing ? "form.button.save" : "form.button.create");
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("form.title.new")}</CardTitle>
+        <CardTitle>{isEditing ? t("form.title.edit") : t("form.title.new")}</CardTitle>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
@@ -134,12 +178,12 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
               {STORAGE_TYPES.map((type) => {
                 const Icon = STORAGE_TYPE_META[type].icon;
                 return (
-                  <button key={type} type="button" disabled={isLoading}
+                  <button key={type} type="button" disabled={isLoading || isEditing}
                     onClick={() => { setStorageType(type); clear(); }}
                     className={cn(
                       "flex flex-1 items-center justify-center gap-2 rounded-md border-2 px-3 py-2 text-sm font-semibold transition-all",
                       storageType === type ? "border-success bg-muted" : "border-border bg-background hover:border-muted-foreground/50",
-                      isLoading && "cursor-not-allowed opacity-50",
+                      (isLoading || isEditing) && "cursor-not-allowed opacity-50",
                     )}>
                     <Icon className="size-4" />
                     {t(STORAGE_TYPE_META[type].labelKey)}
@@ -147,6 +191,7 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
                 );
               })}
             </div>
+            {isEditing && <p className="text-xs text-muted-foreground">{t("form.type.locked")}</p>}
           </div>
 
           <div className="flex flex-col gap-1">
@@ -154,21 +199,27 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
             <div className="flex flex-wrap gap-2">
               {STORAGE_COLORS.map((c) => (
                 <button key={c} type="button" disabled={isLoading} onClick={() => { setColor(c); clear(); }}
-                  aria-label={t("form.color.aria", { color: c })} aria-pressed={color === c}
+                  aria-label={t("form.color.aria", { color: c })} aria-pressed={sameColor(color, c)}
                   className={cn("size-7 rounded-full ring-2 ring-offset-2 ring-offset-background transition",
-                    color === c ? "ring-ring" : "ring-transparent hover:ring-border")}
+                    sameColor(color, c) ? "ring-ring" : "ring-transparent hover:ring-border")}
                   style={{ backgroundColor: c }} />
               ))}
             </div>
           </div>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={isDefault} disabled={isLoading}
+              onChange={(e) => { setIsDefault(e.target.checked); clear(); }} />
+            {t("form.field.isDefault")}
+          </label>
 
           {isObject ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field id="st-endpoint" label={t("form.field.endpoint")} value={endpoint} onChange={(v) => { setEndpoint(v); clear(); }} disabled={isLoading} placeholder="https://s3.amazonaws.com" />
               <Field id="st-region" label={t("form.field.region")} value={region} onChange={(v) => { setRegion(v); clear(); }} disabled={isLoading} placeholder="us-east-1" />
               <Field id="st-bucket" label={t("form.field.bucket")} value={bucket} onChange={(v) => { setBucket(v); clear(); }} disabled={isLoading} placeholder="my-bucket" />
-              <Field id="st-access" label={t("form.field.accessKey")} value={accessKey} onChange={(v) => { setAccessKey(v); clear(); }} disabled={isLoading} />
-              <Field id="st-secret" label={t("form.field.secretKey")} value={secretKey} onChange={(v) => { setSecretKey(v); clear(); }} disabled={isLoading} type="password" />
+              <Field id="st-access" label={t("form.field.accessKey")} value={accessKey} onChange={(v) => { setAccessKey(v); clear(); }} disabled={isLoading} placeholder={secretPlaceholder} />
+              <Field id="st-secret" label={t("form.field.secretKey")} value={secretKey} onChange={(v) => { setSecretKey(v); clear(); }} disabled={isLoading} type="password" placeholder={secretPlaceholder} />
               <label className="flex items-center gap-2 self-end text-sm">
                 <input type="checkbox" checked={forcePathStyle} disabled={isLoading}
                   onChange={(e) => { setForcePathStyle(e.target.checked); clear(); }} />
@@ -209,14 +260,17 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, us
         </CardContent>
 
         <CardFooter className="flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-          <Button type="button" variant="outline" onClick={() => void handleTest()} disabled={isLoading || isTesting}>
-            {isTesting ? t("form.button.testing") : t("form.button.test")}
-          </Button>
+          {/* An edit cannot be probed unsaved (no secrets client-side): save, then test the row. */}
+          {!isEditing && (
+            <Button type="button" variant="outline" onClick={() => void handleTest()} disabled={isLoading || isTesting}>
+              {isTesting ? t("form.button.testing") : t("form.button.test")}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={onCancel} disabled={isLoading}>
             {t("form.button.cancel")}
           </Button>
           <Button type="submit" disabled={isLoading}>
-            {isLoading ? t("form.button.creating") : t("form.button.create")}
+            {submitLabel}
           </Button>
         </CardFooter>
       </form>
