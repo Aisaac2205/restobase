@@ -30,6 +30,7 @@ describe('MaintenanceService', () => {
   };
 
   const mockBackupRepository = {
+    findAll: jest.fn(),
     findByFileKeys: jest.fn(),
     deleteByFileKeys: jest.fn(),
     findById: jest.fn(),
@@ -877,6 +878,44 @@ describe('MaintenanceService', () => {
       expect(nextRetentionSweepAt(new Date('2026-12-02T03:00:00Z')).toISOString()).toBe(
         '2026-12-03T03:00:00.000Z',
       );
+    });
+  });
+
+  describe('reconcilePreview read order (SEC-18)', () => {
+    it('snapshots DB jobs before listing R2 and ignores items completed after snapshotAt', async () => {
+      const order: string[] = [];
+      const future = new Date(Date.now() + 60_000);
+      mockBackupRepository.findAll.mockImplementation(async () => {
+        order.push('db');
+        return {
+          data: [
+            {
+              id: 'job-new',
+              status: JobStatus.COMPLETED,
+              fileKey: 'prod/manual/new.dump',
+              completedAt: future,
+            },
+          ],
+          total: 1,
+        };
+      });
+      mockR2Service.list.mockImplementation(async () => {
+        order.push('r2');
+        return [
+          {
+            key: 'prod/manual/just-uploaded.dump',
+            size: 1024,
+            lastModified: future,
+            etag: 'e1',
+          },
+        ];
+      });
+
+      const preview = await service.reconcilePreview();
+
+      expect(order).toEqual(['db', 'r2']);
+      expect(preview.staleDbRows).toEqual([]);
+      expect(preview.orphanDumps).toEqual([]);
     });
   });
 });

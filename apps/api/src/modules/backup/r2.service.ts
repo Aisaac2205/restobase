@@ -194,10 +194,20 @@ export class R2Service {
   }
 
   async downloadJson<T>(key: string, options?: R2RequestOptions): Promise<T> {
+    const MAX_JSON_BYTES = 5 * 1024 * 1024;
     const stream = await this.download(key, options);
     const chunks: Buffer[] = [];
+    let totalBytes = 0;
     for await (const chunk of stream) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > MAX_JSON_BYTES) {
+        stream.destroy();
+        throw new Error(
+          `JSON object "${key}" exceeds maximum allowed size (${MAX_JSON_BYTES} bytes)`,
+        );
+      }
+      chunks.push(buf);
     }
     return JSON.parse(Buffer.concat(chunks).toString('utf-8'));
   }

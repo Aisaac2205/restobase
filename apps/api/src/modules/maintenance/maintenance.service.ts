@@ -628,7 +628,12 @@ export class MaintenanceService {
    * - orphanDumps: dumps with no DB row (hasManifest = restorable vs junk).
    */
   async reconcilePreview(): Promise<ReconcilePreview> {
+    // Snapshot DB rows BEFORE listing R2 so a backup that finishes mid-reconcile
+    // is never misclassified as a stale DB row (absent from an older R2 listing).
+    const snapshotAt = new Date();
+    const { data: jobs } = await this.backupRepository.findAll();
     const objects = await this.r2Service.list();
+
     const dumpKeys = new Set(
       objects.filter((o) => o.key.endsWith('.dump')).map((o) => o.key),
     );
@@ -636,7 +641,6 @@ export class MaintenanceService {
       objects.filter((o) => o.key.endsWith('.manifest.json')).map((o) => o.key),
     );
 
-    const { data: jobs } = await this.backupRepository.findAll();
     const jobFileKeys = new Set(
       jobs
         .map((j) => j.fileKey)
@@ -648,20 +652,31 @@ export class MaintenanceService {
         (j) =>
           j.status === JobStatus.COMPLETED &&
           j.fileKey !== null &&
+          (j.completedAt == null || j.completedAt.getTime() <= snapshotAt.getTime()) &&
           !dumpKeys.has(j.fileKey),
       )
       .map((j) => ({ id: j.id, fileKey: j.fileKey as string }));
 
-    const orphanDumps: OrphanDump[] = [...dumpKeys]
-      .filter((key) => !jobFileKeys.has(key))
-      .map((key) => ({
-        key,
-        hasManifest: manifestKeys.has(key.replace(/\.dump$/, '.manifest.json')),
+    const orphanDumps: OrphanDump[] = objects
+      .filter(
+        (o) =>
+          o.key.endsWith('.dump') &&
+          !jobFileKeys.has(o.key) &&
+          o.lastModified.getTime() <= snapshotAt.getTime(),
+      )
+      .map((o) => ({
+        key: o.key,
+        hasManifest: manifestKeys.has(o.key.replace(/\.dump$/, '.manifest.json')),
       }));
 
-    const orphanManifests: string[] = [...manifestKeys].filter(
-      (mk) => !dumpKeys.has(mk.replace(/\.manifest\.json$/, '.dump')),
-    );
+    const orphanManifests: string[] = objects
+      .filter(
+        (o) =>
+          o.key.endsWith('.manifest.json') &&
+          !dumpKeys.has(o.key.replace(/\.manifest\.json$/, '.dump')) &&
+          o.lastModified.getTime() <= snapshotAt.getTime(),
+      )
+      .map((o) => o.key);
 
     return { staleDbRows, orphanManifests, orphanDumps };
   }
