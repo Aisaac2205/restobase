@@ -1,0 +1,26 @@
+/**
+ * Storage connection types. `StorageType` mirrors the backend enum
+ * `apps/api/src/database/enums/storage-type.enum.ts`; keep them in sync.
+ * Create/update/delete and test-result shapes arrive with their screens.
+ */
+export type StorageType = "r2" | "s3" | "local";
+
+export interface StorageConnection {
+  id: string;
+  name: string;
+  slug: string;
+  storageType: StorageType;
+  /** `#RRGGBB` the UI tells connections apart by. */
+  color: string;
+  isDefault: boolean;
+  isActive: boolean;
+  // Object storage (r2/s3); null for local. Secrets are never returned.
+  endpoint: string | null;
+  region: string | null;
+  bucket: string | null;
+  forcePathStyle: boolean;
+  // Local; null for object storage.
+  localPaths: string[] | null;
+  createdAt: string;
+  updatedAt: string;
+}
