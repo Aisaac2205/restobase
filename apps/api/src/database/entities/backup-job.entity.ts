@@ -39,6 +39,14 @@ export class BackupJobEntity {
   @Column({ type: 'integer', default: STORAGE_KEY_VERSION.LEGACY })
   storageKeyVersion!: StorageKeyVersion;
 
+  /**
+   * The storage connection this job's dump was written to; fixed once set and
+   * never re-pointed at whichever connection is the default later. Null only for
+   * a pre-storage-connections job that could not be backfilled (no R2 config).
+   */
+  @Column({ type: 'uuid', nullable: true })
+  storageConnectionId!: string | null;
+
   @Column({ type: 'enum', enum: BackupCategory, nullable: true })
   category!: BackupCategory | null;
 
