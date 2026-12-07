@@ -182,4 +182,22 @@ describe('sanitizeMessage', () => {
   it('handles an empty string without throwing', () => {
     expect(sanitizeMessage('')).toBe('');
   });
+
+  it('masks redis:// and rediss:// connection URIs (SEC-17)', () => {
+    expect(sanitizeMessage('connect failed redis://default:secret@10.0.0.2:6379/0')).toBe(
+      'connect failed [REDACTED]',
+    );
+    expect(sanitizeMessage('connect failed rediss://default:secret@cache.internal:6380')).toBe(
+      'connect failed [REDACTED]',
+    );
+  });
+
+  it('masks IPv6 literals and bracketed IPv6 host:port targets (SEC-17)', () => {
+    expect(sanitizeMessage('connect ECONNREFUSED [::1]:5432')).toBe(
+      'connect ECONNREFUSED [REDACTED]',
+    );
+    expect(sanitizeMessage('no route to host 2001:db8::1 from worker')).toBe(
+      'no route to host [REDACTED] from worker',
+    );
+  });
 });

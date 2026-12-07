@@ -4,7 +4,7 @@ import { lstat, mkdtemp, rm, utimes } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
-import { encrypt } from '../../common/utils/encryption';
+import { buildConnectionAad, encrypt } from '../../common/utils/encryption';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { Environment } from '../../database/enums/environment.enum';
 import { DbTypeEnum } from '../../database/enums/db-type.enum';
@@ -294,7 +294,21 @@ integration('restore lease PostgreSQL integration', () => {
     await firstDataSource.query(
       `INSERT INTO connections (id, name, slug, environment, "dbType", host, port, database, username, password)
        VALUES ($1, 'Target', 'target-one', 'dev', 'postgres', 'localhost', 5432, 'target', 'user', $2)`,
-      [target, encrypt('secret')],
+      [
+        target,
+        encrypt(
+          'secret',
+          buildConnectionAad({
+            id: target,
+            environment: 'dev',
+            dbType: 'postgres',
+            host: 'localhost',
+            port: 5432,
+            database: 'target',
+            username: 'user',
+          }),
+        ),
+      ],
     );
     const results = await Promise.all([
       firstRestoreRepository.tryCreateWithLease({
@@ -330,7 +344,21 @@ integration('restore lease PostgreSQL integration', () => {
     await firstDataSource.query(
       `INSERT INTO connections (id, name, slug, environment, "dbType", host, port, database, username, password)
        VALUES ($1, 'Target', 'target-two', 'dev', 'postgres', 'localhost', 5432, 'target', 'user', $2)`,
-      [targetTwo, encrypt('secret')],
+      [
+        targetTwo,
+        encrypt(
+          'secret',
+          buildConnectionAad({
+            id: targetTwo,
+            environment: 'dev',
+            dbType: 'postgres',
+            host: 'localhost',
+            port: 5432,
+            database: 'target',
+            username: 'user',
+          }),
+        ),
+      ],
     );
     const secondRepository = new ConnectionsRepository(
       secondDataSource.getRepository(ConnectionEntity),

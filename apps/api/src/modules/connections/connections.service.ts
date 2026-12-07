@@ -13,12 +13,13 @@ import { CreateConnectionDto } from './dto/create-connection.dto';
 import { UpdateConnectionDto } from './dto/update-connection.dto';
 import { TestRawConnectionDto } from './dto/test-raw-connection.dto';
 import { ConnectionsRepository } from './connections.repository';
-import { ServerFingerprintService } from './server-fingerprint.service';
+import { normalizeHost, ServerFingerprintService } from './server-fingerprint.service';
 import { ConnectionTestResult } from './interfaces/connection-test-result.interface';
 import { DbTypeEnum } from '../../database/enums/db-type.enum';
 import { Environment } from '../../database/enums/environment.enum';
 import { resolveUniqueSlug, slugify } from '../../common/utils/slugify';
 import { sanitizeMessage } from '../../common/sanitization/sanitize-message';
+import { isSafeHost } from '../backup/strategies/cli-subprocess';
 
 const CONNECTION_TEST_TIMEOUT_MS = 5_000;
 const PG_UNIQUE_VIOLATION = '23505';
@@ -103,21 +104,28 @@ export class ConnectionsService {
   }
 
   async create(dto: CreateConnectionDto) {
-    await this.assertTargetFree({
-      dbType: dto.dbType ?? DbTypeEnum.POSTGRES,
-      host: dto.host,
+    const dbType = dto.dbType ?? DbTypeEnum.POSTGRES;
+    const cleanedHost = dto.host.trim().replace(/\.+$/, '');
+    const target: PhysicalTarget = {
+      dbType,
+      host: cleanedHost,
       port: dto.port,
       database: dto.database,
-    });
+    };
+    await this.fingerprints.assertNotControlDatabase(target);
+    await this.assertTargetFree(target);
     const slug = await this.generateUniqueSlug(dto.name);
     // Only PROD needs it: it is what a restore compares its target against. An
     // unreachable server leaves it empty, and the first restore fills it in.
     const serverFingerprint =
       dto.environment === Environment.PROD
-        ? await this.fingerprints.read({ ...dto, dbType: dto.dbType ?? DbTypeEnum.POSTGRES })
+        ? await this.fingerprints.read({ ...dto, host: cleanedHost, dbType })
         : undefined;
+    if (serverFingerprint) {
+      await this.fingerprints.assertNotControlDatabase(target, serverFingerprint);
+    }
     return this.mapTargetConflict(() =>
-      this.repository.create({ ...dto, slug, serverFingerprint }),
+      this.repository.create({ ...dto, host: cleanedHost, slug, serverFingerprint }),
     );
   }
 
@@ -127,7 +135,7 @@ export class ConnectionsService {
    * unique index is the guarantee; this check gives the readable 409.
    */
   private async assertTargetFree(target: PhysicalTarget, excludeId?: string): Promise<void> {
-    const normalized = { ...target, host: target.host.trim() };
+    const normalized = { ...target, host: target.host.trim().replace(/\.+$/, '') };
     const clash = await (excludeId === undefined
       ? this.repository.findActiveByTarget(normalized)
       : this.repository.findActiveByTarget(normalized, excludeId));
@@ -193,23 +201,37 @@ export class ConnectionsService {
 
   async update(id: string, dto: UpdateConnectionDto) {
     const existing = await this.assertNotProd(id, dto);
+    const cleanedHost = dto.host !== undefined ? dto.host.trim().replace(/\.+$/, '') : undefined;
+
+    const credentialTargetChanged =
+      (cleanedHost !== undefined && normalizeHost(cleanedHost) !== normalizeHost(existing.host)) ||
+      (dto.port !== undefined && dto.port !== existing.port) ||
+      (dto.dbType !== undefined && dto.dbType !== existing.dbType) ||
+      (dto.username !== undefined && dto.username !== existing.username);
+
+    if (credentialTargetChanged && !dto.password) {
+      throw new BadRequestException(
+        'Debe proporcionar la contraseña al modificar el host, puerto, motor o usuario de la conexión.',
+      );
+    }
+
     const movesTarget =
-      dto.host !== undefined ||
+      cleanedHost !== undefined ||
       dto.port !== undefined ||
       dto.database !== undefined ||
       dto.dbType !== undefined;
     if (movesTarget) {
-      await this.assertTargetFree(
-        {
-          dbType: dto.dbType ?? existing.dbType,
-          host: dto.host ?? existing.host,
-          port: dto.port ?? existing.port,
-          database: dto.database ?? existing.database,
-        },
-        id,
-      );
+      const mergedTarget: PhysicalTarget = {
+        dbType: dto.dbType ?? existing.dbType,
+        host: cleanedHost ?? existing.host,
+        port: dto.port ?? existing.port,
+        database: dto.database ?? existing.database,
+      };
+      await this.fingerprints.assertNotControlDatabase(mergedTarget);
+      await this.assertTargetFree(mergedTarget, id);
     }
-    const result = await this.mapTargetConflict(() => this.repository.update(id, dto));
+    const payload = cleanedHost !== undefined ? { ...dto, host: cleanedHost } : dto;
+    const result = await this.mapTargetConflict(() => this.repository.update(id, payload));
     if (result === 'missing') {
       throw new NotFoundException(`Conexión con ID "${id}" no encontrada`);
     }
@@ -248,6 +270,15 @@ export class ConnectionsService {
   }
 
   async testConnection(params: ConnectionParams): Promise<ConnectionTestResult> {
+    if (!isSafeHost(params.host)) {
+      throw new BadRequestException('El host de la conexión no es válido.');
+    }
+    await this.fingerprints.assertNotControlDatabase({
+      dbType: params.dbType,
+      host: params.host,
+      port: params.port,
+      database: params.database,
+    });
     if (params.dbType === DbTypeEnum.MYSQL) {
       return this.testMysqlConnection(params);
     }
@@ -281,7 +312,7 @@ export class ConnectionsService {
       const latencyMs = Date.now() - start;
       await client.end().catch(() => undefined);
       const message =
-        error instanceof Error ? error.message : 'Error desconocido al conectar';
+        error instanceof Error ? sanitizeMessage(error.message) : 'Error desconocido al conectar';
       return { success: false, latencyMs, error: message };
     }
   }
@@ -309,7 +340,7 @@ export class ConnectionsService {
     } catch (error) {
       const latencyMs = Date.now() - start;
       const message =
-        error instanceof Error ? error.message : 'Error desconocido al conectar';
+        error instanceof Error ? sanitizeMessage(error.message) : 'Error desconocido al conectar';
       return { success: false, latencyMs, error: message };
     }
   }

@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { ConnectionsService } from './connections.service';
 import { ConnectionsRepository } from './connections.repository';
@@ -8,7 +8,7 @@ import { ServerFingerprintService } from './server-fingerprint.service';
 
 describe('ConnectionsService physical target uniqueness', () => {
   let service: ConnectionsService;
-  let fingerprints: { read: jest.Mock };
+  let fingerprints: { read: jest.Mock; assertNotControlDatabase: jest.Mock };
   let repository: {
     findAllSlugs: jest.Mock;
     findActiveByTarget: jest.Mock;
@@ -51,7 +51,10 @@ describe('ConnectionsService physical target uniqueness', () => {
       create: jest.fn(async (data) => ({ id: 'new', ...data })),
       update: jest.fn(async (id, data) => ({ ...existing, ...data, id })),
     };
-    fingerprints = { read: jest.fn().mockResolvedValue('postgres:111/orders') };
+    fingerprints = {
+      read: jest.fn().mockResolvedValue('postgres:111/orders'),
+      assertNotControlDatabase: jest.fn().mockResolvedValue(undefined),
+    };
     service = new ConnectionsService(
       repository as unknown as ConnectionsRepository,
       fingerprints as unknown as ServerFingerprintService,
@@ -63,7 +66,7 @@ describe('ConnectionsService physical target uniqueness', () => {
       await service.create({ ...createDto, environment: Environment.PROD });
 
       expect(fingerprints.read).toHaveBeenCalledWith(
-        expect.objectContaining({ host: createDto.host, database: 'orders', dbType: DbTypeEnum.POSTGRES }),
+        expect.objectContaining({ host: 'DB.Internal', database: 'orders', dbType: DbTypeEnum.POSTGRES }),
       );
       expect(repository.create).toHaveBeenCalledWith(
         expect.objectContaining({ serverFingerprint: 'postgres:111/orders' }),
@@ -118,7 +121,7 @@ describe('ConnectionsService physical target uniqueness', () => {
 
   describe('update', () => {
     it('checks the merged target and excludes the connection itself', async () => {
-      await service.update('conn-1', { port: 5433 });
+      await service.update('conn-1', { port: 5433, password: 'secret' });
       expect(repository.findActiveByTarget).toHaveBeenCalledWith(
         { dbType: DbTypeEnum.POSTGRES, host: 'db.internal', port: 5433, database: 'orders' },
         'conn-1',
@@ -140,9 +143,57 @@ describe('ConnectionsService physical target uniqueness', () => {
 
     it('maps a unique violation raised by a concurrent update to 409', async () => {
       repository.update.mockRejectedValue(uniqueViolation());
-      await expect(service.update('conn-1', { port: 5433 })).rejects.toBeInstanceOf(
-        ConflictException,
+      await expect(
+        service.update('conn-1', { port: 5433, password: 'secret' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('requires password when host, port, dbType or username changes (SEC-05)', async () => {
+      await expect(service.update('conn-1', { host: 'attacker.internal' })).rejects.toBeInstanceOf(
+        BadRequestException,
       );
+      await expect(service.update('conn-1', { port: 5433 })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(service.update('conn-1', { dbType: DbTypeEnum.MYSQL })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(service.update('conn-1', { username: 'other_user' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('strips trailing DNS dot from host on create and update (SEC-08)', async () => {
+      await service.create({ ...createDto, host: 'db.internal.' });
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ host: 'db.internal' }),
+      );
+
+      await service.update('conn-1', { host: 'qa2.internal.', password: 'secret' });
+      expect(repository.update).toHaveBeenCalledWith(
+        'conn-1',
+        expect.objectContaining({ host: 'qa2.internal' }),
+      );
+    });
+
+    it('blocks control database self-targeting on create and testConnection (SEC-07)', async () => {
+      fingerprints.assertNotControlDatabase.mockRejectedValueOnce(
+        new ForbiddenException('control db'),
+      );
+      await expect(service.create(createDto)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repository.create).not.toHaveBeenCalled();
+
+      fingerprints.assertNotControlDatabase.mockRejectedValueOnce(
+        new ForbiddenException('control db'),
+      );
+      await expect(service.testConnection(createDto)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('rejects Unix socket path hosts in testConnection (SEC-17)', async () => {
+      await expect(
+        service.testConnection({ ...createDto, host: '/var/run/postgresql' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 });

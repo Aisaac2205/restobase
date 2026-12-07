@@ -32,6 +32,14 @@ export function isSafeCliArgument(value: unknown): value is string {
   );
 }
 
+export function isSafeHost(value: unknown): value is string {
+  return (
+    isSafeCliArgument(value) &&
+    !value.includes('/') &&
+    !value.includes('\\')
+  );
+}
+
 export function isSafeDatabaseName(value: unknown): value is string {
   return (
     isSafeCliArgument(value) &&
@@ -45,7 +53,7 @@ export function assertSafeCliConnection(connection: {
   username: string;
   database: string;
 }): void {
-  if (!isSafeCliArgument(connection.host)) {
+  if (!isSafeHost(connection.host)) {
     throw new Error('Invalid connection host for CLI execution');
   }
   if (!isSafeCliArgument(connection.username)) {
