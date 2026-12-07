@@ -37,7 +37,9 @@ export class StorageService {
   // Tests a configuration before it is saved. It is validated the same way a
   // create is (so the probe never runs on a half-filled or mistyped config), but
   // nothing is persisted.
-  testConfig(dto: CreateStorageConnectionDto): Promise<StorageTestResult> {
+  // async so an invalid config throws as a rejected promise, not synchronously
+  // (normalize runs before the probe's promise exists).
+  async testConfig(dto: CreateStorageConnectionDto): Promise<StorageTestResult> {
     return this.probe.probe(this.normalize(dto) as StorageProbeTarget);
   }
 
