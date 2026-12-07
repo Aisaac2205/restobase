@@ -7,7 +7,13 @@ import type { StorageConnection } from "../types";
 
 vi.mock("../hooks/useStorage", () => ({
   useStorageConnections: vi.fn(),
+  useCreateStorageConnection: vi.fn(),
 }));
+
+/** A mutation hook that exists but is never exercised by the list tests. */
+function idleMutation<T>(): T {
+  return { mutateAsync: vi.fn(), reset: vi.fn(), error: null } as unknown as T;
+}
 
 const s3: StorageConnection = {
   id: "st-1",
@@ -54,6 +60,9 @@ function mockQuery(value: Partial<ReturnType<typeof hooks.useStorageConnections>
 describe("Storage page", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("es");
+    vi.mocked(hooks.useCreateStorageConnection).mockReturnValue(
+      idleMutation<ReturnType<typeof hooks.useCreateStorageConnection>>(),
+    );
   });
   afterEach(cleanup);
 

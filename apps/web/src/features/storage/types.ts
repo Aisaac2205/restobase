@@ -24,3 +24,17 @@ export interface StorageConnection {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface CreateStorageConnectionDto {
+  name: string;
+  storageType: StorageType;
+  color: string;
+  isDefault?: boolean;
+  endpoint?: string;
+  region?: string;
+  bucket?: string;
+  forcePathStyle?: boolean;
+  accessKey?: string;
+  secretKey?: string;
+  localPaths?: string[];
+}
