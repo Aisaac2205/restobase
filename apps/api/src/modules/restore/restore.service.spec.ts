@@ -920,7 +920,7 @@ describe('RestoreService deadline of the whole restore', () => {
     const r2 = {
       getObjectSize: options.getObjectSize ?? jest.fn().mockResolvedValue(1024),
       download: options.download ?? jest.fn().mockResolvedValue(Readable.from('dump')),
-      downloadJson: jest.fn().mockResolvedValue(null),
+      downloadJson: jest.fn().mockResolvedValue({ sha256: 'a'.repeat(64) }),
     };
     const sse = { register: jest.fn(), emit: jest.fn(), complete: jest.fn() };
     const execute = options.execute ?? jest.fn().mockResolvedValue(undefined);
@@ -941,6 +941,7 @@ describe('RestoreService deadline of the whole restore', () => {
               fileKey: 'backups/test.dump',
               dbType: DbTypeEnum.POSTGRES,
               status: JobStatus.COMPLETED,
+              sha256: 'a'.repeat(64),
               ...options.backup,
             }),
           },
@@ -1054,9 +1055,11 @@ describe('RestoreService deadline of the whole restore', () => {
     expect(t.r2.downloadJson).toHaveBeenCalledWith('backups/test.manifest.json', {
       abortSignal: expect.any(AbortSignal),
     });
-    expect(t.staging.writeDump).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-      signal: expect.any(AbortSignal),
-    });
+    expect(t.staging.writeDump).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     // One signal for the whole run, the one the strategy gets.
     const strategySignal = (t.execute.mock.calls[0][3] as { abortSignal: AbortSignal }).abortSignal;
     expect(signalOf(t.r2.getObjectSize.mock.calls[0])).toBe(strategySignal);
@@ -1298,6 +1301,44 @@ describe('RestoreService deadline of the whole restore', () => {
       JobStatus.FAILED,
       expect.objectContaining({
         errorMessage: `Restore exceeded the time limit of ${wording} (RESTORE_TIMEOUT_MS)`,
+      }),
+    );
+  });
+
+  it('aborts the running restore when lease renewal returns false (SEC-12)', async () => {
+    const t = await build({
+      timeoutMs: 180_000,
+      download: jest.fn(hangsUntilAborted('Request aborted')),
+    });
+    t.leaseRepository.renew.mockResolvedValue(false);
+
+    const finished = t.run();
+    await settled();
+    await jest.advanceTimersByTimeAsync(60_000);
+    await finished;
+
+    expect(t.leaseRepository.renew).toHaveBeenCalled();
+    expect(t.restoreRepository.updateStatus).toHaveBeenCalledWith(
+      jobId,
+      JobStatus.FAILED,
+      expect.objectContaining({
+        errorMessage: 'Se perdió el lease exclusivo de restauración durante la ejecución.',
+      }),
+    );
+  });
+
+  it('rejects r2Key restores when neither backup_jobs nor manifest provides SHA-256 (SEC-09)', async () => {
+    const t = await build({ backup: { sha256: undefined } });
+    t.r2.downloadJson.mockResolvedValue(null);
+
+    await t.run();
+
+    expect(t.execute).not.toHaveBeenCalled();
+    expect(t.restoreRepository.updateStatus).toHaveBeenCalledWith(
+      jobId,
+      JobStatus.FAILED,
+      expect.objectContaining({
+        errorMessage: expect.stringContaining('SHA-256'),
       }),
     );
   });

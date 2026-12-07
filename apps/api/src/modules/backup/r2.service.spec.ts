@@ -128,6 +128,17 @@ describe('R2Service', () => {
       expect(send).toHaveBeenCalledWith(expect.anything(), { abortSignal: controller.signal });
     });
 
+    it('rejects oversized JSON objects over 5 MiB (SEC-09)', async () => {
+      const oversized = Buffer.alloc(5 * 1024 * 1024 + 1, 'a');
+      sendOf(service).mockResolvedValue({
+        Body: Readable.from([oversized]),
+      } as never);
+
+      await expect(service.downloadJson('dumps/huge.manifest.json')).rejects.toThrow(
+        'exceeds maximum allowed size',
+      );
+    });
+
     it('still serves callers that pass no signal', async () => {
       const send = sendOf(service).mockResolvedValue({ Body: Readable.from(['dump']) } as never);
 

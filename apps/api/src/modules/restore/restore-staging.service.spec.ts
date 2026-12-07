@@ -176,6 +176,19 @@ describe('RestoreStagingService', () => {
 
       expect(stats.bytes).toBe(3);
     });
+
+    it('rejects when the streamed dump exceeds maxBytes (SEC-09)', async () => {
+      const staging = await service.create(
+        '00000000-0000-0000-0000-000000000039',
+        '00000000-0000-0000-0000-000000000040',
+      );
+
+      await expect(
+        service.writeDump(staging, Readable.from([Buffer.from('1234567890')]), {
+          maxBytes: 5,
+        }),
+      ).rejects.toThrow('excede el tamaño máximo permitido');
+    });
   });
 
   it('validates disk space successfully when available space exceeds requirements', async () => {

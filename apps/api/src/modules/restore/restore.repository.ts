@@ -223,6 +223,69 @@ export class RestoreRepository {
     return this.hasAffectedRows(result);
   }
 
+  async finishIfLeaseActive(
+    id: string,
+    targetConnectionId: string,
+    leaseToken: string,
+    status: JobStatus.COMPLETED | JobStatus.FAILED,
+    updates: { errorMessage?: string | null; completedAt: Date },
+  ): Promise<boolean> {
+    const result = await this.dataSource.query<RestoreMutationResult>(
+      `UPDATE restore_jobs
+       SET status = $4,
+           "errorMessage" = $5,
+           "completedAt" = $6
+       WHERE id = $1::uuid
+         AND "targetConnectionId" = $2
+         AND status = $7
+         AND EXISTS (
+           SELECT 1
+           FROM restore_leases
+           WHERE "targetConnectionId" = $2::uuid
+             AND "restoreJobId" = $1::uuid
+             AND "leaseToken" = $3::uuid
+         )
+       RETURNING id`,
+      [
+        id,
+        targetConnectionId,
+        leaseToken,
+        status,
+        updates.errorMessage ?? null,
+        updates.completedAt,
+        JobStatus.RUNNING,
+      ],
+    );
+
+    return this.hasAffectedRows(result);
+  }
+
+  async cancelPending(
+    id: string,
+    errorMessage: string,
+    completedAt: Date,
+  ): Promise<boolean> {
+    const result = await this.dataSource.query<RestoreMutationResult>(
+      `WITH cancelled AS (
+         UPDATE restore_jobs
+         SET status = $4,
+             "errorMessage" = $2,
+             "completedAt" = $3
+         WHERE id = $1::uuid
+           AND status = $5
+         RETURNING id
+       ), released AS (
+         DELETE FROM restore_leases
+         USING cancelled
+         WHERE restore_leases."restoreJobId" = cancelled.id
+       )
+       SELECT id FROM cancelled`,
+      [id, errorMessage, completedAt, JobStatus.FAILED, JobStatus.PENDING],
+    );
+
+    return this.hasAffectedRows(result);
+  }
+
   private hasAffectedRows(result: RestoreMutationResult): boolean {
     if (this.isMutationResult(result)) {
       return result[1] > 0;

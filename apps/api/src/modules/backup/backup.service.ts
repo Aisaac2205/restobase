@@ -849,6 +849,11 @@ export class BackupService implements OnApplicationBootstrap {
     };
   }
 
+  async getBackupByFileKey(fileKey: string): Promise<BackupJobEntity | null> {
+    const rows = await this.backupRepository.findByFileKeys([fileKey]);
+    return rows[0] ?? null;
+  }
+
   async getDownloadUrl(id: string): Promise<{ url: string; fileKey: string }> {
     const job = await this.backupRepository.findById(id);
     if (!job) {
