@@ -1,0 +1,22 @@
+{
+  "page.title": "Storage",
+  "page.subtitle": "Storage connections for backups (R2, S3 and local)",
+  "column.name": "Name",
+  "column.type": "Type",
+  "column.destination": "Destination",
+  "column.actions": "Actions",
+  "type.r2": "Cloudflare R2",
+  "type.s3": "Amazon S3",
+  "type.local": "Local",
+  "badge.default": "Default",
+  "swatch.aria": "Colour of {{name}}",
+  "destination.paths_one": "{{count}} path",
+  "destination.paths_other": "{{count}} paths",
+  "destination.none": "—",
+  "empty.title": "No storage connections",
+  "empty.description": "No storage destination has been configured yet.",
+  "empty.filtered.title": "No connections match those filters",
+  "empty.filtered.description": "Try another search or clear the active filters.",
+  "error.load": "Failed to load storage connections: {{message}}",
+  "loading": "Loading storage..."
+}

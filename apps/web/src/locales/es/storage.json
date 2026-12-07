@@ -1,0 +1,22 @@
+{
+  "page.title": "Almacenamiento",
+  "page.subtitle": "Conexiones de almacenamiento para los respaldos (R2, S3 y local)",
+  "column.name": "Nombre",
+  "column.type": "Tipo",
+  "column.destination": "Destino",
+  "column.actions": "Acciones",
+  "type.r2": "Cloudflare R2",
+  "type.s3": "Amazon S3",
+  "type.local": "Local",
+  "badge.default": "Predeterminada",
+  "swatch.aria": "Color de {{name}}",
+  "destination.paths_one": "{{count}} ruta",
+  "destination.paths_other": "{{count}} rutas",
+  "destination.none": "—",
+  "empty.title": "No hay conexiones de almacenamiento",
+  "empty.description": "Aún no se ha configurado ningún destino de almacenamiento.",
+  "empty.filtered.title": "No encontramos conexiones con esos filtros",
+  "empty.filtered.description": "Prueba con otra búsqueda o limpia los filtros activos.",
+  "error.load": "Error al cargar las conexiones de almacenamiento: {{message}}",
+  "loading": "Cargando almacenamiento..."
+}

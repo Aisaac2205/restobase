@@ -10,6 +10,7 @@ import esCleanup from './locales/es/cleanup.json'
 import esRestore from './locales/es/restore.json'
 import esCronjobs from './locales/es/cronjobs.json'
 import esConnections from './locales/es/connections.json'
+import esStorage from './locales/es/storage.json'
 import esUsers from './locales/es/users.json'
 import esAudit from './locales/es/audit.json'
 import esNotFound from './locales/es/notFound.json'
@@ -23,6 +24,7 @@ import enCleanup from './locales/en/cleanup.json'
 import enRestore from './locales/en/restore.json'
 import enCronjobs from './locales/en/cronjobs.json'
 import enConnections from './locales/en/connections.json'
+import enStorage from './locales/en/storage.json'
 import enUsers from './locales/en/users.json'
 import enAudit from './locales/en/audit.json'
 import enNotFound from './locales/en/notFound.json'
@@ -44,6 +46,7 @@ void i18n
       'restore',
       'cronjobs',
       'connections',
+      'storage',
       'users',
       'audit',
       'notFound',
@@ -66,6 +69,7 @@ void i18n
         restore: esRestore,
         cronjobs: esCronjobs,
         connections: esConnections,
+        storage: esStorage,
         users: esUsers,
         audit: esAudit,
         notFound: esNotFound,
@@ -80,6 +84,7 @@ void i18n
         restore: enRestore,
         cronjobs: enCronjobs,
         connections: enConnections,
+        storage: enStorage,
         users: enUsers,
         audit: enAudit,
         notFound: enNotFound,
