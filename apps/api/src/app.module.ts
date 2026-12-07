@@ -24,6 +24,7 @@ import { AuthModule } from './auth/auth.module';
 import { AuthorizationModule } from './common/authorization/authorization.module';
 import { GLOBAL_AUTHORIZATION_GUARDS } from './common/authorization/global-guards';
 import { ConnectionsModule } from './modules/connections/connections.module';
+import { StorageModule } from './modules/storage/storage.module';
 import { BackupModule } from './modules/backup/backup.module';
 import { RestoreModule } from './modules/restore/restore.module';
 import { JobsModule } from './modules/jobs/jobs.module';
@@ -58,6 +59,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     AuthModule,
     AuthorizationModule,
     ConnectionsModule,
+    StorageModule,
     BackupModule,
     RestoreModule,
     JobsModule,
