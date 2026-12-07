@@ -39,6 +39,13 @@ export interface CreateStorageConnectionDto {
   localPaths?: string[];
 }
 
+/**
+ * A `PATCH /storage/:id` body; only the fields present are changed. `storageType`
+ * is absent: a connection's type is fixed at creation. Blank secrets are left
+ * out, which keeps the stored ones.
+ */
+export type UpdateStorageConnectionDto = Partial<Omit<CreateStorageConnectionDto, "storageType">>;
+
 /** One local path's probe outcome; mirrors the API's `StoragePathTestResult`. */
 export interface StoragePathTestResult {
   index: number;

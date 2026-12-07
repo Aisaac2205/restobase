@@ -9,6 +9,7 @@ import type { StorageConnection } from "../types";
 vi.mock("../hooks/useStorage", () => ({
   useStorageConnections: vi.fn(),
   useCreateStorageConnection: vi.fn(),
+  useUpdateStorageConnection: vi.fn(),
   useTestStorageConnection: vi.fn(),
   useTestRawStorageConnection: vi.fn(),
 }));
@@ -65,6 +66,9 @@ describe("Storage page", () => {
     await i18n.changeLanguage("es");
     vi.mocked(hooks.useCreateStorageConnection).mockReturnValue(
       idleMutation<ReturnType<typeof hooks.useCreateStorageConnection>>(),
+    );
+    vi.mocked(hooks.useUpdateStorageConnection).mockReturnValue(
+      idleMutation<ReturnType<typeof hooks.useUpdateStorageConnection>>(),
     );
     vi.mocked(hooks.useTestStorageConnection).mockReturnValue(
       idleMutation<ReturnType<typeof hooks.useTestStorageConnection>>(),
@@ -126,6 +130,33 @@ describe("Storage page", () => {
     expect(
       (await screen.findAllByText("Error: No se pudo ejecutar la prueba. Inténtalo de nuevo.")).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("edits a connection from its row menu and saves it by id", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue(s3);
+    vi.mocked(hooks.useUpdateStorageConnection).mockReturnValue({
+      mutateAsync,
+      error: null,
+    } as unknown as ReturnType<typeof hooks.useUpdateStorageConnection>);
+    mockQuery({ data: [s3] });
+    render(<Storage />);
+
+    await user.click(screen.getAllByRole("button", { name: "Acciones de Prod S3" })[0]);
+    await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+
+    expect(screen.getByText("Editar conexión de almacenamiento")).toBeInTheDocument();
+    expect(screen.getByLabelText("Bucket")).toHaveValue("orders-dumps");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(mutateAsync).toHaveBeenCalledWith({
+      id: "st-1",
+      dto: expect.objectContaining({ name: "Prod S3", bucket: "orders-dumps", secretKey: undefined }),
+    });
+    // Saved: the form closes.
+    await vi.waitFor(() =>
+      expect(screen.queryByText("Editar conexión de almacenamiento")).not.toBeInTheDocument(),
+    );
   });
 
   it("shows an empty state when there are no connections", () => {

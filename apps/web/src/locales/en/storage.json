@@ -57,5 +57,13 @@
   "test.error": "Error: {{message}}",
   "test.pathsOk_one": "({{count}} path ok)",
   "test.pathsOk_other": "({{count}} paths ok)",
-  "test.requestError": "The test could not run. Please try again."
+  "test.requestError": "The test could not run. Please try again.",
+  "action.edit": "Edit",
+  "toast.updated": "Storage connection updated",
+  "form.title.edit": "Edit storage connection",
+  "form.field.isDefault": "Use as the default connection (replaces the current one)",
+  "form.type.locked": "The type cannot change once the connection is created.",
+  "form.placeholder.keepSecret": "Leave blank to keep the current one",
+  "form.button.save": "Save changes",
+  "form.button.saving": "Saving..."
 }

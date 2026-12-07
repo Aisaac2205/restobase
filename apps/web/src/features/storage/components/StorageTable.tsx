@@ -11,6 +11,7 @@ import type { StorageConnection, StorageTestResult } from "../types";
 interface StorageTableProps {
   connections: StorageConnection[];
   isLoading: boolean;
+  onEdit: (connection: StorageConnection) => void;
   onTest: (id: string) => void;
   testResults: Record<string, StorageTestResult>;
   testLoading: Record<string, boolean>;
@@ -32,17 +33,19 @@ function ColorSwatch({ color, label }: { color: string; label: string }) {
 export default function StorageTable({
   connections,
   isLoading,
+  onEdit,
   onTest,
   testResults,
   testLoading,
 }: StorageTableProps) {
   const { t } = useTranslation("storage");
 
-  /** Every action of a row, in menu order. Edit and delete join in later PRs. */
+  /** Every action of a row, in menu order. Delete joins in a later PR. */
   const actionsOf = (c: StorageConnection): RowAction[] => {
     const isTesting = testLoading[c.id] ?? false;
     return [
       { label: isTesting ? t("action.testing") : t("action.test"), onSelect: () => onTest(c.id), disabled: isTesting },
+      { label: t("action.edit"), onSelect: () => onEdit(c) },
     ];
   };
 

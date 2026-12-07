@@ -57,5 +57,13 @@
   "test.error": "Error: {{message}}",
   "test.pathsOk_one": "({{count}} ruta correcta)",
   "test.pathsOk_other": "({{count}} rutas correctas)",
-  "test.requestError": "No se pudo ejecutar la prueba. Inténtalo de nuevo."
+  "test.requestError": "No se pudo ejecutar la prueba. Inténtalo de nuevo.",
+  "action.edit": "Editar",
+  "toast.updated": "Conexión de almacenamiento actualizada",
+  "form.title.edit": "Editar conexión de almacenamiento",
+  "form.field.isDefault": "Usar como conexión predeterminada (reemplaza a la actual)",
+  "form.type.locked": "El tipo no se puede cambiar después de crear la conexión.",
+  "form.placeholder.keepSecret": "En blanco para conservar la actual",
+  "form.button.save": "Guardar cambios",
+  "form.button.saving": "Guardando..."
 }

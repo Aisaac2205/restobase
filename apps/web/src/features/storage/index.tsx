@@ -7,6 +7,7 @@ import {
   useStorageConnections,
   useTestRawStorageConnection,
   useTestStorageConnection,
+  useUpdateStorageConnection,
 } from "./hooks/useStorage";
 import StorageTable from "./components/StorageTable";
 import StorageForm from "./components/StorageForm";
@@ -16,34 +17,63 @@ import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
 import { apiErrorMessage } from "@/shared/lib/api-error";
-import type { CreateStorageConnectionDto, StorageTestResult } from "./types";
+import type {
+  CreateStorageConnectionDto,
+  StorageConnection,
+  StorageTestResult,
+  UpdateStorageConnectionDto,
+} from "./types";
 
 export default function Storage() {
   const { t } = useTranslation("storage");
   const { data: connections = [], isLoading, error } = useStorageConnections();
   const createMutation = useCreateStorageConnection();
+  const updateMutation = useUpdateStorageConnection();
   const testMutation = useTestStorageConnection();
   const testRawMutation = useTestRawStorageConnection();
 
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<StorageConnection | undefined>(undefined);
   const [formLoading, setFormLoading] = useState(false);
   const [testResults, setTestResults] = useState<Record<string, StorageTestResult>>({});
   const [testLoading, setTestLoading] = useState<Record<string, boolean>>({});
 
+  const openForm = (connection?: StorageConnection) => {
+    setEditing(connection);
+    setShowForm(true);
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditing(undefined);
+  };
+
   const handleSubmit = useCallback(
-    async (dto: CreateStorageConnectionDto) => {
+    async (dto: CreateStorageConnectionDto | UpdateStorageConnectionDto) => {
       setFormLoading(true);
       try {
-        await createMutation.mutateAsync(dto);
-        toast.success(t("toast.created"));
+        if (editing) {
+          await updateMutation.mutateAsync({ id: editing.id, dto: dto as UpdateStorageConnectionDto });
+          toast.success(t("toast.updated"));
+          // The row's last probe tested the old config.
+          setTestResults((prev) => {
+            const next = { ...prev };
+            delete next[editing.id];
+            return next;
+          });
+        } else {
+          await createMutation.mutateAsync(dto as CreateStorageConnectionDto);
+          toast.success(t("toast.created"));
+        }
         setShowForm(false);
+        setEditing(undefined);
       } catch {
         // Surfaced via mutation state.
       } finally {
         setFormLoading(false);
       }
     },
-    [createMutation, t],
+    [editing, createMutation, updateMutation, t],
   );
 
   const testRaw = useCallback(
@@ -96,13 +126,14 @@ export default function Storage() {
           icon={<HardDrive className="h-12 w-12" />}
           title={t("empty.title")}
           description={t("empty.description")}
-          action={<Button onClick={() => setShowForm(true)}>{t("action.new")}</Button>}
+          action={<Button onClick={() => openForm()}>{t("action.new")}</Button>}
         />
       </div>
     );
   }
 
   const usedColors = connections.map((c) => c.color);
+  const mutationError = createMutation.error ?? updateMutation.error;
 
   return (
     <>
@@ -110,21 +141,24 @@ export default function Storage() {
         <PageHeader
           title={t("page.title")}
           subtitle={t("page.subtitle")}
-          actions={!showForm ? <Button onClick={() => setShowForm(true)}>{t("action.new")}</Button> : undefined}
+          actions={!showForm ? <Button onClick={() => openForm()}>{t("action.new")}</Button> : undefined}
         />
 
-        {createMutation.error && (
+        {mutationError && (
           <Alert variant="destructive">
             <AlertDescription>
-              {apiErrorMessage(createMutation.error, t("error.unexpected", { ns: "common" }))}
+              {apiErrorMessage(mutationError, t("error.unexpected", { ns: "common" }))}
             </AlertDescription>
           </Alert>
         )}
 
         {showForm && (
           <StorageForm
+            // A fresh form per target, so switching rows never carries values over.
+            key={editing?.id ?? "new"}
+            connection={editing}
             onSubmit={handleSubmit}
-            onCancel={() => setShowForm(false)}
+            onCancel={closeForm}
             isLoading={formLoading}
             testRaw={testRaw}
             usedColors={usedColors}
@@ -134,6 +168,7 @@ export default function Storage() {
         <StorageTable
           connections={connections}
           isLoading={isLoading}
+          onEdit={openForm}
           onTest={(id) => void handleTest(id)}
           testResults={testResults}
           testLoading={testLoading}
