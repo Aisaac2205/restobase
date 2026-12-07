@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,12 +9,22 @@ import { StorageConnectionEntity } from '../../database/entities/storage-connect
 import { StorageType } from '../../database/enums/storage-type.enum';
 import { resolveUniqueSlug, slugify } from '../../common/utils/slugify';
 import { CreateStorageConnectionDto } from './dto/create-storage-connection.dto';
+import { UpdateStorageConnectionDto } from './dto/update-storage-connection.dto';
+import { DeleteStorageConnectionDto } from './dto/delete-storage-connection.dto';
 import { StorageRepository } from './storage.repository';
 import { StorageProbe, StorageProbeTarget } from './storage-probe.service';
 import { StorageTestResult } from './interfaces/storage-test-result.interface';
 
 const PG_UNIQUE_VIOLATION = '23505';
 const OBJECT_STORAGE_FIELDS = ['endpoint', 'bucket', 'accessKey', 'secretKey'] as const;
+const OBJECT_UPDATE_FIELDS = [
+  'endpoint',
+  'region',
+  'bucket',
+  'forcePathStyle',
+  'accessKey',
+  'secretKey',
+] as const;
 
 @Injectable()
 export class StorageService {
@@ -68,6 +79,67 @@ export class StorageService {
       }
       throw error;
     }
+  }
+
+  async update(id: string, dto: UpdateStorageConnectionDto): Promise<StorageConnectionEntity> {
+    const existing = await this.repository.findByIdSafe(id);
+    if (!existing) {
+      throw new NotFoundException(`Conexión de almacenamiento "${id}" no encontrada`);
+    }
+    try {
+      const result = await this.repository.update(id, this.buildUpdate(existing, dto));
+      if (result === 'missing') {
+        throw new NotFoundException(`Conexión de almacenamiento "${id}" no encontrada`);
+      }
+      return result;
+    } catch (error) {
+      const code =
+        (error as { code?: string }).code ??
+        (error as { driverError?: { code?: string } }).driverError?.code;
+      if (code === PG_UNIQUE_VIOLATION) {
+        throw new ConflictException('Ya existe una conexión de almacenamiento predeterminada.');
+      }
+      throw error;
+    }
+  }
+
+  async delete(id: string, dto: DeleteStorageConnectionDto): Promise<void> {
+    const existing = await this.repository.findByIdSafe(id);
+    if (!existing) {
+      throw new NotFoundException(`Conexión de almacenamiento "${id}" no encontrada`);
+    }
+    // Deleting the default is the consequential delete: it leaves the system with
+    // no default target. Require the exact name typed back, like the UI does.
+    if (existing.isDefault && dto.confirmName !== existing.name) {
+      throw new ForbiddenException(
+        'Para eliminar la conexión predeterminada, confirme su nombre exacto (confirmName).',
+      );
+    }
+    const result = await this.repository.softDelete(id);
+    if (result === 'missing') {
+      throw new NotFoundException(`Conexión de almacenamiento "${id}" no encontrada`);
+    }
+  }
+
+  // The changes to persist. `storageType` and `slug` are immutable (not in the
+  // DTO); only the fields that belong to the existing type are read, so a local
+  // connection never grows object secrets nor an object one paths.
+  private buildUpdate(
+    existing: StorageConnectionEntity,
+    dto: UpdateStorageConnectionDto,
+  ): Partial<StorageConnectionEntity> {
+    const changes: Partial<StorageConnectionEntity> = {};
+    if (dto.name !== undefined) changes.name = dto.name;
+    if (dto.color !== undefined) changes.color = dto.color.toLowerCase();
+    if (dto.isDefault !== undefined) changes.isDefault = dto.isDefault;
+    if (existing.storageType === StorageType.LOCAL) {
+      if (dto.localPaths !== undefined) changes.localPaths = this.normalizeLocalPaths(dto.localPaths);
+    } else {
+      for (const field of OBJECT_UPDATE_FIELDS) {
+        if (dto[field] !== undefined) changes[field] = dto[field] as never;
+      }
+    }
+    return changes;
   }
 
   // Enforces the fields each type needs and nulls the other type's, so a local

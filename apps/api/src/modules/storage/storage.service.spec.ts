@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { StorageService } from './storage.service';
 import { StorageRepository } from './storage.repository';
 import { StorageProbe } from './storage-probe.service';
@@ -14,6 +19,8 @@ describe('StorageService', () => {
     findByIdSafe: jest.Mock;
     findAllSlugs: jest.Mock;
     create: jest.Mock;
+    update: jest.Mock;
+    softDelete: jest.Mock;
   };
 
   const s3Dto: CreateStorageConnectionDto = {
@@ -40,6 +47,8 @@ describe('StorageService', () => {
       findByIdSafe: jest.fn(),
       findAllSlugs: jest.fn().mockResolvedValue([]),
       create: jest.fn(async (data) => ({ id: 'new', ...data })),
+      update: jest.fn(async (id, changes) => ({ id, ...changes })),
+      softDelete: jest.fn(async () => ({ isActive: false })),
     };
     probe = { probe: jest.fn().mockResolvedValue({ success: true }) };
     service = new StorageService(
@@ -135,5 +144,60 @@ describe('StorageService', () => {
     expect(probe.probe).toHaveBeenCalledWith(expect.objectContaining({ id: 'abc' }));
     repository.findById.mockResolvedValueOnce(null);
     await expect(service.testById('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe('update', () => {
+    it('writes only object-type fields for an object connection, lowercasing the colour', async () => {
+      repository.findByIdSafe.mockResolvedValue({ id: 'c1', storageType: StorageType.S3 });
+      await service.update('c1', { color: '#FFEE00', bucket: 'new', localPaths: ['/ignored'] });
+      expect(repository.update).toHaveBeenCalledWith('c1', { color: '#ffee00', bucket: 'new' });
+    });
+
+    it('normalizes and writes localPaths for a local connection', async () => {
+      repository.findByIdSafe.mockResolvedValue({ id: 'c2', storageType: StorageType.LOCAL });
+      await service.update('c2', { localPaths: [' /mnt/x ', '/mnt/y'], secretKey: 'ignored' });
+      expect(repository.update).toHaveBeenCalledWith('c2', { localPaths: ['/mnt/x', '/mnt/y'] });
+    });
+
+    it('rejects an invalid local path and 404s a missing connection', async () => {
+      repository.findByIdSafe.mockResolvedValueOnce({ id: 'c2', storageType: StorageType.LOCAL });
+      await expect(service.update('c2', { localPaths: ['../x'] })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      repository.findByIdSafe.mockResolvedValueOnce(null);
+      await expect(service.update('gone', { name: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('maps a concurrent single-default violation to 409', async () => {
+      repository.findByIdSafe.mockResolvedValue({ id: 'c1', storageType: StorageType.S3 });
+      repository.update.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505' }));
+      await expect(service.update('c1', { isDefault: true })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('delete', () => {
+    it('soft-deletes a non-default connection without confirmation', async () => {
+      repository.findByIdSafe.mockResolvedValue({ id: 'c1', name: 'S3', isDefault: false });
+      await service.delete('c1', {});
+      expect(repository.softDelete).toHaveBeenCalledWith('c1');
+    });
+
+    it('requires the exact name to delete the default, and proceeds once it matches', async () => {
+      repository.findByIdSafe.mockResolvedValue({ id: 'c1', name: 'Primary', isDefault: true });
+      await expect(service.delete('c1', {})).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.delete('c1', { confirmName: 'Wrong' })).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(repository.softDelete).not.toHaveBeenCalled();
+      await service.delete('c1', { confirmName: 'Primary' });
+      expect(repository.softDelete).toHaveBeenCalledWith('c1');
+    });
+
+    it('404s a missing connection', async () => {
+      repository.findByIdSafe.mockResolvedValue(null);
+      await expect(service.delete('gone', {})).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 });
