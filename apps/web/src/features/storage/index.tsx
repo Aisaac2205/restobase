@@ -2,7 +2,12 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { HardDrive } from "lucide-react";
-import { useCreateStorageConnection, useStorageConnections } from "./hooks/useStorage";
+import {
+  useCreateStorageConnection,
+  useStorageConnections,
+  useTestRawStorageConnection,
+  useTestStorageConnection,
+} from "./hooks/useStorage";
 import StorageTable from "./components/StorageTable";
 import StorageForm from "./components/StorageForm";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -11,15 +16,19 @@ import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
 import { apiErrorMessage } from "@/shared/lib/api-error";
-import type { CreateStorageConnectionDto } from "./types";
+import type { CreateStorageConnectionDto, StorageTestResult } from "./types";
 
 export default function Storage() {
   const { t } = useTranslation("storage");
   const { data: connections = [], isLoading, error } = useStorageConnections();
   const createMutation = useCreateStorageConnection();
+  const testMutation = useTestStorageConnection();
+  const testRawMutation = useTestRawStorageConnection();
 
   const [showForm, setShowForm] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
+  const [testResults, setTestResults] = useState<Record<string, StorageTestResult>>({});
+  const [testLoading, setTestLoading] = useState<Record<string, boolean>>({});
 
   const handleSubmit = useCallback(
     async (dto: CreateStorageConnectionDto) => {
@@ -35,6 +44,33 @@ export default function Storage() {
       }
     },
     [createMutation, t],
+  );
+
+  const testRaw = useCallback(
+    (dto: CreateStorageConnectionDto): Promise<StorageTestResult> => testRawMutation.mutateAsync(dto),
+    [testRawMutation],
+  );
+
+  // Probes a saved connection; its result stays beside the row until the next probe.
+  const handleTest = useCallback(
+    async (id: string) => {
+      setTestLoading((prev) => ({ ...prev, [id]: true }));
+      setTestResults((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      try {
+        const result = await testMutation.mutateAsync(id);
+        setTestResults((prev) => ({ ...prev, [id]: result }));
+      } catch (err) {
+        const message = apiErrorMessage(err, t("test.requestError"));
+        setTestResults((prev) => ({ ...prev, [id]: { success: false, error: message } }));
+      } finally {
+        setTestLoading((prev) => ({ ...prev, [id]: false }));
+      }
+    },
+    [testMutation, t],
   );
 
   if (error) {
@@ -90,11 +126,18 @@ export default function Storage() {
             onSubmit={handleSubmit}
             onCancel={() => setShowForm(false)}
             isLoading={formLoading}
+            testRaw={testRaw}
             usedColors={usedColors}
           />
         )}
 
-        <StorageTable connections={connections} isLoading={isLoading} />
+        <StorageTable
+          connections={connections}
+          isLoading={isLoading}
+          onTest={(id) => void handleTest(id)}
+          testResults={testResults}
+          testLoading={testLoading}
+        />
       </div>
       <GlobalLoadingOverlay open={isLoading} label={t("loading")} />
     </>

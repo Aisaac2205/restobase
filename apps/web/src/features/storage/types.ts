@@ -38,3 +38,20 @@ export interface CreateStorageConnectionDto {
   secretKey?: string;
   localPaths?: string[];
 }
+
+/** One local path's probe outcome; mirrors the API's `StoragePathTestResult`. */
+export interface StoragePathTestResult {
+  index: number;
+  success: boolean;
+  latencyMs?: number;
+  error?: string;
+}
+
+/** A probe outcome. `error` is a curated message, never credentials or a raw SDK error. */
+export interface StorageTestResult {
+  success: boolean;
+  latencyMs?: number;
+  error?: string;
+  /** Local only: every path tried; `success` is true only when all passed. */
+  paths?: StoragePathTestResult[];
+}

@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/shared/lib/api-client";
-import type { CreateStorageConnectionDto, StorageConnection } from "../types";
+import type {
+  CreateStorageConnectionDto,
+  StorageConnection,
+  StorageTestResult,
+} from "../types";
 
 export const STORAGE_QUERY_KEY = ["storage"] as const;
 
@@ -23,5 +27,25 @@ export function useCreateStorageConnection() {
       return response.data;
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: STORAGE_QUERY_KEY }),
+  });
+}
+
+/** Probes values that are not saved yet. Nothing changes, so nothing is invalidated. */
+export function useTestRawStorageConnection() {
+  return useMutation({
+    mutationFn: async (dto: CreateStorageConnectionDto) => {
+      const response = await apiClient.post<StorageTestResult>("/storage/test-raw", dto);
+      return response.data;
+    },
+  });
+}
+
+/** Probes a saved connection with its stored (server-side) credentials. */
+export function useTestStorageConnection() {
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.post<StorageTestResult>(`/storage/${id}/test`);
+      return response.data;
+    },
   });
 }

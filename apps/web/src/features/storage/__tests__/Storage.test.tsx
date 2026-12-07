@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import Storage from "../index";
 import * as hooks from "../hooks/useStorage";
@@ -8,6 +9,8 @@ import type { StorageConnection } from "../types";
 vi.mock("../hooks/useStorage", () => ({
   useStorageConnections: vi.fn(),
   useCreateStorageConnection: vi.fn(),
+  useTestStorageConnection: vi.fn(),
+  useTestRawStorageConnection: vi.fn(),
 }));
 
 /** A mutation hook that exists but is never exercised by the list tests. */
@@ -63,6 +66,12 @@ describe("Storage page", () => {
     vi.mocked(hooks.useCreateStorageConnection).mockReturnValue(
       idleMutation<ReturnType<typeof hooks.useCreateStorageConnection>>(),
     );
+    vi.mocked(hooks.useTestStorageConnection).mockReturnValue(
+      idleMutation<ReturnType<typeof hooks.useTestStorageConnection>>(),
+    );
+    vi.mocked(hooks.useTestRawStorageConnection).mockReturnValue(
+      idleMutation<ReturnType<typeof hooks.useTestRawStorageConnection>>(),
+    );
   });
   afterEach(cleanup);
 
@@ -82,6 +91,41 @@ describe("Storage page", () => {
     const swatch = screen.getByRole("img", { name: "Color de Prod S3" });
     expect(swatch).toBeInTheDocument();
     expect(swatch.style.backgroundColor).not.toBe("");
+  });
+
+  it("probes a saved connection from its row and shows the per-path result", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({
+      success: true,
+      paths: [
+        { index: 0, success: true },
+        { index: 1, success: true },
+      ],
+    });
+    vi.mocked(hooks.useTestStorageConnection).mockReturnValue({
+      mutateAsync,
+    } as unknown as ReturnType<typeof hooks.useTestStorageConnection>);
+    mockQuery({ data: [local] });
+    render(<Storage />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Probar conexión" }));
+
+    expect(mutateAsync).toHaveBeenCalledWith("st-2");
+    // Shown under the name in the table and in a card's footer; CSS picks one.
+    expect((await screen.findAllByText("Conectado (2 rutas correctas)")).length).toBeGreaterThan(0);
+  });
+
+  it("shows why a row probe could not run", async () => {
+    vi.mocked(hooks.useTestStorageConnection).mockReturnValue({
+      mutateAsync: vi.fn().mockRejectedValue(new Error("network")),
+    } as unknown as ReturnType<typeof hooks.useTestStorageConnection>);
+    mockQuery({ data: [s3] });
+    render(<Storage />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Probar conexión" }));
+
+    expect(
+      (await screen.findAllByText("Error: No se pudo ejecutar la prueba. Inténtalo de nuevo.")).length,
+    ).toBeGreaterThan(0);
   });
 
   it("shows an empty state when there are no connections", () => {

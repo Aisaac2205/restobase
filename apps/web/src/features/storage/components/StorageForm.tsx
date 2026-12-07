@@ -4,13 +4,16 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/cn";
+import TestStorageBadge from "./TestStorageBadge";
 import { STORAGE_COLORS, STORAGE_TYPES, STORAGE_TYPE_META } from "../lib/storage-types";
-import type { CreateStorageConnectionDto, StorageType } from "../types";
+import type { CreateStorageConnectionDto, StorageTestResult, StorageType } from "../types";
 
 interface StorageFormProps {
   onSubmit: (dto: CreateStorageConnectionDto) => Promise<void>;
   onCancel: () => void;
   isLoading: boolean;
+  /** Probes the values typed so far without saving them. */
+  testRaw: (dto: CreateStorageConnectionDto) => Promise<StorageTestResult>;
   /** Colours already taken, so the form opens on the first free one. */
   usedColors?: string[];
 }
@@ -20,7 +23,7 @@ const inputClass =
 const labelClass = "text-xs font-semibold text-muted-foreground";
 const MAX_LOCAL_PATHS = 3;
 
-export default function StorageForm({ onSubmit, onCancel, isLoading, usedColors = [] }: StorageFormProps) {
+export default function StorageForm({ onSubmit, onCancel, isLoading, testRaw, usedColors = [] }: StorageFormProps) {
   const { t } = useTranslation("storage");
 
   const [name, setName] = useState("");
@@ -37,8 +40,14 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, usedColors 
   const [localPaths, setLocalPaths] = useState<string[]>([""]);
 
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<StorageTestResult | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
 
-  const clear = () => setValidationError(null);
+  // Any edit voids the error and the last probe, which tested other values.
+  const clear = () => {
+    setValidationError(null);
+    setTestResult(null);
+  };
 
   const buildDto = (): CreateStorageConnectionDto => {
     const base = { name: name.trim(), storageType, color };
@@ -80,6 +89,22 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, usedColors 
       await onSubmit(buildDto());
     } catch {
       // Surfaced by the parent via mutation state.
+    }
+  };
+
+  // Validated like a submit, so the probe never runs on a half-filled config.
+  const handleTest = async () => {
+    const error = validate();
+    if (error) return setValidationError(error);
+    setValidationError(null);
+    setIsTesting(true);
+    setTestResult(null);
+    try {
+      setTestResult(await testRaw(buildDto()));
+    } catch {
+      setTestResult({ success: false, error: t("test.requestError") });
+    } finally {
+      setIsTesting(false);
     }
   };
 
@@ -175,6 +200,7 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, usedColors 
             </div>
           )}
 
+          {(isTesting || testResult) && <TestStorageBadge result={testResult} isLoading={isTesting} />}
           {validationError && (
             <div className="rounded-md border border-error-border bg-error-bg px-3 py-2 text-sm text-error-foreground">
               {validationError}
@@ -183,6 +209,9 @@ export default function StorageForm({ onSubmit, onCancel, isLoading, usedColors 
         </CardContent>
 
         <CardFooter className="flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+          <Button type="button" variant="outline" onClick={() => void handleTest()} disabled={isLoading || isTesting}>
+            {isTesting ? t("form.button.testing") : t("form.button.test")}
+          </Button>
           <Button type="button" variant="outline" onClick={onCancel} disabled={isLoading}>
             {t("form.button.cancel")}
           </Button>
