@@ -7,10 +7,17 @@ import { STORAGE_COLORS } from "../lib/storage-types";
 
 function setup(usedColors?: string[]) {
   const onSubmit = vi.fn().mockResolvedValue(undefined);
+  const testRaw = vi.fn().mockResolvedValue({ success: true, latencyMs: 42 });
   render(
-    <StorageForm onSubmit={onSubmit} onCancel={vi.fn()} isLoading={false} usedColors={usedColors} />,
+    <StorageForm
+      onSubmit={onSubmit}
+      onCancel={vi.fn()}
+      isLoading={false}
+      testRaw={testRaw}
+      usedColors={usedColors}
+    />,
   );
-  return { onSubmit, user: userEvent.setup() };
+  return { onSubmit, testRaw, user: userEvent.setup() };
 }
 
 describe("StorageForm", () => {
@@ -67,5 +74,23 @@ describe("StorageForm", () => {
       color: STORAGE_COLORS[0],
       localPaths: ["/mnt/a", "/mnt/b"],
     });
+  });
+
+  it("probes the typed values without saving, and drops the result once they change", async () => {
+    const { onSubmit, testRaw, user } = setup();
+
+    await user.type(screen.getByLabelText("Nombre"), "NAS");
+    await user.click(screen.getByRole("button", { name: "Local" }));
+    await user.type(screen.getByPlaceholderText("/ruta/absoluta/al/destino"), "/mnt/a");
+    await user.click(screen.getByRole("button", { name: "Probar" }));
+
+    expect(testRaw).toHaveBeenCalledWith(
+      expect.objectContaining({ storageType: "local", localPaths: ["/mnt/a"] }),
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(await screen.findByText("Conectado, 42ms")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Nombre"), "2");
+    expect(screen.queryByText("Conectado, 42ms")).not.toBeInTheDocument();
   });
 });

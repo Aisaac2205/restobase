@@ -46,5 +46,16 @@
   "form.validation.endpoint": "El endpoint es obligatorio",
   "form.validation.bucket": "El bucket es obligatorio",
   "form.validation.accessKey": "La access key es obligatoria",
-  "form.validation.secretKey": "La secret key es obligatoria"
+  "form.validation.secretKey": "La secret key es obligatoria",
+  "form.button.test": "Probar",
+  "form.button.testing": "Probando...",
+  "action.test": "Probar conexión",
+  "action.testing": "Probando...",
+  "action.actionsAria": "Acciones de {{name}}",
+  "test.testing": "Probando...",
+  "test.connected": "Conectado",
+  "test.error": "Error: {{message}}",
+  "test.pathsOk_one": "({{count}} ruta correcta)",
+  "test.pathsOk_other": "({{count}} rutas correctas)",
+  "test.requestError": "No se pudo ejecutar la prueba. Inténtalo de nuevo."
 }

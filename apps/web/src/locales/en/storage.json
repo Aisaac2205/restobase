@@ -46,5 +46,16 @@
   "form.validation.endpoint": "Endpoint is required",
   "form.validation.bucket": "Bucket is required",
   "form.validation.accessKey": "Access key is required",
-  "form.validation.secretKey": "Secret key is required"
+  "form.validation.secretKey": "Secret key is required",
+  "form.button.test": "Test",
+  "form.button.testing": "Testing...",
+  "action.test": "Test connection",
+  "action.testing": "Testing...",
+  "action.actionsAria": "Actions for {{name}}",
+  "test.testing": "Testing...",
+  "test.connected": "Connected",
+  "test.error": "Error: {{message}}",
+  "test.pathsOk_one": "({{count}} path ok)",
+  "test.pathsOk_other": "({{count}} paths ok)",
+  "test.requestError": "The test could not run. Please try again."
 }
