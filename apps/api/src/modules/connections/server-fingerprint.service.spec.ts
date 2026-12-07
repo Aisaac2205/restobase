@@ -166,12 +166,67 @@ describe('ServerFingerprintService', () => {
       expect(repository.saveServerFingerprint).toHaveBeenCalledWith('prod-1', 'postgres:111/orders');
     });
 
-    it('ignores a PROD connection it cannot identify', async () => {
+    it('fails closed when an active PROD connection cannot be identified (SEC-08)', async () => {
       repository.findActiveProd.mockResolvedValue([prod({ serverFingerprint: null })]);
       pgConnect.mockRejectedValue(new Error('ECONNREFUSED'));
 
-      await expect(service.assertNotProduction(connection({}))).resolves.toBeUndefined();
+      await expect(service.assertNotProduction(connection({}))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
       expect(repository.saveServerFingerprint).not.toHaveBeenCalled();
+    });
+
+    it('normalizes MySQL schema casing when comparing PROD fingerprints (SEC-08)', async () => {
+      repository.findActiveProd.mockResolvedValue([
+        prod({ dbType: DbTypeEnum.MYSQL, serverFingerprint: 'mysql:abc-123/Orders' }),
+      ]);
+      mysqlQuery.mockResolvedValue([[{ uuid: 'abc-123', db: 'orders' }]]);
+
+      await expect(
+        service.assertNotProduction(connection({ dbType: DbTypeEnum.MYSQL, database: 'orders' })),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('assertNotControlDatabase (SEC-07)', () => {
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+
+    afterEach(() => {
+      if (previousDatabaseUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = previousDatabaseUrl;
+      }
+    });
+
+    it('rejects a target matching DATABASE_URL even with trailing DNS dot', async () => {
+      process.env.DATABASE_URL = 'postgresql://restobase:secret@control-db.internal:5432/restobase';
+
+      await expect(
+        service.assertNotControlDatabase({
+          dbType: DbTypeEnum.POSTGRES,
+          host: 'CONTROL-DB.INTERNAL.',
+          port: 5432,
+          database: 'restobase',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('rejects a target whose live fingerprint matches the control DataSource', async () => {
+      const dataSource = {
+        query: jest.fn().mockResolvedValue([{ system_identifier: '999', db: 'restobase' }]),
+      };
+      const serviceWithDs = new ServerFingerprintService(
+        repository as unknown as ConnectionsRepository,
+        dataSource as unknown as import('typeorm').DataSource,
+      );
+
+      await expect(
+        serviceWithDs.assertNotControlDatabase(
+          { dbType: DbTypeEnum.POSTGRES, host: 'alias.internal', port: 5432, database: 'restobase' },
+          'postgres:999/restobase',
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });

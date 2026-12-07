@@ -14,9 +14,10 @@ import { DbTypeEnum } from '../../../database/enums/db-type.enum';
 import {
   isSafeCliArgument,
   isSafeDatabaseName,
+  isSafeHost,
 } from '../../backup/strategies/cli-subprocess';
 
-const SafeCliArg = () =>
+export const SafeCliArg = () =>
   ValidateBy({
     name: 'isSafeCliArgument',
     validator: {
@@ -26,7 +27,17 @@ const SafeCliArg = () =>
     },
   });
 
-const SafeDatabaseName = () =>
+export const SafeHost = () =>
+  ValidateBy({
+    name: 'isSafeHost',
+    validator: {
+      validate: (value: unknown) => isSafeHost(value),
+      defaultMessage: () =>
+        'host must not start with "-", contain control characters, or include "/" or "\\"',
+    },
+  });
+
+export const SafeDatabaseName = () =>
   ValidateBy({
     name: 'isSafeDatabaseName',
     validator: {
@@ -55,7 +66,7 @@ export class CreateConnectionDto {
 
   @IsString()
   @IsNotEmpty()
-  @SafeCliArg()
+  @SafeHost()
   host!: string;
 
   @IsInt()
