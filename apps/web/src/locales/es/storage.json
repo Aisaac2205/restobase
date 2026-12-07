@@ -65,5 +65,18 @@
   "form.type.locked": "El tipo no se puede cambiar después de crear la conexión.",
   "form.placeholder.keepSecret": "En blanco para conservar la actual",
   "form.button.save": "Guardar cambios",
-  "form.button.saving": "Guardando..."
+  "form.button.saving": "Guardando...",
+  "action.delete": "Eliminar",
+  "toast.deleted": "Conexión de almacenamiento eliminada",
+  "confirm.deleteTitle": "Eliminar conexión de almacenamiento",
+  "confirm.delete": "¿Eliminar «{{name}}»? Los respaldos ya guardados no se borran.",
+  "confirm.deleteAction": "Eliminar",
+  "confirm.cancel": "Cancelar",
+  "deleteDefault.title": "Eliminar la conexión predeterminada",
+  "deleteDefault.description": "Es el destino predeterminado de los respaldos. Si la eliminas, no habrá predeterminada hasta que marques otra. Escribe su nombre exacto para confirmar.",
+  "deleteDefault.nameLabel": "Escribe {{name}} para confirmar",
+  "deleteDefault.deleting": "Eliminando...",
+  "filter.searchPlaceholder": "Buscar por nombre o bucket...",
+  "filter.type": "Tipo",
+  "filter.allTypes": "Todos los tipos"
 }

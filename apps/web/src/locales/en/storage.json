@@ -65,5 +65,18 @@
   "form.type.locked": "The type cannot change once the connection is created.",
   "form.placeholder.keepSecret": "Leave blank to keep the current one",
   "form.button.save": "Save changes",
-  "form.button.saving": "Saving..."
+  "form.button.saving": "Saving...",
+  "action.delete": "Delete",
+  "toast.deleted": "Storage connection deleted",
+  "confirm.deleteTitle": "Delete storage connection",
+  "confirm.delete": "Delete \"{{name}}\"? Backups already stored are not removed.",
+  "confirm.deleteAction": "Delete",
+  "confirm.cancel": "Cancel",
+  "deleteDefault.title": "Delete the default connection",
+  "deleteDefault.description": "It is the default target for backups. Once deleted, there is no default until you mark another one. Type its exact name to confirm.",
+  "deleteDefault.nameLabel": "Type {{name}} to confirm",
+  "deleteDefault.deleting": "Deleting...",
+  "filter.searchPlaceholder": "Search by name or bucket...",
+  "filter.type": "Type",
+  "filter.allTypes": "All types"
 }
