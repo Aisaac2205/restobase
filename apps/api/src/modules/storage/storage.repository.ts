@@ -61,4 +61,41 @@ export class StorageRepository {
       return manager.save(manager.create(StorageConnectionEntity, data));
     });
   }
+
+  // Applies the already-validated changes under a row lock. Promoting this row to
+  // default clears the previous default first, in the same transaction, so the
+  // single-default index is never tripped. Only provided keys are written.
+  update(
+    id: string,
+    changes: Partial<StorageConnectionEntity>,
+  ): Promise<StorageConnectionEntity | 'missing'> {
+    return this.repository.manager.transaction(async (manager) => {
+      const found = await manager.findOne(StorageConnectionEntity, {
+        where: { id, isActive: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!found) return 'missing';
+      if (changes.isDefault === true) {
+        await manager.update(StorageConnectionEntity, { isDefault: true }, { isDefault: false });
+      }
+      const clean = Object.fromEntries(
+        Object.entries(changes).filter(([, value]) => value !== undefined),
+      );
+      return manager.save(Object.assign(found, clean));
+    });
+  }
+
+  // Soft delete: the slug stays (historical dumps still carry it) but the row is
+  // dropped from listings. `isDefault` is cleared too, so a retired row never
+  // holds the single-default slot nor blocks a new default.
+  softDelete(id: string): Promise<StorageConnectionEntity | 'missing'> {
+    return this.repository.manager.transaction(async (manager) => {
+      const found = await manager.findOne(StorageConnectionEntity, {
+        where: { id, isActive: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!found) return 'missing';
+      return manager.save(Object.assign(found, { isActive: false, isDefault: false }));
+    });
+  }
 }
