@@ -43,6 +43,17 @@ export function useUpdateStorageConnection() {
   });
 }
 
+/** `confirmName` is required only for the default connection; the API checks it. */
+export function useDeleteStorageConnection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, confirmName }: { id: string; confirmName?: string }) => {
+      await apiClient.delete(`/storage/${id}`, confirmName ? { data: { confirmName } } : undefined);
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: STORAGE_QUERY_KEY }),
+  });
+}
+
 /** Probes values that are not saved yet. Nothing changes, so nothing is invalidated. */
 export function useTestRawStorageConnection() {
   return useMutation({

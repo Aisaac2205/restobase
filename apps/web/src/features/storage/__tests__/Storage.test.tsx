@@ -10,6 +10,7 @@ vi.mock("../hooks/useStorage", () => ({
   useStorageConnections: vi.fn(),
   useCreateStorageConnection: vi.fn(),
   useUpdateStorageConnection: vi.fn(),
+  useDeleteStorageConnection: vi.fn(),
   useTestStorageConnection: vi.fn(),
   useTestRawStorageConnection: vi.fn(),
 }));
@@ -69,6 +70,9 @@ describe("Storage page", () => {
     );
     vi.mocked(hooks.useUpdateStorageConnection).mockReturnValue(
       idleMutation<ReturnType<typeof hooks.useUpdateStorageConnection>>(),
+    );
+    vi.mocked(hooks.useDeleteStorageConnection).mockReturnValue(
+      idleMutation<ReturnType<typeof hooks.useDeleteStorageConnection>>(),
     );
     vi.mocked(hooks.useTestStorageConnection).mockReturnValue(
       idleMutation<ReturnType<typeof hooks.useTestStorageConnection>>(),
@@ -157,6 +161,73 @@ describe("Storage page", () => {
     await vi.waitFor(() =>
       expect(screen.queryByText("Editar conexión de almacenamiento")).not.toBeInTheDocument(),
     );
+  });
+
+  function mockDelete(mutateAsync: ReturnType<typeof vi.fn>) {
+    vi.mocked(hooks.useDeleteStorageConnection).mockReturnValue({
+      mutateAsync,
+      reset: vi.fn(),
+      error: null,
+    } as unknown as ReturnType<typeof hooks.useDeleteStorageConnection>);
+  }
+
+  async function openDelete(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getAllByRole("button", { name: `Acciones de ${name}` })[0]);
+    await user.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+  }
+
+  it("deletes a non-default connection after a plain confirmation", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue(undefined);
+    mockDelete(mutateAsync);
+    mockQuery({ data: [s3, local] });
+    render(<Storage />);
+
+    await openDelete(user, "Prod S3");
+    await user.click(await screen.findByRole("button", { name: "Eliminar" }));
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: "st-1" });
+  });
+
+  it("asks for the exact name before deleting the default, and shows a refusal", async () => {
+    const user = userEvent.setup();
+    const refusal = Object.assign(new Error("forbidden"), {
+      isAxiosError: true,
+      response: { data: { error: { message: "Nombre incorrecto" } } },
+    });
+    const mutateAsync = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValueOnce(undefined);
+    mockDelete(mutateAsync);
+    mockQuery({ data: [s3, local] });
+    render(<Storage />);
+
+    await openDelete(user, "On-Prem NAS");
+    const confirm = await screen.findByRole("button", { name: "Eliminar" });
+    const input = screen.getByLabelText("Escribe On-Prem NAS para confirmar");
+    await user.type(input, "on-prem nas");
+    expect(confirm).toBeDisabled(); // case is not forgiven
+
+    await user.clear(input);
+    await user.type(input, "On-Prem NAS");
+    await user.click(confirm);
+    expect(mutateAsync).toHaveBeenCalledWith({ id: "st-2", confirmName: "On-Prem NAS" });
+    // Refused: the dialog stays open and says why.
+    expect(await screen.findByText("Nombre incorrecto")).toBeInTheDocument();
+
+    await user.click(confirm);
+    await vi.waitFor(() =>
+      expect(screen.queryByText("Eliminar la conexión predeterminada")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("filters the list by name or bucket", async () => {
+    const user = userEvent.setup();
+    mockQuery({ data: [s3, local] });
+    render(<Storage />);
+
+    await user.type(screen.getByPlaceholderText("Buscar por nombre o bucket..."), "orders");
+
+    await vi.waitFor(() => expect(screen.queryByText("On-Prem NAS")).not.toBeInTheDocument());
+    expect(screen.getByText("Prod S3")).toBeInTheDocument();
   });
 
   it("shows an empty state when there are no connections", () => {

@@ -12,6 +12,7 @@ interface StorageTableProps {
   connections: StorageConnection[];
   isLoading: boolean;
   onEdit: (connection: StorageConnection) => void;
+  onDelete: (connection: StorageConnection) => void;
   onTest: (id: string) => void;
   testResults: Record<string, StorageTestResult>;
   testLoading: Record<string, boolean>;
@@ -34,18 +35,20 @@ export default function StorageTable({
   connections,
   isLoading,
   onEdit,
+  onDelete,
   onTest,
   testResults,
   testLoading,
 }: StorageTableProps) {
   const { t } = useTranslation("storage");
 
-  /** Every action of a row, in menu order. Delete joins in a later PR. */
+  /** Every action of a row, in menu order. */
   const actionsOf = (c: StorageConnection): RowAction[] => {
     const isTesting = testLoading[c.id] ?? false;
     return [
       { label: isTesting ? t("action.testing") : t("action.test"), onSelect: () => onTest(c.id), disabled: isTesting },
       { label: t("action.edit"), onSelect: () => onEdit(c) },
+      { label: t("action.delete"), onSelect: () => onDelete(c), destructive: true },
     ];
   };
 
