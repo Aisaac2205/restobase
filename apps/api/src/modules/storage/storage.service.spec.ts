@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { StorageService } from './storage.service';
 import { StorageRepository } from './storage.repository';
+import { StorageProbe } from './storage-probe.service';
 import { StorageType } from '../../database/enums/storage-type.enum';
 import { CreateStorageConnectionDto } from './dto/create-storage-connection.dto';
 
 describe('StorageService', () => {
   let service: StorageService;
+  let probe: { probe: jest.Mock };
   let repository: {
     findAll: jest.Mock;
     findById: jest.Mock;
@@ -39,7 +41,11 @@ describe('StorageService', () => {
       findAllSlugs: jest.fn().mockResolvedValue([]),
       create: jest.fn(async (data) => ({ id: 'new', ...data })),
     };
-    service = new StorageService(repository as unknown as StorageRepository);
+    probe = { probe: jest.fn().mockResolvedValue({ success: true }) };
+    service = new StorageService(
+      repository as unknown as StorageRepository,
+      probe as unknown as StorageProbe,
+    );
   });
 
   it('stores object fields, lowercases colour, nulls local fields, slugifies and auto-regions R2', async () => {
@@ -106,5 +112,28 @@ describe('StorageService', () => {
     expect(repository.findById).not.toHaveBeenCalled();
     repository.findByIdSafe.mockResolvedValueOnce(null);
     await expect(service.findById('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('testConfig probes the normalized config without persisting it', async () => {
+    await service.testConfig(s3Dto);
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(probe.probe).toHaveBeenCalledWith(
+      expect.objectContaining({ storageType: StorageType.S3, bucket: 'dumps', localPaths: null }),
+    );
+  });
+
+  it('testConfig rejects an invalid config before probing', async () => {
+    await expect(service.testConfig({ ...s3Dto, bucket: undefined })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(probe.probe).not.toHaveBeenCalled();
+  });
+
+  it('testById probes the full (decrypted) row, or 404s', async () => {
+    repository.findById.mockResolvedValueOnce({ id: 'abc', storageType: StorageType.S3 });
+    await service.testById('abc');
+    expect(probe.probe).toHaveBeenCalledWith(expect.objectContaining({ id: 'abc' }));
+    repository.findById.mockResolvedValueOnce(null);
+    await expect(service.testById('missing')).rejects.toBeInstanceOf(NotFoundException);
   });
 });

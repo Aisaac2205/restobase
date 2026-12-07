@@ -4,11 +4,12 @@ import { StorageConnectionEntity } from '../../database/entities/storage-connect
 import { StorageController } from './storage.controller';
 import { StorageRepository } from './storage.repository';
 import { StorageService } from './storage.service';
+import { StorageProbe } from './storage-probe.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([StorageConnectionEntity])],
   controllers: [StorageController],
-  providers: [StorageService, StorageRepository],
+  providers: [StorageService, StorageRepository, StorageProbe],
   exports: [StorageService],
 })
 export class StorageModule {}

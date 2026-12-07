@@ -26,4 +26,16 @@ export class StorageController {
     setAuditContext(req, { resourceId: result.id });
     return result;
   }
+
+  @Post('test-raw')
+  testRaw(@Body() dto: CreateStorageConnectionDto, @Req() req: Request) {
+    setAuditContext(req, { resourceId: dto.storageType });
+    return this.service.testConfig(dto);
+  }
+
+  @Post(':id/test')
+  async testById(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
+    setAuditContext(req, { resourceId: id });
+    return this.service.testById(id);
+  }
 }

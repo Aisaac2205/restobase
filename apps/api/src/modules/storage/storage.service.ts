@@ -9,13 +9,18 @@ import { StorageType } from '../../database/enums/storage-type.enum';
 import { resolveUniqueSlug, slugify } from '../../common/utils/slugify';
 import { CreateStorageConnectionDto } from './dto/create-storage-connection.dto';
 import { StorageRepository } from './storage.repository';
+import { StorageProbe, StorageProbeTarget } from './storage-probe.service';
+import { StorageTestResult } from './interfaces/storage-test-result.interface';
 
 const PG_UNIQUE_VIOLATION = '23505';
 const OBJECT_STORAGE_FIELDS = ['endpoint', 'bucket', 'accessKey', 'secretKey'] as const;
 
 @Injectable()
 export class StorageService {
-  constructor(private readonly repository: StorageRepository) {}
+  constructor(
+    private readonly repository: StorageRepository,
+    private readonly probe: StorageProbe,
+  ) {}
 
   findAll(): Promise<StorageConnectionEntity[]> {
     return this.repository.findAll();
@@ -27,6 +32,22 @@ export class StorageService {
       throw new NotFoundException(`Conexión de almacenamiento "${id}" no encontrada`);
     }
     return found;
+  }
+
+  // Tests a configuration before it is saved. It is validated the same way a
+  // create is (so the probe never runs on a half-filled or mistyped config), but
+  // nothing is persisted.
+  testConfig(dto: CreateStorageConnectionDto): Promise<StorageTestResult> {
+    return this.probe.probe(this.normalize(dto) as StorageProbeTarget);
+  }
+
+  async testById(id: string): Promise<StorageTestResult> {
+    // The full row: the probe needs the decrypted secrets to reach the bucket.
+    const connection = await this.repository.findById(id);
+    if (!connection) {
+      throw new NotFoundException(`Conexión de almacenamiento "${id}" no encontrada`);
+    }
+    return this.probe.probe(connection);
   }
 
   async create(dto: CreateStorageConnectionDto): Promise<StorageConnectionEntity> {
