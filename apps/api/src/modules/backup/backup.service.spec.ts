@@ -3,12 +3,13 @@ import { EventEmitter } from 'events';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { UnrecoverableError } from 'bullmq';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { BackupService } from './backup.service';
 import { isJobStreamClosed } from './backup-stream';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
 import { STORAGE_PROVIDER } from './storage-provider.interface';
+import { StorageResolutionError, StorageResolver } from '../storage/storage-resolver.service';
 import { ConnectionsService } from '../connections/connections.service';
 import { SseService } from '../../shared/sse/sse.service';
 import { BACKUP_QUEUE_NAME } from './backup.constants';
@@ -74,6 +75,10 @@ describe('BackupService', () => {
   let mockStrategy: {
     execute: jest.Mock;
   };
+  let mockStorageResolver: {
+    resolve: jest.Mock;
+    resolveDefault: jest.Mock;
+  };
 
   const mockUser = {
     id: 'user-1',
@@ -136,6 +141,14 @@ describe('BackupService', () => {
       }),
     };
 
+    // Every job resolves to the same mock storage, so storage assertions stay on mockR2Service.
+    mockStorageResolver = {
+      resolve: jest.fn().mockResolvedValue(mockR2Service),
+      resolveDefault: jest
+        .fn()
+        .mockResolvedValue({ storageConnectionId: 'st-default', provider: mockR2Service }),
+    };
+
     const strategiesMap = new Map();
     strategiesMap.set(DbTypeEnum.POSTGRES, mockStrategy);
 
@@ -145,6 +158,7 @@ describe('BackupService', () => {
         { provide: BackupRepository, useValue: mockBackupRepository },
         { provide: BackupLeaseRepository, useValue: mockBackupLeaseRepository },
         { provide: STORAGE_PROVIDER, useValue: mockR2Service },
+        { provide: StorageResolver, useValue: mockStorageResolver },
         { provide: ConnectionsService, useValue: mockConnectionsService },
         { provide: SseService, useValue: mockSseService },
         { provide: getQueueToken(BACKUP_QUEUE_NAME), useValue: mockQueue },
@@ -317,6 +331,104 @@ describe('BackupService', () => {
       { jobId: 'new-job-456' },
       expect.anything(),
     );
+  });
+
+  describe('storage connection pinning', () => {
+    const pinnedJob = {
+      id: 'job-pinned',
+      connectionId: 'conn-1',
+      status: JobStatus.PENDING,
+      fileKey: 'prod-db/manual/pinned.dump',
+      category: BackupCategory.MANUAL,
+      triggeredBy: mockUser.id,
+      storageConnectionId: 'st-old',
+    };
+    let pinned: { upload: jest.Mock; delete: jest.Mock; getSignedUrl: jest.Mock };
+
+    beforeEach(() => {
+      pinned = {
+        upload: jest.fn().mockResolvedValue(undefined),
+        delete: jest.fn().mockResolvedValue(undefined),
+        getSignedUrl: jest.fn().mockResolvedValue('https://signed.example/dump'),
+      };
+      mockStorageResolver.resolve.mockResolvedValue(pinned);
+    });
+
+    it('pins a new job to the default storage connection', async () => {
+      mockBackupRepository.insertPendingOrFindExisting.mockResolvedValue({
+        created: true,
+        job: { id: 'job-123', status: JobStatus.PENDING, fileKey: 'prod-db/manual/a.dump' },
+      });
+
+      await service.createBackup({ connectionId: 'conn-1' }, mockUser, BackupCategory.MANUAL);
+
+      expect(mockBackupRepository.insertPendingOrFindExisting).toHaveBeenCalledWith(
+        expect.objectContaining({ storageConnectionId: 'st-default' }),
+      );
+    });
+
+    it('refuses a backup with the reason when there is no default storage', async () => {
+      mockStorageResolver.resolveDefault.mockRejectedValue(
+        new StorageResolutionError('No hay almacenamiento predeterminado configurado.'),
+      );
+
+      await expect(
+        service.createBackup({ connectionId: 'conn-1' }, mockUser, BackupCategory.MANUAL),
+      ).rejects.toThrow(new BadRequestException('No hay almacenamiento predeterminado configurado.'));
+      expect(mockBackupRepository.insertPendingOrFindExisting).not.toHaveBeenCalled();
+    });
+
+    it('writes the dump and its manifest to the storage the job was pinned to', async () => {
+      mockBackupRepository.findById.mockResolvedValue(pinnedJob);
+
+      const outcome = await service.executeQueuedBackup('job-pinned');
+
+      expect(outcome.kind).toBe('finished');
+      expect(mockStorageResolver.resolve).toHaveBeenCalledWith('st-old');
+      expect(mockStrategy.execute).toHaveBeenCalledWith(
+        expect.anything(),
+        'prod-db/manual/pinned.dump',
+        expect.anything(),
+        expect.objectContaining({ storage: pinned }),
+      );
+      expect(pinned.upload).toHaveBeenCalledWith(
+        'prod-db/manual/pinned.manifest.json',
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(mockR2Service.upload).not.toHaveBeenCalled();
+    });
+
+    it('fails the job with the reason when its storage cannot be resolved', async () => {
+      mockBackupRepository.findById.mockResolvedValue(pinnedJob);
+      mockStorageResolver.resolve.mockRejectedValue(
+        new StorageResolutionError('La conexión de almacenamiento "st-old" no existe.'),
+      );
+
+      await service.executeQueuedBackup('job-pinned').catch(() => undefined);
+
+      expect(mockStrategy.execute).not.toHaveBeenCalled();
+      expect(mockBackupRepository.failIfLeaseHeld).toHaveBeenCalledWith(
+        'job-pinned',
+        'conn-1',
+        expect.any(String),
+        expect.stringContaining('no existe'),
+        expect.any(Date),
+      );
+    });
+
+    it('signs the download URL with the storage of the backup', async () => {
+      mockBackupRepository.findById.mockResolvedValue({
+        ...pinnedJob,
+        status: JobStatus.COMPLETED,
+      });
+
+      const result = await service.getDownloadUrl('job-pinned');
+
+      expect(mockStorageResolver.resolve).toHaveBeenCalledWith('st-old');
+      expect(pinned.getSignedUrl).toHaveBeenCalledWith('prod-db/manual/pinned.dump', 900);
+      expect(result.url).toBe('https://signed.example/dump');
+    });
   });
 
   describe('sweepOrphans', () => {

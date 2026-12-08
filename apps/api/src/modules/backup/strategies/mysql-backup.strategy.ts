@@ -5,6 +5,7 @@ import { createHash } from 'crypto';
 import { Transform } from 'stream';
 import {
   BackupExecutionResult,
+  BackupExecutionOptions,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
 import { STORAGE_PROVIDER, StorageProvider } from '../storage-provider.interface';
@@ -30,7 +31,7 @@ export class MySQLBackupStrategy implements BackupStrategy {
     connection: ConnectionEntity,
     fileKey: string,
     metadata?: Record<string, string>,
-    options?: { abortSignal?: AbortSignal },
+    options?: BackupExecutionOptions,
   ): Promise<BackupExecutionResult> {
 
     return new Promise((resolve, reject) => {
@@ -107,7 +108,7 @@ export class MySQLBackupStrategy implements BackupStrategy {
 
       mySqlDump.stdout.pipe(counter);
 
-      uploadPromise = this.r2Service.upload(fileKey, counter, {
+      uploadPromise = (options?.storage ?? this.r2Service).upload(fileKey, counter, {
         metadata,
         abortSignal: options?.abortSignal,
       });
