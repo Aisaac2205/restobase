@@ -5,7 +5,6 @@ import { DataSource } from 'typeorm';
 import { MaintenanceService } from './maintenance.service';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
-import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
 import { StorageResolver } from '../storage/storage-resolver.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
@@ -37,6 +36,8 @@ describe('MaintenanceService', () => {
     findById: jest.fn(),
     countFailedOlderThan: jest.fn(),
     deleteFailedOlderThan: jest.fn(),
+    findAll: jest.fn(),
+    deleteByIds: jest.fn(),
   };
 
   const mockR2Service = {
@@ -48,6 +49,7 @@ describe('MaintenanceService', () => {
   // Every storage resolves to the same mock unless a test says otherwise.
   const mockStorageResolver = {
     resolve: jest.fn(),
+    resolveActive: jest.fn(),
   };
 
   const mockRestoreRepository = {
@@ -97,6 +99,7 @@ describe('MaintenanceService', () => {
     }));
 
     mockStorageResolver.resolve.mockResolvedValue(mockR2Service);
+    mockStorageResolver.resolveActive.mockResolvedValue([]);
     // The connection's dumps in one storage ("st-1"), listed through mockR2Service.
     mockBackupService.listConnectionDumps.mockImplementation(
       async (connection: { id: string; slug: string }, prefix: string) => {
@@ -120,7 +123,6 @@ describe('MaintenanceService', () => {
         MaintenanceService,
         { provide: BackupService, useValue: mockBackupService },
         { provide: BackupRepository, useValue: mockBackupRepository },
-        { provide: STORAGE_PROVIDER, useValue: mockR2Service },
         { provide: StorageResolver, useValue: mockStorageResolver },
         { provide: RestoreRepository, useValue: mockRestoreRepository },
         { provide: ConnectionsService, useValue: mockConnectionsService },
@@ -1004,6 +1006,97 @@ describe('MaintenanceService', () => {
         { connectionSlug: 'db-1', category: BackupCategory.DAILY, policy: { maxAgeDays: 7 } },
         { connectionSlug: 'db-2', category: BackupCategory.WEEKLY, policy: { maxAgeDays: 30 } },
       ]);
+    });
+  });
+
+  describe('overview and reconcile across storage connections', () => {
+    const obj = (key: string, size = 1024 * 1024) => ({
+      key,
+      size,
+      lastModified: new Date('2026-11-01T00:00:00Z'),
+      etag: key,
+    });
+    const listed = (id: string, list: jest.Mock) => ({
+      storageConnectionId: id,
+      name: `Storage ${id}`,
+      color: '#84cc16',
+      provider: { list },
+    });
+
+    beforeEach(() => {
+      mockConnectionsService.findAll.mockResolvedValue([{ slug: 'app-db', name: 'App DB' }]);
+    });
+
+    it('adds up every storage, per storage too, and names the ones it could not list', async () => {
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        listed('st-r2', jest.fn().mockResolvedValue([obj('app-db/daily/a.dump'), obj('app-db/daily/a.manifest.json')])),
+        listed('st-s3', jest.fn().mockResolvedValue([obj('app-db/manual/b.dump', 3 * 1024 * 1024)])),
+        listed('st-down', jest.fn().mockRejectedValue(new Error('ECONNREFUSED'))),
+      ]);
+
+      const overview = await service.getStorageOverview();
+
+      expect(overview.totalDumps).toBe(2);
+      expect(overview.totalSizeMb).toBe(4);
+      expect(overview.byConnection).toEqual([
+        expect.objectContaining({ connectionSlug: 'app-db', count: 2, sizeMb: 4 }),
+      ]);
+      expect(overview.byStorage).toEqual([
+        expect.objectContaining({ storageConnectionId: 'st-r2', count: 1, sizeMb: 1 }),
+        expect.objectContaining({ storageConnectionId: 'st-s3', count: 1, sizeMb: 3 }),
+      ]);
+      expect(overview.unreachableStorages).toEqual(['Storage st-down']);
+    });
+
+    it('judges each backup against its own storage and never one it could not list', async () => {
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        listed('st-r2', jest.fn().mockResolvedValue([
+          obj('app-db/daily/kept.dump'),
+          obj('app-db/daily/kept.manifest.json'),
+          obj('app-db/daily/junk.dump'),
+          obj('app-db/daily/lonely.manifest.json'),
+        ])),
+        listed('st-down', jest.fn().mockRejectedValue(new Error('ECONNREFUSED'))),
+      ]);
+      mockBackupRepository.findAll.mockResolvedValue({
+        data: [
+          { id: 'ok', status: JobStatus.COMPLETED, fileKey: 'app-db/daily/kept.dump', storageConnectionId: 'st-r2' },
+          { id: 'gone', status: JobStatus.COMPLETED, fileKey: 'app-db/daily/gone.dump', storageConnectionId: 'st-r2' },
+          { id: 'unlisted', status: JobStatus.COMPLETED, fileKey: 'app-db/daily/x.dump', storageConnectionId: 'st-down' },
+          { id: 'legacy', status: JobStatus.COMPLETED, fileKey: 'app-db/daily/y.dump', storageConnectionId: null },
+        ],
+      });
+
+      const preview = await service.reconcilePreview();
+
+      expect(preview.staleDbRows).toEqual([
+        { id: 'gone', fileKey: 'app-db/daily/gone.dump', storageConnectionId: 'st-r2' },
+      ]);
+      expect(preview.orphanDumps).toEqual([
+        expect.objectContaining({ key: 'app-db/daily/junk.dump', storageConnectionId: 'st-r2', hasManifest: false }),
+      ]);
+      expect(preview.orphanManifests).toEqual([
+        expect.objectContaining({ key: 'app-db/daily/lonely.manifest.json', storageConnectionId: 'st-r2' }),
+      ]);
+      expect(preview.unreachableStorages).toEqual(['Storage st-down']);
+    });
+
+    it('deletes orphans from the storage they were found in', async () => {
+      const r2 = { list: jest.fn().mockResolvedValue([obj('app-db/daily/junk.dump')]), delete: jest.fn() };
+      mockStorageResolver.resolveActive.mockResolvedValue([listed('st-r2', r2.list)]);
+      mockStorageResolver.resolve.mockImplementation(async (id: string) =>
+        id === 'st-r2' ? r2 : mockR2Service,
+      );
+      mockBackupRepository.findAll.mockResolvedValue({ data: [] });
+      mockBackupRepository.deleteByIds.mockResolvedValue(0);
+
+      const result = await service.reconcileRun();
+
+      expect(r2.delete).toHaveBeenCalledWith('app-db/daily/junk.dump');
+      expect(mockR2Service.delete).not.toHaveBeenCalled();
+      expect(result).toEqual(
+        expect.objectContaining({ dumpsDeleted: 1, unreachableStorages: [], errors: [] }),
+      );
     });
   });
 

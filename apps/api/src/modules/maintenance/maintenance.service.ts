@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -15,12 +14,13 @@ import { Job, Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
-import { STORAGE_PROVIDER, StorageProvider } from '../backup/storage-provider.interface';
+import { StorageProvider } from '../backup/storage-provider.interface';
+import { R2Object } from '../backup/interfaces/r2-object.interface';
 import { SseEvent, SseService } from '../../shared/sse/sse.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
 import { StoredDump } from '../backup/interfaces/enriched-r2-object.interface';
-import { StorageResolver } from '../storage/storage-resolver.service';
+import { ListedStorage, StorageResolver } from '../storage/storage-resolver.service';
 import { ManualRetentionSettingEntity } from '../../database/entities/manual-retention-setting.entity';
 import { ConnectionRetentionPolicyEntity } from '../../database/entities/connection-retention-policy.entity';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
@@ -45,6 +45,7 @@ import {
   StorageCategoryUsage,
   StorageConnectionUsage,
   StorageOverview,
+  StorageUsage,
 } from './interfaces/storage.interface';
 import {
   DbHygienePreview,
@@ -55,6 +56,7 @@ import {
   ReconcilePreview,
   ReconcileResult,
   StaleDbRow,
+  StoredObjectRef,
 } from './interfaces/reconcile.interface';
 import {
   RETENTION_JOB_NAME,
@@ -95,6 +97,14 @@ interface InUseDumps {
 
 const storageRef = (storageConnectionId: string, key: string) => `${storageConnectionId}:${key}`;
 
+/** Every object of one storage connection, split into dumps and manifests. */
+interface StorageListing {
+  storage: ListedStorage;
+  dumps: R2Object[];
+  dumpKeys: Set<string>;
+  manifestKeys: Set<string>;
+}
+
 @Injectable()
 export class MaintenanceService {
   private readonly logger = new Logger(MaintenanceService.name);
@@ -102,8 +112,6 @@ export class MaintenanceService {
   constructor(
     private readonly backupService: BackupService,
     private readonly backupRepository: BackupRepository,
-    @Inject(STORAGE_PROVIDER)
-    private readonly r2Service: StorageProvider,
     private readonly storageResolver: StorageResolver,
     private readonly restoreRepository: RestoreRepository,
     private readonly connectionsService: ConnectionsService,
@@ -548,10 +556,13 @@ export class MaintenanceService {
 
   // --- Storage overview ---------------------------------------------------
 
-  /** Aggregates R2 dump usage by connection and by category. Read-only. */
+  /**
+   * Aggregates dump usage by connection, category and storage connection,
+   * across every storage that can be listed. Read-only.
+   */
   async getStorageOverview(): Promise<StorageOverview> {
-    const objects = await this.r2Service.list();
-    const dumps = objects.filter((obj) => obj.key.endsWith('.dump'));
+    const { listings, unreachableStorages } = await this.listEveryStorage();
+    const dumps = listings.flatMap((listing) => listing.dumps);
 
     const connections = await this.connectionsService.findAll();
     const nameBySlug = new Map(connections.map((c) => [c.slug, c.name]));
@@ -599,12 +610,55 @@ export class MaintenanceService {
       }))
       .sort((a, b) => b.sizeMb - a.sizeMb);
 
+    const byStorage: StorageUsage[] = listings.map(({ storage, dumps: stored }) => ({
+      storageConnectionId: storage.storageConnectionId,
+      storageName: storage.name,
+      storageColor: storage.color,
+      count: stored.length,
+      sizeMb: this.bytesToMb(stored.reduce((sum, obj) => sum + obj.size, 0)),
+    }));
+
     return {
       totalDumps: dumps.length,
       totalSizeMb: this.bytesToMb(totalBytes),
       byConnection,
       byCategory,
+      byStorage,
+      unreachableStorages,
     };
+  }
+
+  /**
+   * Lists every readable storage connection in full. One that cannot be listed
+   * is logged and reported by name instead of failing the whole operation.
+   */
+  private async listEveryStorage(): Promise<{
+    listings: StorageListing[];
+    unreachableStorages: string[];
+  }> {
+    const storages = await this.storageResolver.resolveActive();
+    const results = await Promise.allSettled(storages.map((storage) => storage.provider.list()));
+    const listings: StorageListing[] = [];
+    const unreachableStorages: string[] = [];
+    results.forEach((result, index) => {
+      const storage = storages[index];
+      if (result.status === 'rejected') {
+        const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
+        this.logger.warn(`Could not list storage "${storage.name}": ${message}`);
+        unreachableStorages.push(storage.name);
+        return;
+      }
+      const dumps = result.value.filter((obj) => obj.key.endsWith('.dump'));
+      listings.push({
+        storage,
+        dumps,
+        dumpKeys: new Set(dumps.map((obj) => obj.key)),
+        manifestKeys: new Set(
+          result.value.filter((obj) => obj.key.endsWith('.manifest.json')).map((obj) => obj.key),
+        ),
+      });
+    });
+    return { listings, unreachableStorages };
   }
 
   // --- DB hygiene (prune FAILED job rows) ---------------------------------
@@ -621,22 +675,20 @@ export class MaintenanceService {
     return { deleted };
   }
 
-  // --- Reconciliation (R2 <-> DB drift) -----------------------------------
+  // --- Reconciliation (storage <-> DB drift) ------------------------------
 
   /**
-   * Detects drift between R2 and the DB. Read-only.
-   * - staleDbRows: COMPLETED rows whose dump is gone from R2.
-   * - orphanManifests: manifests with no dump sibling.
+   * Detects drift between every storage connection and the DB. Read-only.
+   * - staleDbRows: COMPLETED rows whose dump is gone from the storage they are
+   *   pinned to. A row whose storage was not listed (unreachable, retired,
+   *   local, or unknown) is never judged stale.
+   * - orphanManifests: manifests with no dump sibling in the same storage.
    * - orphanDumps: dumps with no DB row (hasManifest = restorable vs junk).
+   * - unreachableStorages: storages left out because they could not be listed.
    */
   async reconcilePreview(): Promise<ReconcilePreview> {
-    const objects = await this.r2Service.list();
-    const dumpKeys = new Set(
-      objects.filter((o) => o.key.endsWith('.dump')).map((o) => o.key),
-    );
-    const manifestKeys = new Set(
-      objects.filter((o) => o.key.endsWith('.manifest.json')).map((o) => o.key),
-    );
+    const { listings, unreachableStorages } = await this.listEveryStorage();
+    const listed = new Map(listings.map((l) => [l.storage.storageConnectionId, l]));
 
     const { data: jobs } = await this.backupRepository.findAll();
     const jobFileKeys = new Set(
@@ -645,33 +697,47 @@ export class MaintenanceService {
         .filter((key): key is string => key !== null),
     );
 
-    const staleDbRows: StaleDbRow[] = jobs
-      .filter(
-        (j) =>
-          j.status === JobStatus.COMPLETED &&
-          j.fileKey !== null &&
-          !dumpKeys.has(j.fileKey),
-      )
-      .map((j) => ({ id: j.id, fileKey: j.fileKey as string }));
+    const staleDbRows: StaleDbRow[] = [];
+    for (const job of jobs) {
+      if (job.status !== JobStatus.COMPLETED || !job.fileKey || !job.storageConnectionId) continue;
+      const listing = listed.get(job.storageConnectionId);
+      if (listing && !listing.dumpKeys.has(job.fileKey)) {
+        staleDbRows.push({
+          id: job.id,
+          fileKey: job.fileKey,
+          storageConnectionId: job.storageConnectionId,
+        });
+      }
+    }
 
-    const orphanDumps: OrphanDump[] = [...dumpKeys]
-      .filter((key) => !jobFileKeys.has(key))
-      .map((key) => ({
+    const orphanDumps: OrphanDump[] = [];
+    const orphanManifests: StoredObjectRef[] = [];
+    for (const { storage, dumpKeys, manifestKeys } of listings) {
+      const ref = (key: string): StoredObjectRef => ({
         key,
-        hasManifest: manifestKeys.has(key.replace(/\.dump$/, '.manifest.json')),
-      }));
+        storageConnectionId: storage.storageConnectionId,
+        storageName: storage.name,
+      });
+      for (const key of dumpKeys) {
+        if (jobFileKeys.has(key)) continue;
+        orphanDumps.push({
+          ...ref(key),
+          hasManifest: manifestKeys.has(key.replace(/\.dump$/, '.manifest.json')),
+        });
+      }
+      for (const key of manifestKeys) {
+        if (!dumpKeys.has(key.replace(/\.manifest\.json$/, '.dump'))) orphanManifests.push(ref(key));
+      }
+    }
 
-    const orphanManifests: string[] = [...manifestKeys].filter(
-      (mk) => !dumpKeys.has(mk.replace(/\.manifest\.json$/, '.dump')),
-    );
-
-    return { staleDbRows, orphanManifests, orphanDumps };
+    return { staleDbRows, orphanManifests, orphanDumps, unreachableStorages };
   }
 
   /**
    * Cleans only the unambiguously-safe drift: stale DB rows, orphan manifests,
-   * and orphan dumps WITHOUT a manifest (failed uploads). Orphan dumps WITH a
-   * manifest are restorable and are kept intact. Partial failures are reported.
+   * and orphan dumps WITHOUT a manifest (failed uploads), each object in its own
+   * storage. Orphan dumps WITH a manifest are restorable and are kept intact.
+   * Storages that could not be listed are not touched. Partial failures are reported.
    */
   async reconcileRun(): Promise<ReconcileResult> {
     const preview = await this.reconcilePreview();
@@ -681,15 +747,21 @@ export class MaintenanceService {
       preview.staleDbRows.map((r) => r.id),
     );
 
-    let manifestsDeleted = 0;
-    for (const key of preview.orphanManifests) {
+    const deleteObject = async (ref: StoredObjectRef): Promise<boolean> => {
       try {
-        await this.r2Service.delete(key);
-        manifestsDeleted += 1;
+        const storage = await this.storageResolver.resolve(ref.storageConnectionId);
+        await storage.delete(ref.key);
+        return true;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key, message });
+        errors.push({ key: ref.key, message });
+        return false;
       }
+    };
+
+    let manifestsDeleted = 0;
+    for (const manifest of preview.orphanManifests) {
+      if (await deleteObject(manifest)) manifestsDeleted += 1;
     }
 
     let dumpsDeleted = 0;
@@ -699,13 +771,7 @@ export class MaintenanceService {
         untrackedKept += 1; // restorable — never auto-delete
         continue;
       }
-      try {
-        await this.r2Service.delete(dump.key);
-        dumpsDeleted += 1;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key: dump.key, message });
-      }
+      if (await deleteObject(dump)) dumpsDeleted += 1;
     }
 
     return {
@@ -713,6 +779,7 @@ export class MaintenanceService {
       manifestsDeleted,
       dumpsDeleted,
       untrackedKept,
+      unreachableStorages: preview.unreachableStorages,
       errors,
     };
   }
