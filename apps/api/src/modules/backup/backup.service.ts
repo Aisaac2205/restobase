@@ -27,6 +27,10 @@ import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
 import { STORAGE_PROVIDER, StorageProvider } from './storage-provider.interface';
 import {
+  StorageResolutionError,
+  StorageResolver,
+} from '../storage/storage-resolver.service';
+import {
   BACKUP_LEASE_HEARTBEAT_MS,
   BACKUP_LEASE_RENEWAL_DEADLINE_MS,
   BACKUP_LEASE_TTL_MS,
@@ -103,6 +107,7 @@ export class BackupService implements OnApplicationBootstrap {
     private readonly backupLeaseRepository: BackupLeaseRepository,
     @Inject(STORAGE_PROVIDER)
     private readonly r2Service: StorageProvider,
+    private readonly storageResolver: StorageResolver,
     private readonly connectionsService: ConnectionsService,
     private readonly sseService: SseService,
     @InjectQueue(BACKUP_QUEUE_NAME)
@@ -202,6 +207,12 @@ export class BackupService implements OnApplicationBootstrap {
       );
     }
 
+    // A new job is pinned to the current default for life. With no default the
+    // request fails with the reason rather than writing somewhere unchosen.
+    const { storageConnectionId } = await this.resolveForRequest(() =>
+      this.storageResolver.resolveDefault(),
+    );
+
     let job: BackupJobEntity | undefined;
     let created = false;
 
@@ -224,6 +235,7 @@ export class BackupService implements OnApplicationBootstrap {
         triggeredBy: user.id,
         category,
         storageKeyVersion: STORAGE_KEY_VERSION.NEW,
+        storageConnectionId,
       });
 
       if (result.created) {
@@ -394,11 +406,16 @@ export class BackupService implements OnApplicationBootstrap {
 
     let heartbeatTimer: NodeJS.Timeout | null = null;
     let timeoutTimer: NodeJS.Timeout | null = null;
+    // Unset when the job's storage cannot be resolved: nothing was written to clean up.
+    let storage: StorageProvider | undefined;
 
     try {
       if (abortController.signal.aborted) {
         throw new Error('Operación cancelada por el usuario');
       }
+
+      // The storage the job was pinned to when it was created, never the current default.
+      storage = await this.storageResolver.resolve(job.storageConnectionId);
 
       const startedAt = new Date();
       const started = await this.backupRepository.startIfRunnable(
@@ -479,7 +496,7 @@ export class BackupService implements OnApplicationBootstrap {
       this.sseService.emit(job.id, {
         type: 'log',
         payload: {
-          message: 'Ejecutando streaming de dump hacia Cloudflare R2...',
+          message: 'Ejecutando streaming de dump hacia el almacenamiento...',
           timestamp: new Date(),
         },
       });
@@ -490,6 +507,7 @@ export class BackupService implements OnApplicationBootstrap {
 
       const backupResult = await strategy.execute(connection, job.fileKey!, metadata, {
         abortSignal: abortController.signal,
+        storage,
       });
 
       const manifest: DumpManifest = {
@@ -504,13 +522,13 @@ export class BackupService implements OnApplicationBootstrap {
       };
       const manifestKey = job.fileKey!.replace(/\.dump$/, '.manifest.json');
       try {
-        await this.r2Service.upload(
+        await storage.upload(
           manifestKey,
           Readable.from(JSON.stringify(manifest)),
           { abortSignal: abortController.signal },
         );
       } catch (manifestError) {
-        await this.r2Service.delete(job.fileKey!).catch(() => {});
+        await storage.delete(job.fileKey!).catch(() => {});
         // An aborted upload keeps its original error: the abort reason, not
         // the storage stage, is what the user needs to see.
         if (abortController.signal.aborted) {
@@ -599,7 +617,7 @@ export class BackupService implements OnApplicationBootstrap {
         );
       }
 
-      await this.r2Service.delete(job.fileKey!).catch(() => {});
+      await storage?.delete(job.fileKey!).catch(() => {});
 
       // While BullMQ still has an attempt left the stream stays open: a
       // terminal `failed` here would make the UI report a failure that the
@@ -825,8 +843,34 @@ export class BackupService implements OnApplicationBootstrap {
         `El backup "${id}" no tiene un archivo disponible para descarga`,
       );
     }
-    const url = await this.r2Service.getSignedUrl(job.fileKey, 900);
+    const storage = await this.resolveForRequest(() =>
+      this.storageResolver.resolve(job.storageConnectionId),
+    );
+    const url = await storage.getSignedUrl(job.fileKey, 900);
     return { url, fileKey: job.fileKey };
+  }
+
+  /** A storage that cannot be resolved is the admin's to fix, not a server fault: a 400 with the reason. */
+  private async resolveForRequest<T>(resolve: () => Promise<T>): Promise<T> {
+    try {
+      return await resolve();
+    } catch (error) {
+      if (error instanceof StorageResolutionError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  /** Removes a cancelled job's partial dump from its own storage; a failure only leaves an orphan for reconcile. */
+  private async deleteDumpBestEffort(job: BackupJobEntity): Promise<void> {
+    if (!job.fileKey) return;
+    try {
+      const storage = await this.storageResolver.resolve(job.storageConnectionId);
+      await storage.delete(job.fileKey);
+    } catch {
+      // Best effort, as before.
+    }
   }
 
   private async captureSourceSnapshot(
@@ -1000,9 +1044,7 @@ export class BackupService implements OnApplicationBootstrap {
         completedAt,
       });
 
-      if (job.fileKey) {
-        await this.r2Service.delete(job.fileKey).catch(() => {});
-      }
+      await this.deleteDumpBestEffort(job);
 
       this.sseService.emit(job.id, {
         type: 'log',
@@ -1048,9 +1090,7 @@ export class BackupService implements OnApplicationBootstrap {
           status: current?.status ?? job.status,
         };
       }
-      if (job.fileKey) {
-        await this.r2Service.delete(job.fileKey).catch(() => {});
-      }
+      await this.deleteDumpBestEffort(job);
       this.sseService.emit(job.id, {
         type: 'failed',
         payload: { jobId: job.id, error: errorMessage },

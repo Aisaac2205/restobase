@@ -6,6 +6,7 @@ import { BackupJobEntity } from '../../database/entities/backup-job.entity';
 import { BackupLeaseEntity } from '../../database/entities/backup-lease.entity';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { ConnectionsModule } from '../connections/connections.module';
+import { StorageModule } from '../storage/storage.module';
 import { QueueModule } from '../queue/queue.module';
 import { SseModule } from '../../shared/sse/sse.module';
 import { BackupController } from './backup.controller';
@@ -34,6 +35,7 @@ import { RestoreStrategy } from './interfaces/restore-strategy.interface';
       ConnectionEntity,
     ]),
     ConnectionsModule,
+    StorageModule,
     QueueModule,
     BullModule.registerQueue({
       name: BACKUP_QUEUE_NAME,

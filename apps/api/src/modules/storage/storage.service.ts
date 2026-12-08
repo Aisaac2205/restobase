@@ -64,6 +64,7 @@ export class StorageService {
   }
 
   async create(dto: CreateStorageConnectionDto): Promise<StorageConnectionEntity> {
+    this.assertCanBeDefault(dto.storageType, dto.isDefault);
     const data = this.normalize(dto);
     const slug = await this.generateUniqueSlug(dto.name);
     try {
@@ -131,7 +132,10 @@ export class StorageService {
     const changes: Partial<StorageConnectionEntity> = {};
     if (dto.name !== undefined) changes.name = dto.name;
     if (dto.color !== undefined) changes.color = dto.color.toLowerCase();
-    if (dto.isDefault !== undefined) changes.isDefault = dto.isDefault;
+    if (dto.isDefault !== undefined) {
+      this.assertCanBeDefault(existing.storageType, dto.isDefault);
+      changes.isDefault = dto.isDefault;
+    }
     if (existing.storageType === StorageType.LOCAL) {
       if (dto.localPaths !== undefined) changes.localPaths = this.normalizeLocalPaths(dto.localPaths);
     } else {
@@ -140,6 +144,16 @@ export class StorageService {
       }
     }
     return changes;
+  }
+
+  // New backups go to the default, and the local driver arrives with phase 5:
+  // until then a local default would make every backup fail.
+  private assertCanBeDefault(storageType: StorageType, isDefault: boolean | undefined): void {
+    if (isDefault && storageType === StorageType.LOCAL) {
+      throw new BadRequestException(
+        'Una conexión local todavía no puede ser la predeterminada: el almacenamiento local aún no está disponible para los respaldos.',
+      );
+    }
   }
 
   // Enforces the fields each type needs and nulls the other type's, so a local

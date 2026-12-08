@@ -33,6 +33,8 @@ export interface InsertPendingBackupJobInput {
   triggeredBy: string;
   category: BackupCategory;
   storageKeyVersion: StorageKeyVersion;
+  /** The storage connection the dump will be written to; fixed for the job's life. */
+  storageConnectionId?: string | null;
 }
 
 const MAX_COALESCE_ATTEMPTS = 3;
@@ -138,8 +140,8 @@ export class BackupRepository {
     for (let attempt = 0; attempt < MAX_COALESCE_ATTEMPTS; attempt++) {
       const inserted = await this.dataSource.query<BackupJobEntity[]>(
         `INSERT INTO backup_jobs
-           (id, "connectionId", environment, "dbType", status, "fileKey", "storageKeyVersion", category, "triggeredBy")
-         VALUES ($1::uuid, $2::uuid, $3, $4, 'pending', $5, $6, $7, $8)
+           (id, "connectionId", environment, "dbType", status, "fileKey", "storageKeyVersion", category, "triggeredBy", "storageConnectionId")
+         VALUES ($1::uuid, $2::uuid, $3, $4, 'pending', $5, $6, $7, $8, $9::uuid)
          ON CONFLICT ("connectionId", category) WHERE status = 'pending' DO NOTHING
          RETURNING *`,
         [
@@ -151,6 +153,7 @@ export class BackupRepository {
           data.storageKeyVersion,
           data.category,
           data.triggeredBy,
+          data.storageConnectionId ?? null,
         ],
       );
 
