@@ -5,20 +5,13 @@ import { BackupJobEntity } from '../../database/entities/backup-job.entity';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { StorageType } from '../../database/enums/storage-type.enum';
 import { resolveUniqueSlug, slugify } from '../../common/utils/slugify';
+import { readLegacyR2Config, type S3StorageConfig } from './legacy-r2-config';
 
 export const LEGACY_STORAGE_NAME = 'R2 (legacy)';
 /** Amber, from the UI palette: tells the legacy connection apart at a glance. */
 export const LEGACY_STORAGE_COLOR = '#f59e0b';
 /** Serializes the seed across API and worker replicas booting at once. */
 const SEED_LOCK_KEY = 'storage:legacy-seed';
-
-interface LegacyR2Config {
-  endpoint: string;
-  bucket: string;
-  accessKey: string;
-  secretKey: string;
-  forcePathStyle: boolean;
-}
 
 /**
  * Moves an install configured through the `R2_*` variables onto storage
@@ -43,7 +36,7 @@ export class LegacyStorageSeedService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    const legacy = this.legacyConfig();
+    const legacy = readLegacyR2Config(this.config);
     if (!legacy) {
       this.logger.log('R2_* not configured; skipping the legacy storage seed');
       return;
@@ -58,7 +51,7 @@ export class LegacyStorageSeedService implements OnApplicationBootstrap {
     }
   }
 
-  async seed(manager: EntityManager, legacy: LegacyR2Config): Promise<void> {
+  async seed(manager: EntityManager, legacy: S3StorageConfig): Promise<void> {
     // Released at commit; a replica that waited re-checks and finds nothing to do.
     await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [SEED_LOCK_KEY]);
 
@@ -91,7 +84,7 @@ export class LegacyStorageSeedService implements OnApplicationBootstrap {
 
   private async createLegacyConnection(
     manager: EntityManager,
-    legacy: LegacyR2Config,
+    legacy: S3StorageConfig,
   ): Promise<Pick<StorageConnectionEntity, 'id'>> {
     // Soft-deleted slugs stay reserved: historical dumps may still carry them.
     const slugs = await manager.find(StorageConnectionEntity, { select: { slug: true } });
@@ -116,21 +109,5 @@ export class LegacyStorageSeedService implements OnApplicationBootstrap {
     );
     this.logger.log(`Created storage connection "${LEGACY_STORAGE_NAME}" from R2_*`);
     return saved;
-  }
-
-  /** The `R2_*` configuration, or null when any required part is missing. */
-  private legacyConfig(): LegacyR2Config | null {
-    const endpoint = this.config.get<string>('r2.endpoint');
-    const bucket = this.config.get<string>('r2.bucket');
-    const accessKey = this.config.get<string>('r2.accessKey');
-    const secretKey = this.config.get<string>('r2.secretKey');
-    if (!endpoint || !bucket || !accessKey || !secretKey) return null;
-    return {
-      endpoint,
-      bucket,
-      accessKey,
-      secretKey,
-      forcePathStyle: this.config.get<boolean>('r2.forcePathStyle', false),
-    };
   }
 }

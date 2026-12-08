@@ -6,11 +6,18 @@ import { StorageRepository } from './storage.repository';
 import { StorageService } from './storage.service';
 import { StorageProbe } from './storage-probe.service';
 import { LegacyStorageSeedService } from './legacy-storage-seed.service';
+import { StorageResolver } from './storage-resolver.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([StorageConnectionEntity])],
   controllers: [StorageController],
-  providers: [StorageService, StorageRepository, StorageProbe, LegacyStorageSeedService],
-  exports: [StorageService],
+  providers: [
+    StorageService,
+    StorageRepository,
+    StorageProbe,
+    LegacyStorageSeedService,
+    StorageResolver,
+  ],
+  exports: [StorageService, StorageResolver],
 })
 export class StorageModule {}
