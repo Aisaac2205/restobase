@@ -35,7 +35,11 @@ const R2_ENV: Record<string, unknown> = {
 };
 
 describe('StorageResolver', () => {
-  let repository: { findForResolution: jest.Mock; findDefaultForResolution: jest.Mock };
+  let repository: {
+    findForResolution: jest.Mock;
+    findDefaultForResolution: jest.Mock;
+    findActiveForResolution: jest.Mock;
+  };
 
   function build(env: Record<string, unknown> = {}) {
     const config = {
@@ -45,7 +49,25 @@ describe('StorageResolver', () => {
   }
 
   beforeEach(() => {
-    repository = { findForResolution: jest.fn(), findDefaultForResolution: jest.fn() };
+    repository = {
+      findForResolution: jest.fn(),
+      findDefaultForResolution: jest.fn(),
+      findActiveForResolution: jest.fn(),
+    };
+  });
+
+  it('lists every readable active connection with its name and colour, local ones left out', async () => {
+    repository.findActiveForResolution.mockResolvedValue([
+      connection({ id: 'st-1', name: 'Prod S3', color: '#8b5cf6' }),
+      connection({ id: 'st-2', storageType: StorageType.LOCAL, localPaths: ['/mnt/a'] }),
+    ]);
+
+    const listed = await build().resolveActive();
+
+    expect(listed).toEqual([
+      expect.objectContaining({ storageConnectionId: 'st-1', name: 'Prod S3', color: '#8b5cf6' }),
+    ]);
+    expect(listed[0].provider).toBeInstanceOf(S3StorageProvider);
   });
 
   it('builds an S3-compatible provider for a pinned connection, soft-deleted included', async () => {

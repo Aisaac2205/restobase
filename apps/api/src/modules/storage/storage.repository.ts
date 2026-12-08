@@ -44,6 +44,11 @@ export class StorageRepository {
     return this.repository.findOne({ where: { isDefault: true, isActive: true } });
   }
 
+  /** Full rows with secrets of every active connection; for the resolver only. */
+  findActiveForResolution(): Promise<StorageConnectionEntity[]> {
+    return this.repository.find({ where: { isActive: true }, order: { createdAt: 'ASC' } });
+  }
+
   findByIdSafe(id: string): Promise<StorageConnectionEntity | null> {
     return this.repository.findOne({
       where: { id, isActive: true },

@@ -12,3 +12,10 @@ export interface EnrichedR2Object {
   category: BackupCategory;
   timestamp: string; // parsed from filename
 }
+
+/** A dump together with the storage connection it was found in. */
+export interface StoredDump extends EnrichedR2Object {
+  storageConnectionId: string;
+  storageName: string;
+  storageColor: string;
+}

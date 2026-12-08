@@ -42,7 +42,7 @@ import { markJobStreamClosed } from './backup-stream';
 import { BackupResult } from './interfaces/backup-result.interface';
 import { BackupHistoryItem } from './interfaces/backup-history-item.interface';
 import { R2Object } from './interfaces/r2-object.interface';
-import { EnrichedR2Object } from './interfaces/enriched-r2-object.interface';
+import { EnrichedR2Object, StoredDump } from './interfaces/enriched-r2-object.interface';
 import { BackupStrategy } from './interfaces/backup-strategy.interface';
 import {
   BackupAbortReason,
@@ -778,9 +778,50 @@ export class BackupService implements OnApplicationBootstrap {
   ): Promise<EnrichedR2Object[]> {
     const connection = await this.connectionsService.findBySlug(connectionSlug);
 
-    const prefix = `${connection.slug}/${category}/`;
-    const objects = await this.r2Service.list(prefix);
+    const objects = await this.r2Service.list(`${connection.slug}/${category}/`);
+    return this.toEnrichedDumps(objects, connection, category);
+  }
 
+  /**
+   * The dumps of a connection and category in every readable storage
+   * connection, each tagged with the storage it was found in, newest first. A
+   * storage that cannot be listed is logged and left out, so one unreachable
+   * bucket does not hide the dumps of the others.
+   */
+  async listStoredDumps(connectionSlug: string, category: BackupCategory): Promise<StoredDump[]> {
+    const connection = await this.connectionsService.findBySlug(connectionSlug);
+    const storages = await this.storageResolver.resolveActive();
+    const prefix = `${connection.slug}/${category}/`;
+
+    const listings = await Promise.allSettled(
+      storages.map((storage) => storage.provider.list(prefix)),
+    );
+    const dumps: StoredDump[] = [];
+    listings.forEach((listing, index) => {
+      const storage = storages[index];
+      if (listing.status === 'rejected') {
+        this.logger.warn(
+          `Could not list dumps in storage "${storage.name}": ${sanitizeMessage(String(listing.reason))}`,
+        );
+        return;
+      }
+      for (const dump of this.toEnrichedDumps(listing.value, connection, category)) {
+        dumps.push({
+          ...dump,
+          storageConnectionId: storage.storageConnectionId,
+          storageName: storage.name,
+          storageColor: storage.color,
+        });
+      }
+    });
+    return dumps.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+  }
+
+  private toEnrichedDumps(
+    objects: R2Object[],
+    connection: ConnectionEntity,
+    category: BackupCategory,
+  ): EnrichedR2Object[] {
     return objects
       .filter((obj) => obj.key.endsWith('.dump'))
       // R2 ListObjectsV2 returns keys in ascending lexicographic order (oldest

@@ -7,6 +7,7 @@ import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { BackupJobEntity } from '../../database/entities/backup-job.entity';
 import { ConnectionsModule } from '../connections/connections.module';
 import { BackupModule } from '../backup/backup.module';
+import { StorageModule } from '../storage/storage.module';
 import { QueueModule } from '../queue/queue.module';
 import { SseModule } from '../../shared/sse/sse.module';
 import { RestoreController } from './restore.controller';
@@ -27,6 +28,7 @@ import { RestoreProcessor } from './restore.processor';
     TypeOrmModule.forFeature([RestoreJobEntity, RestoreLeaseEntity, ConnectionEntity, BackupJobEntity]),
     ConnectionsModule,
     BackupModule,
+    StorageModule,
     QueueModule,
     BullModule.registerQueue({
       name: RESTORE_QUEUE_NAME,

@@ -25,7 +25,8 @@ import {
 } from './restore-execution-ownership.service';
 import { RestoreStaging, RestoreStagingService } from './restore-staging.service';
 import { RESTORE_QUEUE_NAME } from './restore.constants';
-import { STORAGE_PROVIDER, StorageProvider } from '../backup/storage-provider.interface';
+import { StorageProvider } from '../backup/storage-provider.interface';
+import { StorageResolutionError, StorageResolver } from '../storage/storage-resolver.service';
 import { BackupService } from '../backup/backup.service';
 import { ConnectionsService } from '../connections/connections.service';
 import { ServerFingerprintService } from '../connections/server-fingerprint.service';
@@ -51,6 +52,12 @@ import { createConnection as createMysqlConnection, RowDataPacket } from 'mysql2
 const SNAPSHOT_TIMEOUT_MS = 10_000;
 const DEFAULT_RESTORE_TIMEOUT_MS = 1_800_000;
 const CANCELLED_MESSAGE = 'Operación cancelada por el usuario';
+
+/** The dump a restore reads and the storage connection it lives in (null: R2_*). */
+interface RestoreSource {
+  fileKey: string;
+  storageConnectionId: string | null;
+}
 
 /** Why the signal of a restore fired; the message of the job is chosen from it. */
 type RestoreAbortReason = { kind: 'cancelled' } | { kind: 'timeout'; timeoutMs: number };
@@ -88,8 +95,7 @@ export class RestoreService implements OnApplicationBootstrap {
     private readonly restoreLeaseRepository: RestoreLeaseRepository,
     private readonly restoreExecutionOwnershipService: RestoreExecutionOwnershipService,
     private readonly restoreStagingService: RestoreStagingService,
-    @Inject(STORAGE_PROVIDER)
-    private readonly r2Service: StorageProvider,
+    private readonly storageResolver: StorageResolver,
     private readonly backupService: BackupService,
     private readonly connectionsService: ConnectionsService,
     private readonly serverFingerprintService: ServerFingerprintService,
@@ -173,12 +179,18 @@ export class RestoreService implements OnApplicationBootstrap {
     await this.serverFingerprintService.assertNotProduction(targetConnection);
 
     const isR2Restore = !!dto.r2Key;
-    const fileKey = await this.resolveSourceFileKey(dto, targetConnection);
+    const { fileKey, storageConnectionId } = await this.resolveSource(dto, targetConnection);
+    const storage = await this.storageResolver
+      .resolve(storageConnectionId)
+      .catch((error: unknown) => {
+        if (error instanceof StorageResolutionError) throw new BadRequestException(error.message);
+        throw error;
+      });
 
-    await this.assertRestoreCompatible(fileKey, targetConnection);
+    await this.assertRestoreCompatible(fileKey, storage, targetConnection);
 
     if (dto.isDryRun) {
-      const result = await this.dryRun(fileKey, targetConnection);
+      const result = await this.dryRun(fileKey, storage, targetConnection);
 
       const dryJob = await this.restoreRepository.create({
         sourceBackupId: isR2Restore ? null : dto.sourceBackupId!,
@@ -361,7 +373,10 @@ export class RestoreService implements OnApplicationBootstrap {
         dto.targetConnectionId,
       );
       resolvedTarget = initialTarget;
-      const fileKey = await this.resolveSourceFileKey(dto, initialTarget);
+      const source = await this.resolveSource(dto, initialTarget);
+      const { fileKey } = source;
+      // Read from where the dump lives, never from the current default.
+      const storage = await this.storageResolver.resolve(source.storageConnectionId);
 
       if (signal.aborted) {
         throw new Error(CANCELLED_MESSAGE);
@@ -381,8 +396,8 @@ export class RestoreService implements OnApplicationBootstrap {
         }
       }
 
-      if (!expectedBytes && typeof this.r2Service.getObjectSize === 'function') {
-        expectedBytes = (await this.r2Service.getObjectSize(fileKey, { abortSignal: signal })) ?? null;
+      if (!expectedBytes && typeof storage.getObjectSize === 'function') {
+        expectedBytes = (await storage.getObjectSize(fileKey, { abortSignal: signal })) ?? null;
       }
 
       if (typeof this.restoreStagingService.checkAvailableDiskSpace === 'function') {
@@ -402,10 +417,10 @@ export class RestoreService implements OnApplicationBootstrap {
       staging = await this.restoreStagingService.create(jobId, dto.targetConnectionId);
       const dumpStats = await this.restoreStagingService.writeDump(
         staging,
-        await this.r2Service.download(fileKey, { abortSignal: signal }),
+        await storage.download(fileKey, { abortSignal: signal }),
         { signal },
       );
-      await this.verifyDumpIntegrity(dto, fileKey, dumpStats.sha256, signal);
+      await this.verifyDumpIntegrity(dto, fileKey, storage, dumpStats.sha256, signal);
 
       this.sseService.emit(jobId, {
         type: 'progress',
@@ -431,8 +446,11 @@ export class RestoreService implements OnApplicationBootstrap {
         throw new ConflictException('El lease de restauración ya no pertenece a este trabajo.');
       }
 
-      const liveFileKey = await this.resolveSourceFileKey(dto, targetConnection);
-      if (liveFileKey !== fileKey) {
+      const liveSource = await this.resolveSource(dto, targetConnection);
+      if (
+        liveSource.fileKey !== fileKey ||
+        liveSource.storageConnectionId !== source.storageConnectionId
+      ) {
         throw new ConflictException('La fuente de restauración cambió antes de ejecutar.');
       }
 
@@ -592,11 +610,12 @@ export class RestoreService implements OnApplicationBootstrap {
 
   private async dryRun(
     fileKey: string,
+    storage: StorageProvider,
     targetConnection: ConnectionEntity,
   ): Promise<DryRunResult> {
-    // 1. Try to load manifest from R2
+    // 1. Try to load the manifest from the dump's storage
     const source: DryRunSnapshot | null =
-      (await this.loadManifest(fileKey))?.source ?? null;
+      (await this.loadManifest(fileKey, storage))?.source ?? null;
     if (!source) {
       this.logger.warn(
         `No manifest found for ${fileKey.replace(/\.dump$/, '.manifest.json')} — dry run will be target-only`,
@@ -645,9 +664,12 @@ export class RestoreService implements OnApplicationBootstrap {
     };
   }
 
-  private async loadManifest(fileKey: string): Promise<DumpManifest | null> {
+  private async loadManifest(
+    fileKey: string,
+    storage: StorageProvider,
+  ): Promise<DumpManifest | null> {
     try {
-      return await this.r2Service.downloadJson<DumpManifest>(
+      return await storage.downloadJson<DumpManifest>(
         fileKey.replace(/\.dump$/, '.manifest.json'),
       );
     } catch {
@@ -664,6 +686,7 @@ export class RestoreService implements OnApplicationBootstrap {
    */
   private async assertRestoreCompatible(
     fileKey: string,
+    storage: StorageProvider,
     targetConnection: ConnectionEntity,
   ): Promise<void> {
     const strategy = this.restoreStrategies.get(targetConnection.dbType);
@@ -671,7 +694,7 @@ export class RestoreService implements OnApplicationBootstrap {
       return;
     }
 
-    const manifest = await this.loadManifest(fileKey);
+    const manifest = await this.loadManifest(fileKey, storage);
     try {
       await strategy.assertCompatible(targetConnection, {
         serverVersion: manifest?.source?.serverVersion,
@@ -686,13 +709,13 @@ export class RestoreService implements OnApplicationBootstrap {
     }
   }
 
-  private async resolveSourceFileKey(
+  private async resolveSource(
     dto: CreateRestoreDto,
     targetConnection: ConnectionEntity,
-  ): Promise<string> {
+  ): Promise<RestoreSource> {
     if (dto.r2Key) {
       await this.assertR2KeyMatchesTarget(dto.r2Key, targetConnection);
-      return dto.r2Key;
+      return { fileKey: dto.r2Key, storageConnectionId: dto.storageConnectionId ?? null };
     }
 
     // Defense in depth behind CreateRestoreDto: a lookup by an undefined id
@@ -714,7 +737,8 @@ export class RestoreService implements OnApplicationBootstrap {
       );
     }
 
-    return backup.fileKey;
+    // The backup's own storage, not whatever the request might name.
+    return { fileKey: backup.fileKey, storageConnectionId: backup.storageConnectionId ?? null };
   }
 
   private async captureTargetPostgres(
@@ -876,6 +900,7 @@ export class RestoreService implements OnApplicationBootstrap {
   private async verifyDumpIntegrity(
     dto: CreateRestoreDto,
     fileKey: string,
+    storage: StorageProvider,
     actualSha256: string,
     signal: AbortSignal,
   ): Promise<void> {
@@ -897,7 +922,7 @@ export class RestoreService implements OnApplicationBootstrap {
       const manifestKey = fileKey.replace(/\.dump$/, '.manifest.json');
       // A missing manifest only means there is nothing to compare with. A
       // deadline or a cancel is not that: it must stop the restore, not skip the check.
-      const manifest = await this.r2Service
+      const manifest = await storage
         .downloadJson<DumpManifest>(manifestKey, { abortSignal: signal })
         .catch((error: unknown) => {
           if (signal.aborted) throw error;
