@@ -4,6 +4,7 @@ import {
   HealthCheckService,
   TypeOrmHealthIndicator,
   HealthCheckResult,
+  HealthIndicatorResult,
 } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../common/authorization/public.decorator';
@@ -29,7 +30,7 @@ export class HealthController {
   check(): Promise<HealthCheckResult> {
     return this.health.check([
       () => this.db.pingCheck('database'),
-      async () => ({ storage: await this.defaultStorage() }),
+      async (): Promise<HealthIndicatorResult> => ({ storage: await this.defaultStorage() }),
     ]);
   }
 
@@ -38,7 +39,7 @@ export class HealthController {
    * fatal: an unreachable bucket (or no default at all) degrades backups but
    * must not make the orchestrator restart the API.
    */
-  private async defaultStorage() {
+  private async defaultStorage(): Promise<HealthIndicatorResult[string]> {
     let resolved: ListedStorage;
     try {
       resolved = await this.storageResolver.resolveDefault();
