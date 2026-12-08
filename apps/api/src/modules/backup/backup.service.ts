@@ -42,7 +42,7 @@ import { markJobStreamClosed } from './backup-stream';
 import { BackupResult } from './interfaces/backup-result.interface';
 import { BackupHistoryItem } from './interfaces/backup-history-item.interface';
 import { R2Object } from './interfaces/r2-object.interface';
-import { EnrichedR2Object, StoredDump } from './interfaces/enriched-r2-object.interface';
+import { StoredDump } from './interfaces/enriched-r2-object.interface';
 import { BackupStrategy } from './interfaces/backup-strategy.interface';
 import {
   BackupAbortReason,
@@ -772,27 +772,23 @@ export class BackupService implements OnApplicationBootstrap {
     return this.createBackup({ connectionId }, user, BackupCategory.MANUAL);
   }
 
-  async listEnrichedDumps(
-    connectionSlug: string,
-    category: BackupCategory,
-  ): Promise<EnrichedR2Object[]> {
-    const connection = await this.connectionsService.findBySlug(connectionSlug);
-
-    const objects = await this.r2Service.list(`${connection.slug}/${category}/`);
-    return this.toEnrichedDumps(objects, connection, category);
-  }
-
   /**
    * The dumps of a connection and category in every readable storage
-   * connection, each tagged with the storage it was found in, newest first. A
-   * storage that cannot be listed is logged and left out, so one unreachable
-   * bucket does not hide the dumps of the others.
+   * connection, each tagged with the storage it was found in, newest first.
    */
   async listStoredDumps(connectionSlug: string, category: BackupCategory): Promise<StoredDump[]> {
     const connection = await this.connectionsService.findBySlug(connectionSlug);
-    const storages = await this.storageResolver.resolveActive();
-    const prefix = `${connection.slug}/${category}/`;
+    return this.listConnectionDumps(connection, `${connection.slug}/${category}/`);
+  }
 
+  /**
+   * The dumps of a connection under `prefix` (`<slug>/` or `<slug>/<category>/`)
+   * in every readable storage connection, newest first; the category comes from
+   * each key. A storage that cannot be listed is logged and left out, so one
+   * unreachable bucket does not hide the dumps of the others.
+   */
+  async listConnectionDumps(connection: ConnectionEntity, prefix: string): Promise<StoredDump[]> {
+    const storages = await this.storageResolver.resolveActive();
     const listings = await Promise.allSettled(
       storages.map((storage) => storage.provider.list(prefix)),
     );
@@ -805,34 +801,10 @@ export class BackupService implements OnApplicationBootstrap {
         );
         return;
       }
-      for (const dump of this.toEnrichedDumps(listing.value, connection, category)) {
+      for (const obj of listing.value) {
+        if (!obj.key.endsWith('.dump')) continue;
+        const [, category] = obj.key.split('/');
         dumps.push({
-          ...dump,
-          storageConnectionId: storage.storageConnectionId,
-          storageName: storage.name,
-          storageColor: storage.color,
-        });
-      }
-    });
-    return dumps.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
-  }
-
-  private toEnrichedDumps(
-    objects: R2Object[],
-    connection: ConnectionEntity,
-    category: BackupCategory,
-  ): EnrichedR2Object[] {
-    return objects
-      .filter((obj) => obj.key.endsWith('.dump'))
-      // R2 ListObjectsV2 returns keys in ascending lexicographic order (oldest
-      // first). Sort newest-first so downstream "N most recent" slices keep the
-      // latest dumps instead of dropping them.
-      .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime())
-      .map((obj) => {
-        const filename = obj.key.split('/').pop() ?? '';
-        const timestamp = filename.replace(/\.dump$/, '');
-
-        return {
           key: obj.key,
           size: obj.size,
           lastModified: obj.lastModified,
@@ -841,10 +813,17 @@ export class BackupService implements OnApplicationBootstrap {
           connectionSlug: connection.slug,
           connectionName: connection.name,
           dbType: connection.dbType,
-          category,
-          timestamp,
-        };
-      });
+          category: category as BackupCategory,
+          timestamp: (obj.key.split('/').pop() ?? '').replace(/\.dump$/, ''),
+          storageConnectionId: storage.storageConnectionId,
+          storageName: storage.name,
+          storageColor: storage.color,
+        });
+      }
+    });
+    // Listings come back oldest first per storage: newest first overall, so
+    // "N most recent" slices keep the latest dumps wherever they live.
+    return dumps.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
   }
 
   async listDumpsFromR2(): Promise<R2Object[]> {

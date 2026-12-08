@@ -19,7 +19,8 @@ import { STORAGE_PROVIDER, StorageProvider } from '../backup/storage-provider.in
 import { SseEvent, SseService } from '../../shared/sse/sse.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
-import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
+import { StoredDump } from '../backup/interfaces/enriched-r2-object.interface';
+import { StorageResolver } from '../storage/storage-resolver.service';
 import { ManualRetentionSettingEntity } from '../../database/entities/manual-retention-setting.entity';
 import { ConnectionRetentionPolicyEntity } from '../../database/entities/connection-retention-policy.entity';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
@@ -70,7 +71,7 @@ const BYTES_PER_MB = 1024 * 1024;
 
 interface DryRun {
   candidates: DryRunCandidate[];
-  items: EnrichedR2Object[];
+  items: StoredDump[];
   protectedCount: number;
   totalBytes: number;
 }
@@ -81,6 +82,19 @@ const RUN_JOB_RETENTION_SECONDS = 3600;
 /** Dumps deleted per round: bounds each R2 request and sets the progress granularity. */
 const PRUNE_CHUNK_SIZE = 500;
 
+/**
+ * Dumps a pending or running restore still has to read. `exact` holds
+ * `<storageConnectionId>:<key>`; `anyStorage` holds keys whose storage is not
+ * known (restores and backups from before storage connections), protected in
+ * every storage.
+ */
+interface InUseDumps {
+  exact: Set<string>;
+  anyStorage: Set<string>;
+}
+
+const storageRef = (storageConnectionId: string, key: string) => `${storageConnectionId}:${key}`;
+
 @Injectable()
 export class MaintenanceService {
   private readonly logger = new Logger(MaintenanceService.name);
@@ -90,6 +104,7 @@ export class MaintenanceService {
     private readonly backupRepository: BackupRepository,
     @Inject(STORAGE_PROVIDER)
     private readonly r2Service: StorageProvider,
+    private readonly storageResolver: StorageResolver,
     private readonly restoreRepository: RestoreRepository,
     private readonly connectionsService: ConnectionsService,
     @InjectRepository(ManualRetentionSettingEntity)
@@ -379,34 +394,19 @@ export class MaintenanceService {
       throw new BadRequestException(`Connection "${connectionSlug}" not found`);
     }
 
-    const objects = await this.r2Service.list(`${connection.slug}/`);
-    const dumpsByCategory = new Map<string, EnrichedR2Object[]>();
-    for (const obj of objects) {
-      if (!obj.key.endsWith('.dump')) continue;
-      const category = obj.key.split('/')[1];
-      const timestamp = (obj.key.split('/').pop() ?? '').replace(/\.dump$/, '');
-      const list = dumpsByCategory.get(category) ?? [];
-      list.push({
-        key: obj.key,
-        size: obj.size,
-        lastModified: obj.lastModified,
-        etag: obj.etag,
-        connectionId: connection.id,
-        connectionSlug: connection.slug,
-        connectionName: connection.name,
-        dbType: connection.dbType,
-        category: category as BackupCategory,
-        timestamp,
-      });
-      dumpsByCategory.set(category, list);
-    }
-    // Newest first, as `listEnrichedDumps` returns them (the floor keeps the newest).
-    for (const list of dumpsByCategory.values()) {
-      list.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+    // Every storage, listed once for the whole `<slug>/` prefix. The policy
+    // applies to the connection's dumps as one timeline, wherever they live.
+    const dumps = await this.backupService.listConnectionDumps(connection, `${connection.slug}/`);
+    const dumpsByCategory = new Map<string, StoredDump[]>();
+    for (const dump of dumps) {
+      // Newest first overall, so each category stays newest first (the floor keeps the newest).
+      const list = dumpsByCategory.get(dump.category) ?? [];
+      list.push(dump);
+      dumpsByCategory.set(dump.category, list);
     }
 
     const wanted = configured.flatMap((policy) => dumpsByCategory.get(policy.category) ?? []);
-    const inUse = await this.getInUseFileKeys();
+    const inUse = await this.getInUseDumps();
     const dbJobs =
       wanted.length > 0
         ? await this.backupRepository.findByFileKeys(wanted.map((d) => d.key))
@@ -751,7 +751,7 @@ export class MaintenanceService {
    * receives how many dumps each chunk handled.
    */
   private async deleteItems(
-    items: EnrichedR2Object[],
+    items: StoredDump[],
     onChunk?: (handled: number) => void,
   ): Promise<CleanupResult> {
     const errors: CleanupError[] = [];
@@ -771,31 +771,32 @@ export class MaintenanceService {
   }
 
   private async deleteChunk(
-    items: EnrichedR2Object[],
+    items: StoredDump[],
   ): Promise<{ deletedKeys: string[]; freedBytes: number; errors: CleanupError[] }> {
     const errors: CleanupError[] = [];
     const successfulKeys: string[] = [];
     let freedBytes = 0;
 
-    // Stage 1: physical deletion in R2 with DeleteObjects batches. Dumps go
-    // first; a manifest is only removed for a dump that is really gone, so a
-    // failed dump never loses its manifest.
-    const dumpResult = await this.r2Service.deleteMany(items.map((item) => item.key));
-    errors.push(...dumpResult.errors);
-    const deletedDumps = new Set(dumpResult.deleted);
-    const goneItems = items.filter((item) => deletedDumps.has(item.key));
+    // Each dump is deleted from the storage it was listed in.
+    const byStorage = new Map<string | null, StoredDump[]>();
+    for (const item of items) {
+      const id = item.storageConnectionId ?? null;
+      const group = byStorage.get(id) ?? [];
+      group.push(item);
+      byStorage.set(id, group);
+    }
 
-    const manifestKeyOf = (key: string) => key.replace(/\.dump$/, '.manifest.json');
-    const manifestResult =
-      goneItems.length > 0
-        ? await this.r2Service.deleteMany(goneItems.map((item) => manifestKeyOf(item.key)))
-        : { deleted: [] as string[], errors: [] as CleanupError[] };
-    errors.push(...manifestResult.errors);
-    const deletedManifests = new Set(manifestResult.deleted);
-
-    // Both remote files must be confirmed deleted before database record purge
-    for (const item of goneItems) {
-      if (deletedManifests.has(manifestKeyOf(item.key))) {
+    for (const [storageConnectionId, group] of byStorage) {
+      let storage: StorageProvider;
+      try {
+        storage = await this.storageResolver.resolve(storageConnectionId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(...group.map((item) => ({ key: item.key, message })));
+        continue;
+      }
+      const deleted = await this.deleteFromStorage(storage, group, errors);
+      for (const item of deleted) {
         successfulKeys.push(item.key);
         freedBytes += item.size;
       }
@@ -810,6 +811,34 @@ export class MaintenanceService {
   }
 
   /**
+   * Stage 1: physical deletion in one storage with DeleteObjects batches. Dumps
+   * go first; a manifest is only removed for a dump that is really gone, so a
+   * failed dump never loses its manifest. Returns the items whose dump and
+   * manifest are both confirmed deleted.
+   */
+  private async deleteFromStorage(
+    storage: StorageProvider,
+    items: StoredDump[],
+    errors: CleanupError[],
+  ): Promise<StoredDump[]> {
+    const dumpResult = await storage.deleteMany(items.map((item) => item.key));
+    errors.push(...dumpResult.errors);
+    const deletedDumps = new Set(dumpResult.deleted);
+    const goneItems = items.filter((item) => deletedDumps.has(item.key));
+
+    const manifestKeyOf = (key: string) => key.replace(/\.dump$/, '.manifest.json');
+    const manifestResult =
+      goneItems.length > 0
+        ? await storage.deleteMany(goneItems.map((item) => manifestKeyOf(item.key)))
+        : { deleted: [] as string[], errors: [] as CleanupError[] };
+    errors.push(...manifestResult.errors);
+    const deletedManifests = new Set(manifestResult.deleted);
+
+    // Both remote files must be confirmed deleted before database record purge
+    return goneItems.filter((item) => deletedManifests.has(manifestKeyOf(item.key)));
+  }
+
+  /**
    * Computes the non-destructive Dry Run simulation for retention evaluation.
    * Reports candidate dumps, exact sizes, protected floor items, and reasons without mutating storage or DB.
    */
@@ -818,12 +847,12 @@ export class MaintenanceService {
     category: BackupCategory,
     policy: RetentionPolicy,
   ): Promise<DryRun> {
-    const dumps = await this.backupService.listEnrichedDumps(connectionSlug, category);
+    const dumps = await this.backupService.listStoredDumps(connectionSlug, category);
     if (dumps.length === 0) {
       return { candidates: [], items: [], protectedCount: 0, totalBytes: 0 };
     }
 
-    const inUse = await this.getInUseFileKeys();
+    const inUse = await this.getInUseDumps();
     const dbJobs = await this.backupRepository.findByFileKeys(dumps.map((d) => d.key));
     const jobByFileKey = new Map(dbJobs.map((j) => [j.fileKey, j.id]));
 
@@ -835,9 +864,9 @@ export class MaintenanceService {
    * protected-floor and in-use rules, shared by every caller.
    */
   private evaluateDryRun(
-    dumps: EnrichedR2Object[],
+    dumps: StoredDump[],
     policy: RetentionPolicy,
-    inUse: Set<string>,
+    inUse: InUseDumps,
     jobByFileKey: Map<string | null, string>,
   ): DryRun {
     if (dumps.length === 0) {
@@ -852,7 +881,7 @@ export class MaintenanceService {
     const keepLastOnly = policy.maxAgeDays == null && policy.maxTotalSizeMb == null;
 
     const candidates: DryRunCandidate[] = [];
-    const toDeleteItems: EnrichedR2Object[] = [];
+    const toDeleteItems: StoredDump[] = [];
     let cumulative = 0;
     let freedBytes = 0;
     let actualProtected = 0;
@@ -875,7 +904,10 @@ export class MaintenanceService {
         return;
       }
 
-      if (inUse.has(dump.key)) {
+      if (
+        inUse.anyStorage.has(dump.key) ||
+        inUse.exact.has(storageRef(dump.storageConnectionId, dump.key))
+      ) {
         actualProtected++;
         candidates.push({
           fileKey: dump.key,
@@ -939,36 +971,41 @@ export class MaintenanceService {
     connectionSlug: string,
     category: BackupCategory,
     policy: RetentionPolicy,
-  ): Promise<EnrichedR2Object[]> {
+  ): Promise<StoredDump[]> {
     const dryRun = await this.computeDryRun(connectionSlug, category, policy);
     return dryRun.items;
   }
 
   /**
-   * File keys that are the source of a PENDING or RUNNING restore, must never be
+   * Dumps that are the source of a PENDING or RUNNING restore, must never be
    * pruned. A queued restore reads its dump later: deleting it now would make
-   * the restore fail after the user confirmed it.
+   * the restore fail after the user confirmed it. A dump is identified by its
+   * storage and key; when the storage is unknown the key is protected everywhere.
    */
-  private async getInUseFileKeys(): Promise<Set<string>> {
+  private async getInUseDumps(): Promise<InUseDumps> {
     const [pending, running] = await Promise.all([
       this.restoreRepository.findByStatus(JobStatus.PENDING),
       this.restoreRepository.findByStatus(JobStatus.RUNNING),
     ]);
-    const keys = new Set<string>();
+    const inUse: InUseDumps = { exact: new Set(), anyStorage: new Set() };
+    const add = (key: string, storageConnectionId: string | null | undefined) => {
+      if (storageConnectionId) inUse.exact.add(storageRef(storageConnectionId, key));
+      else inUse.anyStorage.add(key);
+    };
     for (const job of [...pending, ...running]) {
       if (job.storageKey) {
-        keys.add(job.storageKey);
+        add(job.storageKey, job.storageConnectionId);
       } else if (job.sourceBackupId) {
         const backup = await this.backupRepository.findById(job.sourceBackupId);
-        if (backup?.fileKey) keys.add(backup.fileKey);
+        if (backup?.fileKey) add(backup.fileKey, backup.storageConnectionId);
       }
     }
-    return keys;
+    return inUse;
   }
 
   private toPreview(dryRun: {
     candidates: DryRunCandidate[];
-    items: EnrichedR2Object[];
+    items: StoredDump[];
     protectedCount: number;
     totalBytes: number;
   }): CleanupPreview {

@@ -6,6 +6,7 @@ import { MaintenanceService } from './maintenance.service';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
 import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
+import { StorageResolver } from '../storage/storage-resolver.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
 import { ManualRetentionSettingEntity } from '../../database/entities/manual-retention-setting.entity';
@@ -26,7 +27,8 @@ describe('MaintenanceService', () => {
   let service: MaintenanceService;
 
   const mockBackupService = {
-    listEnrichedDumps: jest.fn(),
+    listStoredDumps: jest.fn(),
+    listConnectionDumps: jest.fn(),
   };
 
   const mockBackupRepository = {
@@ -41,6 +43,11 @@ describe('MaintenanceService', () => {
     delete: jest.fn(),
     deleteMany: jest.fn(),
     list: jest.fn(),
+  };
+
+  // Every storage resolves to the same mock unless a test says otherwise.
+  const mockStorageResolver = {
+    resolve: jest.fn(),
   };
 
   const mockRestoreRepository = {
@@ -89,12 +96,32 @@ describe('MaintenanceService', () => {
       errors: [],
     }));
 
+    mockStorageResolver.resolve.mockResolvedValue(mockR2Service);
+    // The connection's dumps in one storage ("st-1"), listed through mockR2Service.
+    mockBackupService.listConnectionDumps.mockImplementation(
+      async (connection: { id: string; slug: string }, prefix: string) => {
+        const objects: { key: string; size: number; lastModified: Date; etag: string }[] =
+          (await mockR2Service.list(prefix)) ?? [];
+        return objects
+          .filter((obj) => obj.key.endsWith('.dump'))
+          .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime())
+          .map((obj) => ({
+            ...obj,
+            connectionId: connection.id,
+            connectionSlug: connection.slug,
+            category: obj.key.split('/')[1],
+            storageConnectionId: 'st-1',
+          }));
+      },
+    );
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MaintenanceService,
         { provide: BackupService, useValue: mockBackupService },
         { provide: BackupRepository, useValue: mockBackupRepository },
         { provide: STORAGE_PROVIDER, useValue: mockR2Service },
+        { provide: StorageResolver, useValue: mockStorageResolver },
         { provide: RestoreRepository, useValue: mockRestoreRepository },
         { provide: ConnectionsService, useValue: mockConnectionsService },
         {
@@ -159,7 +186,7 @@ describe('MaintenanceService', () => {
         },
       ];
 
-      mockBackupService.listEnrichedDumps.mockResolvedValue(mockDumps);
+      mockBackupService.listStoredDumps.mockResolvedValue(mockDumps);
       mockRestoreRepository.findByStatus.mockResolvedValue([
         { storageKey: 'main-db/manual/dump-2.dump' },
       ]);
@@ -199,7 +226,7 @@ describe('MaintenanceService', () => {
     it.each([JobStatus.PENDING, JobStatus.RUNNING])(
       'protects the dump a %s restore will read',
       async (status) => {
-        mockBackupService.listEnrichedDumps.mockResolvedValue([
+        mockBackupService.listStoredDumps.mockResolvedValue([
           {
             // The newest dump is kept by the floor, so the queued one is a real candidate.
             key: 'main-db/manual/newest.dump',
@@ -244,7 +271,7 @@ describe('MaintenanceService', () => {
     );
 
     it('returns empty preview when no dumps exist', async () => {
-      mockBackupService.listEnrichedDumps.mockResolvedValue([]);
+      mockBackupService.listStoredDumps.mockResolvedValue([]);
 
       const preview = await service.previewCleanup({
         connectionSlug: 'empty-db',
@@ -257,6 +284,117 @@ describe('MaintenanceService', () => {
       expect(preview.totalSizeMb).toBe(0);
       expect(preview.candidates).toEqual([]);
       expect(preview.protectedCount).toBe(0);
+    });
+  });
+
+  describe('retention across storage connections', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const dump = (storageConnectionId: string, name: string, ageDays: number) => ({
+      key: `app-db/daily/${name}.dump`,
+      size: 1024 * 1024,
+      lastModified: new Date(Date.now() - ageDays * DAY),
+      etag: name,
+      connectionId: 'conn-1',
+      connectionSlug: 'app-db',
+      connectionName: 'App DB',
+      dbType: 'postgres' as const,
+      category: BackupCategory.DAILY,
+      timestamp: name,
+      storageConnectionId,
+      storageName: storageConnectionId,
+      storageColor: '#84cc16',
+    });
+    const storageMock = () => ({
+      deleteMany: jest.fn(async (keys: string[]) => ({ deleted: keys, errors: [] })),
+    });
+
+    beforeEach(() => {
+      mockBackupRepository.findByFileKeys.mockResolvedValue([]);
+      mockRestoreRepository.findByStatus.mockResolvedValue([]);
+    });
+
+    it('applies one policy to the dumps of every storage and deletes each from its own storage', async () => {
+      // The newest dump lives in S3, the old ones in R2: one timeline, one floor.
+      mockBackupService.listStoredDumps.mockResolvedValue([
+        dump('st-s3', 'new', 1),
+        dump('st-r2', 'old-1', 40),
+        dump('st-r2', 'old-2', 50),
+      ]);
+      const r2 = storageMock();
+      const s3 = storageMock();
+      mockStorageResolver.resolve.mockImplementation(async (id: string) =>
+        id === 'st-r2' ? r2 : s3,
+      );
+
+      const result = await service.runCleanup({
+        connectionSlug: 'app-db',
+        category: BackupCategory.DAILY,
+        maxAgeDays: 30,
+      });
+
+      expect(result.deleted).toBe(2);
+      expect(r2.deleteMany).toHaveBeenCalledWith([
+        'app-db/daily/old-1.dump',
+        'app-db/daily/old-2.dump',
+      ]);
+      expect(s3.deleteMany).not.toHaveBeenCalled();
+      expect(mockBackupRepository.deleteByFileKeys).toHaveBeenCalledWith([
+        'app-db/daily/old-1.dump',
+        'app-db/daily/old-2.dump',
+      ]);
+    });
+
+    it('protects a dump in use only in the storage the restore reads, or everywhere when unknown', async () => {
+      mockBackupService.listStoredDumps.mockResolvedValue([
+        dump('st-s3', 'new', 1),
+        dump('st-r2', 'in-use', 40),
+        dump('st-s3', 'in-use', 40),
+        dump('st-r2', 'legacy', 45),
+        dump('st-s3', 'legacy', 45),
+      ]);
+      mockRestoreRepository.findByStatus.mockImplementation(async (status: JobStatus) =>
+        status === JobStatus.PENDING
+          ? [
+              { storageKey: 'app-db/daily/in-use.dump', storageConnectionId: 'st-r2' },
+              { storageKey: 'app-db/daily/legacy.dump', storageConnectionId: null },
+            ]
+          : [],
+      );
+
+      const preview = await service.previewCleanup({
+        connectionSlug: 'app-db',
+        category: BackupCategory.DAILY,
+        maxAgeDays: 30,
+      });
+
+      expect(preview.items).toEqual([
+        expect.objectContaining({ key: 'app-db/daily/in-use.dump', storageConnectionId: 'st-s3' }),
+      ]);
+    });
+
+    it('reports the dumps of a storage it cannot open and still deletes from the others', async () => {
+      mockBackupService.listStoredDumps.mockResolvedValue([
+        dump('st-s3', 'new', 1),
+        dump('st-gone', 'old-1', 40),
+        dump('st-s3', 'old-2', 50),
+      ]);
+      const s3 = storageMock();
+      mockStorageResolver.resolve.mockImplementation(async (id: string) => {
+        if (id === 'st-gone') throw new Error('La conexión de almacenamiento "st-gone" no existe.');
+        return s3;
+      });
+
+      const result = await service.runCleanup({
+        connectionSlug: 'app-db',
+        category: BackupCategory.DAILY,
+        maxAgeDays: 30,
+      });
+
+      expect(result.deleted).toBe(1);
+      expect(result.errors).toEqual([
+        { key: 'app-db/daily/old-1.dump', message: 'La conexión de almacenamiento "st-gone" no existe.' },
+      ]);
+      expect(mockBackupRepository.deleteByFileKeys).toHaveBeenCalledWith(['app-db/daily/old-2.dump']);
     });
   });
 
@@ -329,7 +467,7 @@ describe('MaintenanceService', () => {
         },
       ];
 
-      mockBackupService.listEnrichedDumps.mockResolvedValue(mockDumps);
+      mockBackupService.listStoredDumps.mockResolvedValue(mockDumps);
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([
         { fileKey: 'main-db/daily/old.dump', id: 'job-old' },
@@ -386,7 +524,7 @@ describe('MaintenanceService', () => {
         },
       ];
 
-      mockBackupService.listEnrichedDumps.mockResolvedValue(mockDumps);
+      mockBackupService.listStoredDumps.mockResolvedValue(mockDumps);
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([]);
       mockR2Service.deleteMany.mockResolvedValueOnce({
@@ -443,7 +581,7 @@ describe('MaintenanceService', () => {
         },
       ];
 
-      mockBackupService.listEnrichedDumps.mockResolvedValue(mockDumps);
+      mockBackupService.listStoredDumps.mockResolvedValue(mockDumps);
       mockRestoreRepository.findByStatus.mockResolvedValue([]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([]);
       // Dump deletion succeeds, but manifest deletion fails
@@ -482,7 +620,7 @@ describe('MaintenanceService', () => {
     });
 
     it('never sends the protected floor or an in-use dump to R2 and purges only fully deleted rows', async () => {
-      mockBackupService.listEnrichedDumps.mockResolvedValue([
+      mockBackupService.listStoredDumps.mockResolvedValue([
         dump('main-db/daily/newest.dump', 0), // keep-last floor
         dump('main-db/daily/in-use.dump', 40), // pending restore source
         dump('main-db/daily/ok.dump', 41),
