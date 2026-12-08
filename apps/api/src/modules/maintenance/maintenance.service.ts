@@ -956,8 +956,8 @@ export class MaintenanceService {
     ]);
     const keys = new Set<string>();
     for (const job of [...pending, ...running]) {
-      if (job.r2Key) {
-        keys.add(job.r2Key);
+      if (job.storageKey) {
+        keys.add(job.storageKey);
       } else if (job.sourceBackupId) {
         const backup = await this.backupRepository.findById(job.sourceBackupId);
         if (backup?.fileKey) keys.add(backup.fileKey);

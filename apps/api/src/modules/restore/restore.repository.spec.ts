@@ -147,7 +147,8 @@ describe('RestoreRepository', () => {
       const result = await repository.tryCreateWithLease({
         id: 'job-1',
         sourceBackupId: 'backup-1',
-        r2Key: null,
+        storageKey: 'billing/manual/a.dump',
+        storageConnectionId: 'st-1',
         targetConnectionId: 'target-conn-1',
         targetEnvironment: Environment.DEV,
         triggeredBy: 'user-1',
@@ -164,6 +165,11 @@ describe('RestoreRepository', () => {
       expect(querySpy).toHaveBeenCalledWith(
         expect.stringContaining('SELECT id, $1::uuid, $8::uuid, $9'),
         expect.any(Array),
+      );
+      // The storage connection the restore reads from is recorded with the job.
+      expect(querySpy).toHaveBeenCalledWith(
+        expect.stringContaining('$3, $12::uuid'),
+        expect.arrayContaining(['billing/manual/a.dump', 'st-1']),
       );
     });
   });

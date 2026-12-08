@@ -89,7 +89,8 @@ integration('restore lease PostgreSQL integration', () => {
       await runner.query(`CREATE TABLE restore_jobs (
         id uuid PRIMARY KEY,
         "sourceBackupId" varchar NULL,
-        "r2Key" varchar NULL,
+        "storageKey" varchar NULL,
+        "storageConnectionId" uuid NULL,
         "targetConnectionId" varchar NOT NULL,
         "targetEnvironment" varchar NOT NULL,
         status varchar NOT NULL,
@@ -300,7 +301,8 @@ integration('restore lease PostgreSQL integration', () => {
       firstRestoreRepository.tryCreateWithLease({
         id: '00000000-0000-0000-0000-000000000101',
         sourceBackupId: null,
-        r2Key: 'source/manual/first.dump',
+        storageKey: 'source/manual/first.dump',
+        storageConnectionId: null,
         targetConnectionId: target,
         targetEnvironment: Environment.DEV,
         triggeredBy: 'user-1',
@@ -311,7 +313,8 @@ integration('restore lease PostgreSQL integration', () => {
       secondRestoreRepository.tryCreateWithLease({
         id: '00000000-0000-0000-0000-000000000102',
         sourceBackupId: null,
-        r2Key: 'source/manual/second.dump',
+        storageKey: 'source/manual/second.dump',
+        storageConnectionId: null,
         targetConnectionId: target,
         targetEnvironment: Environment.DEV,
         triggeredBy: 'user-2',
@@ -344,7 +347,8 @@ integration('restore lease PostgreSQL integration', () => {
       firstRestoreRepository.tryCreateWithLease({
         id: '00000000-0000-0000-0000-000000000103',
         sourceBackupId: null,
-        r2Key: 'source/manual/race.dump',
+        storageKey: 'source/manual/race.dump',
+        storageConnectionId: null,
         targetConnectionId: targetTwo,
         targetEnvironment: Environment.DEV,
         triggeredBy: 'user-3',
@@ -457,7 +461,7 @@ integration('restore lease PostgreSQL integration', () => {
 
     await secondRestoreService.executeRestoreAsync(
       staleJobId,
-      { targetConnectionId: target, isDryRun: false, r2Key: 'source/manual/stale.dump' },
+      { targetConnectionId: target, isDryRun: false, storageKey: 'source/manual/stale.dump' },
       { id: 'recovery-test', email: 'recovery@example.test', name: 'Recovery', role: 'admin' },
       staleToken,
     );

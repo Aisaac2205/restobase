@@ -156,7 +156,7 @@ describe("RestoreForm source storage", () => {
 
     expect(onDryRun).toHaveBeenCalledWith(
       expect.objectContaining({
-        r2Key: "orders-pg/daily/2026-11-01.dump",
+        storageKey: "orders-pg/daily/2026-11-01.dump",
         storageConnectionId: "st-s3",
         targetConnectionId: "pg-2",
       }),

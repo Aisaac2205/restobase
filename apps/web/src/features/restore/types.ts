@@ -36,7 +36,8 @@ export interface DryRunResult {
 export interface RestoreJob {
   id: string;
   sourceBackupId?: string | null;
-  r2Key?: string | null;
+  storageKey?: string | null;
+  storageConnectionId?: string | null;
   targetConnectionId?: string;
   targetEnvironment?: string;
   status: "pending" | "running" | "completed" | "failed";
@@ -63,8 +64,8 @@ export interface Connection {
 
 export interface RestoreDto {
   sourceBackupId?: string;
-  r2Key?: string;
-  /** The storage connection `r2Key` was listed in. */
+  storageKey?: string;
+  /** The storage connection `storageKey` was listed in. */
   storageConnectionId?: string;
   targetConnectionId: string;
   isDryRun: boolean;

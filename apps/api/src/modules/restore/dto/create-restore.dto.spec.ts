@@ -10,7 +10,7 @@ describe('CreateRestoreDto source validation', () => {
   const pipe = new ValidationPipe(validationPipeOptions);
   const targetConnectionId = '00000000-0000-4000-8000-000000000001';
   const backupId = '00000000-0000-4000-8000-000000000002';
-  const r2Key = 'billing/manual/2026-01-01.dump';
+  const storageKey = 'billing/manual/2026-01-01.dump';
 
   const validate = (source: Record<string, unknown>) =>
     pipe.transform(
@@ -26,18 +26,18 @@ describe('CreateRestoreDto source validation', () => {
     });
 
     it('an object key alone', async () => {
-      await expect(validate({ r2Key })).resolves.toMatchObject({ r2Key });
+      await expect(validate({ storageKey })).resolves.toMatchObject({ storageKey });
     });
 
     it('both, keeping both values (the service gives the key priority)', async () => {
-      await expect(validate({ sourceBackupId: backupId, r2Key })).resolves.toMatchObject({
+      await expect(validate({ sourceBackupId: backupId, storageKey })).resolves.toMatchObject({
         sourceBackupId: backupId,
-        r2Key,
+        storageKey,
       });
     });
 
     it('a backup id next to an empty object key', async () => {
-      await expect(validate({ sourceBackupId: backupId, r2Key: '' })).resolves.toMatchObject({
+      await expect(validate({ sourceBackupId: backupId, storageKey: '' })).resolves.toMatchObject({
         sourceBackupId: backupId,
       });
     });
@@ -46,13 +46,13 @@ describe('CreateRestoreDto source validation', () => {
   describe('rejects with 400', () => {
     const rejected: Array<[string, Record<string, unknown>]> = [
       ['neither field', {}],
-      ['an undefined backup id and an undefined key', { sourceBackupId: undefined, r2Key: undefined }],
-      ['null in both fields', { sourceBackupId: null, r2Key: null }],
+      ['an undefined backup id and an undefined key', { sourceBackupId: undefined, storageKey: undefined }],
+      ['null in both fields', { sourceBackupId: null, storageKey: null }],
       ['an empty backup id alone', { sourceBackupId: '' }],
-      ['an empty object key alone', { r2Key: '' }],
-      ['both fields empty', { sourceBackupId: '', r2Key: '' }],
+      ['an empty object key alone', { storageKey: '' }],
+      ['both fields empty', { sourceBackupId: '', storageKey: '' }],
       ['a malformed backup id alone', { sourceBackupId: 'not-a-uuid' }],
-      ['a malformed backup id next to an empty key', { sourceBackupId: 'not-a-uuid', r2Key: '' }],
+      ['a malformed backup id next to an empty key', { sourceBackupId: 'not-a-uuid', storageKey: '' }],
     ];
 
     it.each(rejected)('%s', async (_title, source) => {
@@ -64,7 +64,7 @@ describe('CreateRestoreDto source validation', () => {
       const { message } = error.getResponse() as { message: string[] };
 
       expect(message.join(' ')).toMatch(/sourceBackupId/);
-      expect(message.join(' ')).toMatch(/r2Key/);
+      expect(message.join(' ')).toMatch(/storageKey/);
     });
   });
 });
