@@ -178,7 +178,7 @@ export class RestoreService implements OnApplicationBootstrap {
     // The label says it is not PROD; the server says whether the database is.
     await this.serverFingerprintService.assertNotProduction(targetConnection);
 
-    const isR2Restore = !!dto.r2Key;
+    const isKeyRestore = !!dto.storageKey;
     const { fileKey, storageConnectionId } = await this.resolveSource(dto, targetConnection);
     const storage = await this.storageResolver
       .resolve(storageConnectionId)
@@ -193,8 +193,9 @@ export class RestoreService implements OnApplicationBootstrap {
       const result = await this.dryRun(fileKey, storage, targetConnection);
 
       const dryJob = await this.restoreRepository.create({
-        sourceBackupId: isR2Restore ? null : dto.sourceBackupId!,
-        r2Key: isR2Restore ? dto.r2Key! : null,
+        sourceBackupId: isKeyRestore ? null : dto.sourceBackupId!,
+        storageKey: isKeyRestore ? dto.storageKey! : null,
+        storageConnectionId,
         targetConnectionId: targetConnection.id,
         targetEnvironment,
         status: JobStatus.COMPLETED,
@@ -218,8 +219,9 @@ export class RestoreService implements OnApplicationBootstrap {
     const leaseToken = randomUUID();
     const admittedJobId = await this.restoreRepository.tryCreateWithLease({
       id: jobId,
-      sourceBackupId: isR2Restore ? null : dto.sourceBackupId!,
-      r2Key: isR2Restore ? dto.r2Key! : null,
+      sourceBackupId: isKeyRestore ? null : dto.sourceBackupId!,
+      storageKey: isKeyRestore ? dto.storageKey! : null,
+      storageConnectionId,
       targetConnectionId: targetConnection.id,
       targetEnvironment,
       triggeredBy: user.id,
@@ -713,16 +715,16 @@ export class RestoreService implements OnApplicationBootstrap {
     dto: CreateRestoreDto,
     targetConnection: ConnectionEntity,
   ): Promise<RestoreSource> {
-    if (dto.r2Key) {
-      await this.assertR2KeyMatchesTarget(dto.r2Key, targetConnection);
-      return { fileKey: dto.r2Key, storageConnectionId: dto.storageConnectionId ?? null };
+    if (dto.storageKey) {
+      await this.assertStorageKeyMatchesTarget(dto.storageKey, targetConnection);
+      return { fileKey: dto.storageKey, storageConnectionId: dto.storageConnectionId ?? null };
     }
 
     // Defense in depth behind CreateRestoreDto: a lookup by an undefined id
     // would be a query without a where clause and resolve an arbitrary backup.
     if (!dto.sourceBackupId) {
       throw new BadRequestException(
-        'Debe indicar sourceBackupId o r2Key como origen de la restauración.',
+        'Debe indicar sourceBackupId o storageKey como origen de la restauración.',
       );
     }
 
@@ -848,16 +850,16 @@ export class RestoreService implements OnApplicationBootstrap {
   }
 
   /**
-   * Guarantees the requested r2Key is a well-formed dump path belonging to a
+   * Guarantees the requested storageKey is a well-formed dump path belonging to a
    * known source connection whose dbType matches the target. Without this
-   * gate, an authenticated user could submit any string as `r2Key` and trigger
+   * gate, an authenticated user could submit any string as `storageKey` and trigger
    * a destructive restore (TRUNCATE / --clean) against an unrelated target.
    */
-  private async assertR2KeyMatchesTarget(
-    r2Key: string,
+  private async assertStorageKeyMatchesTarget(
+    storageKey: string,
     targetConnection: ConnectionEntity,
   ): Promise<void> {
-    const segments = r2Key.split('/');
+    const segments = storageKey.split('/');
     const looksLikeDumpPath =
       segments.length === 3 &&
       segments[0].length > 0 &&
@@ -867,7 +869,7 @@ export class RestoreService implements OnApplicationBootstrap {
 
     if (!looksLikeDumpPath) {
       throw new ForbiddenException(
-        `Clave R2 inválida. Se esperaba el formato "{slug}/{categoría}/{timestamp}.dump".`,
+        `Clave de almacenamiento inválida. Se esperaba el formato "{slug}/{categoría}/{timestamp}.dump".`,
       );
     }
 
@@ -876,7 +878,7 @@ export class RestoreService implements OnApplicationBootstrap {
     const validCategories = Object.values(BackupCategory) as string[];
     if (!validCategories.includes(category)) {
       throw new ForbiddenException(
-        `Categoría de backup "${category}" no reconocida en la clave R2.`,
+        `Categoría de backup "${category}" no reconocida en la clave de almacenamiento.`,
       );
     }
 

@@ -320,9 +320,9 @@ describe('RestoreService engine compatibility by sourceBackupId', () => {
     // Without a source, getBackupById(undefined) used to be resolved by TypeORM as
     // a query without a where clause, i.e. the first backup row of the table.
     const noSource: Array<[string, Record<string, unknown>]> = [
-      ['neither sourceBackupId nor r2Key', {}],
-      ['undefined values', { sourceBackupId: undefined, r2Key: undefined }],
-      ['empty strings', { sourceBackupId: '', r2Key: '' }],
+      ['neither sourceBackupId nor storageKey', {}],
+      ['undefined values', { sourceBackupId: undefined, storageKey: undefined }],
+      ['empty strings', { sourceBackupId: '', storageKey: '' }],
     ];
 
     for (const isDryRun of [true, false]) {

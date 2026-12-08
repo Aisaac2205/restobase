@@ -8,7 +8,8 @@ import { JobStatus } from '../../database/enums/job-status.enum';
 interface RestoreQueueAdmission {
   id: string;
   sourceBackupId: string | null;
-  r2Key: string | null;
+  storageKey: string | null;
+  storageConnectionId: string | null;
   targetConnectionId: string;
   targetEnvironment: Environment;
   triggeredBy: string;
@@ -77,14 +78,14 @@ export class RestoreRepository {
          WHERE restore_leases."expiresAt" <= CURRENT_TIMESTAMP
          RETURNING "restoreJobId"
        )
-       INSERT INTO restore_jobs (id, "sourceBackupId", "r2Key", "targetConnectionId", "targetEnvironment", status, "isDryRun", "startedAt", "triggeredBy")
-       SELECT $1::uuid, $2, $3, $4, $5, $6, FALSE, $7, $10
+       INSERT INTO restore_jobs (id, "sourceBackupId", "storageKey", "storageConnectionId", "targetConnectionId", "targetEnvironment", status, "isDryRun", "startedAt", "triggeredBy")
+       SELECT $1::uuid, $2, $3, $12::uuid, $4, $5, $6, FALSE, $7, $10
        FROM lease
        RETURNING id`,
       [
         data.id,
         data.sourceBackupId,
-        data.r2Key,
+        data.storageKey,
         data.targetConnectionId,
         data.targetEnvironment,
         JobStatus.PENDING,
@@ -93,6 +94,7 @@ export class RestoreRepository {
         data.expiresAt,
         data.triggeredBy,
         Environment.PROD,
+        data.storageConnectionId,
       ],
     );
 

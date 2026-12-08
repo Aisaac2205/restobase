@@ -16,7 +16,11 @@ export class RestoreJobEntity {
   sourceBackupId!: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  r2Key!: string | null;
+  storageKey!: string | null;
+
+  /** The storage connection the dump was read from; null means R2_*. */
+  @Column({ type: 'uuid', nullable: true })
+  storageConnectionId!: string | null;
 
   @Column()
   targetConnectionId!: string;

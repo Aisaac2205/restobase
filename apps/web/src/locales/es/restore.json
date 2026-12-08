@@ -30,7 +30,7 @@
   "action.backToHome": "Volver al inicio",
   "action.cancelJob": "Cancelar restauración",
   "action.cancelling": "Cancelando...",
-  "section.r2Dump": "Respaldo en Cloudflare R2",
+  "section.storedDump": "Respaldo en almacenamiento",
   "section.selectedDump": "Respaldo seleccionado",
   "section.targetConnection": "Conexión destino",
   "section.options": "Opciones",

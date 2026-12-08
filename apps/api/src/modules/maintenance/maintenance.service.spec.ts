@@ -161,7 +161,7 @@ describe('MaintenanceService', () => {
 
       mockBackupService.listEnrichedDumps.mockResolvedValue(mockDumps);
       mockRestoreRepository.findByStatus.mockResolvedValue([
-        { r2Key: 'main-db/manual/dump-2.dump' },
+        { storageKey: 'main-db/manual/dump-2.dump' },
       ]);
       mockBackupRepository.findByFileKeys.mockResolvedValue([
         { fileKey: 'main-db/manual/dump-1.dump', id: 'job-1' },
@@ -227,7 +227,7 @@ describe('MaintenanceService', () => {
           },
         ]);
         mockRestoreRepository.findByStatus.mockImplementation(async (s: JobStatus) =>
-          s === status ? [{ r2Key: 'main-db/manual/queued.dump' }] : [],
+          s === status ? [{ storageKey: 'main-db/manual/queued.dump' }] : [],
         );
         mockBackupRepository.findByFileKeys.mockResolvedValue([]);
 
@@ -489,7 +489,7 @@ describe('MaintenanceService', () => {
         dump('main-db/daily/denied.dump', 42),
       ]);
       mockRestoreRepository.findByStatus.mockImplementation(async (status: JobStatus) =>
-        status === JobStatus.PENDING ? [{ r2Key: 'main-db/daily/in-use.dump' }] : [],
+        status === JobStatus.PENDING ? [{ storageKey: 'main-db/daily/in-use.dump' }] : [],
       );
       mockBackupRepository.findByFileKeys.mockResolvedValue([]);
       mockR2Service.deleteMany

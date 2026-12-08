@@ -226,25 +226,31 @@ describe('RestoreService request-time compatibility', () => {
     const noCheck: RestoreStrategy = { execute: jest.fn() };
     const byKey = (storageConnectionId?: string) => ({
       targetConnectionId,
-      r2Key: fileKey,
+      storageKey: fileKey,
       storageConnectionId,
       isDryRun: false,
     });
 
     it("reads a backup from the backup's own storage, whatever the request names", async () => {
-      const { service, storageResolver } = await build(noCheck);
+      const { service, storageResolver, restoreRepository } = await build(noCheck);
 
       await service.createRestore({ ...request(false), storageConnectionId: 'st-other' }, testUser);
 
       expect(storageResolver.resolve).toHaveBeenCalledWith('st-backup');
+      expect(restoreRepository.tryCreateWithLease).toHaveBeenCalledWith(
+        expect.objectContaining({ storageKey: null, storageConnectionId: 'st-backup' }),
+      );
     });
 
     it('reads a dump key from the storage it was listed in, or through R2_* when none is named', async () => {
-      const { service, storageResolver, connectionsService } = await build(noCheck);
+      const { service, storageResolver, connectionsService, restoreRepository } = await build(noCheck);
       connectionsService.findBySlug.mockResolvedValue({ dbType: DbTypeEnum.POSTGRES });
 
       await service.createRestore(byKey('st-listed'), testUser);
       expect(storageResolver.resolve).toHaveBeenLastCalledWith('st-listed');
+      expect(restoreRepository.tryCreateWithLease).toHaveBeenLastCalledWith(
+        expect.objectContaining({ storageKey: fileKey, storageConnectionId: 'st-listed' }),
+      );
 
       await service.createRestore(byKey(), testUser);
       expect(storageResolver.resolve).toHaveBeenLastCalledWith(null);

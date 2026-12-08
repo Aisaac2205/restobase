@@ -12,11 +12,10 @@ import { RestoreOptions } from "./RestoreOptions";
 import { RestoreActions } from "./RestoreActions";
 import { Badge } from "@/shared/ui/badge";
 import { cn } from "@/shared/lib/cn";
-import cloudflareSvg from "@/shared/assets/Cloudflare.svg";
 import postgresSvg from "@/shared/assets/PostgresSQL.svg";
 import mysqlSvg from "@/shared/assets/MySQL.svg";
 import { engineLogoClass } from "@/shared/components/EngineIcon";
-import { FileText, ArrowRight } from "lucide-react";
+import { FileText, ArrowRight, HardDrive } from "lucide-react";
 
 interface BackupInfo {
   /** Null when the connection was deleted after the backup ran. */
@@ -96,7 +95,7 @@ export function RestoreForm({
     if (!canSimulate) return;
     const dto: RestoreDto = {
       sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
-      r2Key: selectedR2Dump?.key,
+      storageKey: selectedR2Dump?.key,
       storageConnectionId: selectedR2Dump?.storageConnectionId,
       targetConnectionId: resolvedTargetId,
       isDryRun: true,
@@ -112,7 +111,7 @@ export function RestoreForm({
     if (!resolvedTargetId) return;
     const dto: RestoreDto = {
       sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
-      r2Key: selectedR2Dump?.key,
+      storageKey: selectedR2Dump?.key,
       storageConnectionId: selectedR2Dump?.storageConnectionId,
       targetConnectionId: resolvedTargetId,
       isDryRun: false,
@@ -135,8 +134,8 @@ export function RestoreForm({
           {showR2Selector ? (
             <RestoreFormSection
               number={1}
-              title={t("section.r2Dump")}
-              icon={<img src={cloudflareSvg} alt="Cloudflare R2" className="h-4 w-4" />}
+              title={t("section.storedDump")}
+              icon={<HardDrive aria-hidden className="h-4 w-4 text-muted-foreground" />}
             >
               <R2DumpPicker
                 value={selectedR2Dump ?? null}

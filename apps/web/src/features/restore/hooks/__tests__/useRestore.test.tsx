@@ -15,7 +15,7 @@ vi.mock("../../api/restore-api", () => ({
   },
 }));
 
-const dto: RestoreDto = { targetConnectionId: "conn-1", r2Key: "k", isDryRun: false };
+const dto: RestoreDto = { targetConnectionId: "conn-1", storageKey: "k", isDryRun: false };
 
 function job(status: RestoreJob["status"], errorMessage?: string): RestoreJob {
   return { id: "job-1", status, errorMessage, createdAt: "2026-12-03" };

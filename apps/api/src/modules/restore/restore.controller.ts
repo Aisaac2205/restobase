@@ -42,7 +42,8 @@ export class RestoreController {
       metadata: {
         targetConnectionId: dto.targetConnectionId,
         sourceBackupId: dto.sourceBackupId,
-        r2Key: dto.r2Key,
+        storageKey: dto.storageKey,
+        storageConnectionId: dto.storageConnectionId,
         isDryRun: dto.isDryRun,
       },
     });
