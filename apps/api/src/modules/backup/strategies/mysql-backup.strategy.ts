@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { spawn } from 'child_process';
 import { createHash } from 'crypto';
@@ -8,7 +8,6 @@ import {
   BackupExecutionOptions,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
-import { STORAGE_PROVIDER, StorageProvider } from '../storage-provider.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 
 const DEFAULT_BACKUP_TIMEOUT_MS = 1_800_000;
@@ -18,8 +17,6 @@ export class MySQLBackupStrategy implements BackupStrategy {
   private readonly timeoutMs: number;
 
   constructor(
-    @Inject(STORAGE_PROVIDER)
-    private readonly r2Service: StorageProvider,
     @Optional() configService?: ConfigService,
   ) {
     this.timeoutMs =
@@ -30,8 +27,8 @@ export class MySQLBackupStrategy implements BackupStrategy {
   execute(
     connection: ConnectionEntity,
     fileKey: string,
-    metadata?: Record<string, string>,
-    options?: BackupExecutionOptions,
+    metadata: Record<string, string> | undefined,
+    options: BackupExecutionOptions,
   ): Promise<BackupExecutionResult> {
 
     return new Promise((resolve, reject) => {
@@ -65,7 +62,7 @@ export class MySQLBackupStrategy implements BackupStrategy {
         env: { ...process.env, MYSQL_PWD: connection.password },
       });
 
-      if (options?.abortSignal) {
+      if (options.abortSignal) {
         if (options.abortSignal.aborted) {
           mySqlDump.kill();
           settle(reject, new Error('Operación cancelada por el usuario'));
@@ -108,9 +105,9 @@ export class MySQLBackupStrategy implements BackupStrategy {
 
       mySqlDump.stdout.pipe(counter);
 
-      uploadPromise = (options?.storage ?? this.r2Service).upload(fileKey, counter, {
+      uploadPromise = options.storage.upload(fileKey, counter, {
         metadata,
-        abortSignal: options?.abortSignal,
+        abortSignal: options.abortSignal,
       });
 
       mySqlDump.on('close', (code: number | null) => {

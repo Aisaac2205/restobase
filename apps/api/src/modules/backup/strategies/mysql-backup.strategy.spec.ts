@@ -2,7 +2,7 @@
 import { EventEmitter } from 'events';
 import { MySQLBackupStrategy } from './mysql-backup.strategy';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
-import { R2Service } from '../r2.service';
+import type { StorageProvider } from '../storage-provider.interface';
 import { ConfigService } from '@nestjs/config';
 
 jest.mock('child_process');
@@ -16,7 +16,7 @@ type MockChildProcess = EventEmitter & {
 };
 
 describe('MySQLBackupStrategy', () => {
-  let mockR2Service: jest.Mocked<Partial<R2Service>>;
+  let mockR2Service: jest.Mocked<Partial<StorageProvider>>;
 
   const mockConnection = {
     id: 'conn-mysql-1',
@@ -36,7 +36,7 @@ describe('MySQLBackupStrategy', () => {
   });
 
   it('uses default timeout of 1,800,000 ms when ConfigService is not provided', () => {
-    const strategy = new MySQLBackupStrategy(mockR2Service as R2Service);
+    const strategy = new MySQLBackupStrategy();
     expect((strategy as unknown as { timeoutMs: number }).timeoutMs).toBe(1_800_000);
   });
 
@@ -45,15 +45,12 @@ describe('MySQLBackupStrategy', () => {
       get: jest.fn().mockReturnValue(3_600_000),
     } as unknown as ConfigService;
 
-    const strategy = new MySQLBackupStrategy(
-      mockR2Service as R2Service,
-      mockConfigService,
-    );
+    const strategy = new MySQLBackupStrategy(mockConfigService);
     expect((strategy as unknown as { timeoutMs: number }).timeoutMs).toBe(3_600_000);
   });
 
   it('spawns mysqldump with safe transactional flags and uploads to R2', async () => {
-    const strategy = new MySQLBackupStrategy(mockR2Service as R2Service);
+    const strategy = new MySQLBackupStrategy();
 
     const mockProc = new EventEmitter() as MockChildProcess;
     mockProc.stdout = Object.assign(new EventEmitter(), { pipe: jest.fn() });
@@ -62,7 +59,9 @@ describe('MySQLBackupStrategy', () => {
 
     spawn.mockReturnValueOnce(mockProc);
 
-    const executePromise = strategy.execute(mockConnection, 'backups/test-mysql.dump');
+    const executePromise = strategy.execute(mockConnection, 'backups/test-mysql.dump', undefined, {
+      storage: mockR2Service as StorageProvider,
+    });
 
     mockProc.emit('close', 0);
 

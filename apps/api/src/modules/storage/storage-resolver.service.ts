@@ -69,12 +69,17 @@ export class StorageResolver {
     return this.providerFor(connection);
   }
 
-  async resolveDefault(): Promise<ResolvedStorage> {
+  async resolveDefault(): Promise<ListedStorage> {
     const connection = await this.repository.findDefaultForResolution();
     if (!connection) {
       throw new StorageResolutionError('No hay almacenamiento predeterminado configurado.');
     }
-    return { storageConnectionId: connection.id, provider: this.providerFor(connection) };
+    return {
+      storageConnectionId: connection.id,
+      name: connection.name,
+      color: connection.color,
+      provider: this.providerFor(connection),
+    };
   }
 
   /**

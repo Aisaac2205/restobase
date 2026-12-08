@@ -1,11 +1,11 @@
 /// <reference types="jest" />
 import { Logger } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { createServer as createHttpServer } from 'http';
 import type { AddressInfo } from 'net';
 import { Readable } from 'stream';
-import { R2Service } from './r2.service';
+import { S3StorageProvider } from './r2.service';
+import { readLegacyR2Config } from '../storage/legacy-r2-config';
 import { Upload } from '@aws-sdk/lib-storage';
 
 jest.mock('@aws-sdk/lib-storage');
@@ -18,36 +18,20 @@ const baseConfig: Record<string, unknown> = {
   NODE_ENV: 'test',
 };
 
-/** Builds a service straight from a config map, bypassing the Nest container. */
-function createService(overrides: Record<string, unknown> = {}): R2Service {
+/** Builds a provider from an `R2_*`-style config map, as the legacy fallback does. */
+function createService(overrides: Record<string, unknown> = {}): S3StorageProvider {
   const config = { ...baseConfig, ...overrides };
   const configService = {
     get: jest.fn((key: string, defaultValue?: unknown) => config[key] ?? defaultValue),
   } as unknown as ConfigService;
-  return new R2Service(configService);
+  return new S3StorageProvider(readLegacyR2Config(configService));
 }
 
-describe('R2Service', () => {
-  let service: R2Service;
-  let mockConfigService: {
-    get: jest.Mock;
-  };
+describe('S3StorageProvider', () => {
+  let service: S3StorageProvider;
 
-  beforeEach(async () => {
-    mockConfigService = {
-      get: jest.fn((key: string, defaultValue?: unknown) => {
-        return baseConfig[key] ?? defaultValue;
-      }),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        R2Service,
-        { provide: ConfigService, useValue: mockConfigService },
-      ],
-    }).compile();
-
-    service = module.get<R2Service>(R2Service);
+  beforeEach(() => {
+    service = createService();
   });
 
   it('isAvailable returns true when R2 credentials and bucket are provided', () => {
@@ -92,7 +76,7 @@ describe('R2Service', () => {
   });
 
   describe('abort signal', () => {
-    const sendOf = (target: R2Service) =>
+    const sendOf = (target: S3StorageProvider) =>
       jest.spyOn((target as unknown as { client: { send: jest.Mock } }).client, 'send');
 
     it('hands the signal of a download to the S3 request', async () => {
@@ -216,46 +200,22 @@ describe('R2Service', () => {
       ['access key', 'r2.accessKey'],
       ['secret key', 'r2.secretKey'],
       ['bucket', 'r2.bucket'],
-    ])('throws at boot in production when the %s is missing', (_label, key) => {
-      expect(() => createService({ NODE_ENV: 'production', [key]: undefined })).toThrow(
-        'R2 configuration is incomplete',
-      );
+    ])('is unavailable when the %s is missing', (_label, key) => {
+      expect(createService({ [key]: undefined }).isAvailable()).toBe(false);
     });
 
-    it('still requires access key, secret key and bucket when an endpoint override is set', () => {
-      expect(() =>
-        createService({
-          NODE_ENV: 'production',
-          'r2.endpoint': 'http://minio:9000',
-          'r2.forcePathStyle': true,
-          'r2.bucket': undefined,
-        }),
-      ).toThrow('R2 configuration is incomplete');
-    });
-
-    it('boots in production with an endpoint override and S3 credentials', () => {
+    it('is available with an endpoint override and S3 credentials', () => {
       const overridden = createService({
-        NODE_ENV: 'production',
         'r2.endpoint': 'http://minio:9000',
         'r2.forcePathStyle': true,
       });
 
       expect(overridden.isAvailable()).toBe(true);
     });
-
-    it('disables backup storage with a warning instead of throwing outside production', () => {
-      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-
-      const incomplete = createService({ 'r2.bucket': undefined });
-
-      expect(incomplete.isAvailable()).toBe(false);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('R2 not configured'));
-      warn.mockRestore();
-    });
   });
 
   describe('deleteMany', () => {
-    const sendOf = (target: R2Service) =>
+    const sendOf = (target: S3StorageProvider) =>
       jest.spyOn((target as unknown as { client: { send: jest.Mock } }).client, 'send');
     const keys = (n: number) => Array.from({ length: n }, (_, i) => `k/${i}.dump`);
 

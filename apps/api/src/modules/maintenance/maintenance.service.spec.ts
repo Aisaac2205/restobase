@@ -810,7 +810,7 @@ describe('MaintenanceService', () => {
       const noQueue = new MaintenanceService(
         mockBackupService as never,
         mockBackupRepository as never,
-        mockR2Service as never,
+        mockStorageResolver as never,
         mockRestoreRepository as never,
         mockConnectionsService as never,
         mockManualRetentionRepo as never,

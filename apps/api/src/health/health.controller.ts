@@ -1,16 +1,18 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import {
   HealthCheck,
   HealthCheckService,
   TypeOrmHealthIndicator,
   HealthCheckResult,
+  HealthIndicatorResult,
 } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../common/authorization/public.decorator';
 import {
-  STORAGE_PROVIDER,
-  StorageProvider,
-} from '../modules/backup/storage-provider.interface';
+  ListedStorage,
+  StorageResolutionError,
+  StorageResolver,
+} from '../modules/storage/storage-resolver.service';
 
 // Probed directly by Docker and Kubernetes, which carry no session.
 @Public()
@@ -20,8 +22,7 @@ export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly db: TypeOrmHealthIndicator,
-    @Inject(STORAGE_PROVIDER)
-    private readonly r2Service: StorageProvider,
+    private readonly storageResolver: StorageResolver,
   ) {}
 
   @Get()
@@ -29,18 +30,30 @@ export class HealthController {
   check(): Promise<HealthCheckResult> {
     return this.health.check([
       () => this.db.pingCheck('database'),
-      async () => {
-        const r2 = await this.r2Service.checkHealth();
-        return {
-          r2: {
-            status: r2.status === 'down' ? 'down' : 'up',
-            degraded: r2.status === 'down',
-            latencyMs: r2.latencyMs,
-            error: r2.error,
-          },
-        };
-      },
+      async (): Promise<HealthIndicatorResult> => ({ storage: await this.defaultStorage() }),
     ]);
   }
-}
 
+  /**
+   * The default storage connection, where new backups go. Reported, never
+   * fatal: an unreachable bucket (or no default at all) degrades backups but
+   * must not make the orchestrator restart the API.
+   */
+  private async defaultStorage(): Promise<HealthIndicatorResult[string]> {
+    let resolved: ListedStorage;
+    try {
+      resolved = await this.storageResolver.resolveDefault();
+    } catch (error) {
+      if (!(error instanceof StorageResolutionError)) throw error;
+      return { status: 'down', degraded: true, error: error.message };
+    }
+    const result = await resolved.provider.checkHealth();
+    return {
+      status: result.status === 'down' ? 'down' : 'up',
+      degraded: result.status === 'down',
+      name: resolved.name,
+      latencyMs: result.latencyMs,
+      error: result.error,
+    };
+  }
+}

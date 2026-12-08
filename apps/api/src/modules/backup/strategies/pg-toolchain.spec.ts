@@ -6,7 +6,6 @@ import * as path from 'path';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
-import { STORAGE_PROVIDER } from '../storage-provider.interface';
 import {
   DEFAULT_PG_CLIENT_BIN_ROOT,
   PgToolchain,
@@ -98,7 +97,6 @@ describe('PgToolchain wiring', () => {
         PgToolchain,
         PostgresBackupStrategy,
         PostgresRestoreStrategy,
-        { provide: STORAGE_PROVIDER, useValue: {} },
         { provide: ConfigService, useValue: { get: () => undefined } },
       ],
     }).compile();
