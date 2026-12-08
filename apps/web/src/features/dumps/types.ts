@@ -22,6 +22,10 @@ export interface EnrichedR2Object {
   dbType: 'postgres' | 'mysql' | null;
   category: BackupCategory;
   timestamp: string;
+  /** The storage connection the dump was found in (dump listings only). */
+  storageConnectionId?: string;
+  storageName?: string;
+  storageColor?: string;
 }
 
 export interface DumpsResponse {

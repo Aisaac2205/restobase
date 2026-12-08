@@ -97,6 +97,7 @@ export function RestoreForm({
     const dto: RestoreDto = {
       sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
       r2Key: selectedR2Dump?.key,
+      storageConnectionId: selectedR2Dump?.storageConnectionId,
       targetConnectionId: resolvedTargetId,
       isDryRun: true,
     };
@@ -112,6 +113,7 @@ export function RestoreForm({
     const dto: RestoreDto = {
       sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
       r2Key: selectedR2Dump?.key,
+      storageConnectionId: selectedR2Dump?.storageConnectionId,
       targetConnectionId: resolvedTargetId,
       isDryRun: false,
     };

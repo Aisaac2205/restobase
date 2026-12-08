@@ -18,6 +18,9 @@ const DB_LABELS: Record<string, string> = {
   mysql: "MySQL",
 };
 
+// The same key can exist in two storage connections: the storage is part of a dump's identity.
+const dumpId = (dump: EnrichedR2Object) => `${dump.storageConnectionId ?? ""}:${dump.key}`;
+
 interface DumpsListProps {
   dumps: EnrichedR2Object[];
   value: EnrichedR2Object | null;
@@ -67,18 +70,23 @@ export function DumpsList({
       className="flex max-h-72 flex-col gap-1 overflow-auto rounded-xl bg-muted/20 p-1"
     >
       {dumps.map((dump) => {
-        const isSelected = value?.key === dump.key;
+        const isSelected = value !== null && dumpId(value) === dumpId(dump);
         const logo = dump.dbType ? DB_LOGOS[dump.dbType] : undefined;
         const dbLabel = dump.dbType
           ? DB_LABELS[dump.dbType] ?? dump.dbType
           : "DB";
         return (
-          <li key={dump.key}>
+          <li key={dumpId(dump)}>
             <button
               type="button"
               role="option"
               aria-selected={isSelected}
-              aria-label={`Volcado ${dbLabel} ${dump.timestamp} (${formatSize(dump.size)})`}
+              aria-label={[
+                `Volcado ${dbLabel} ${dump.timestamp} (${formatSize(dump.size)})`,
+                dump.storageName,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               disabled={disabled}
               onClick={() => onChange(dump)}
               className={cn(
@@ -115,6 +123,18 @@ export function DumpsList({
                   )}
                 >
                   {formatDate(dump.lastModified)}
+                  {dump.storageName && (
+                    <>
+                      {" · "}
+                      <span
+                        aria-hidden
+                        data-testid="dump-storage-swatch"
+                        className="mr-1 inline-block size-2 rounded-full align-middle"
+                        style={{ backgroundColor: dump.storageColor }}
+                      />
+                      {dump.storageName}
+                    </>
+                  )}
                 </span>
               </div>
               <span

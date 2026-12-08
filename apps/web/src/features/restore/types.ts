@@ -64,6 +64,8 @@ export interface Connection {
 export interface RestoreDto {
   sourceBackupId?: string;
   r2Key?: string;
+  /** The storage connection `r2Key` was listed in. */
+  storageConnectionId?: string;
   targetConnectionId: string;
   isDryRun: boolean;
 }
