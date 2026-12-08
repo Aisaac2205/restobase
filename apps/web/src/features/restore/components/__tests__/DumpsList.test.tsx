@@ -17,3 +17,42 @@ describe("DumpsList while fetching", () => {
     expect(screen.getByText("No hay respaldos para esta combinación.")).toBeInTheDocument();
   });
 });
+
+describe("DumpsList storage", () => {
+  const dump = (storageConnectionId: string, storageName: string) => ({
+    key: "orders-pg/daily/2026-11-01.dump",
+    size: 10,
+    lastModified: "2026-11-01T00:00:00Z",
+    etag: "e",
+    connectionId: "pg-1",
+    connectionSlug: "orders-pg",
+    connectionName: "Orders PG",
+    dbType: "postgres" as const,
+    category: "daily" as const,
+    timestamp: "2026-11-01",
+    storageConnectionId,
+    storageName,
+    storageColor: "#8b5cf6",
+  });
+
+  it("names the storage each dump is in, with its colour", () => {
+    render(<DumpsList dumps={[dump("st-s3", "Prod S3")]} value={null} onChange={vi.fn()} />);
+
+    expect(screen.getByText(/Prod S3/)).toBeInTheDocument();
+    expect(screen.getByTestId("dump-storage-swatch")).toHaveStyle({
+      backgroundColor: "#8b5cf6",
+    });
+  });
+
+  it("tells apart the same key in two storages, selecting only the picked one", () => {
+    const inS3 = dump("st-s3", "Prod S3");
+    render(
+      <DumpsList dumps={[dump("st-r2", "R2 (legacy)"), inS3]} value={inS3} onChange={vi.fn()} />,
+    );
+
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveAttribute("aria-selected", "false");
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+  });
+});

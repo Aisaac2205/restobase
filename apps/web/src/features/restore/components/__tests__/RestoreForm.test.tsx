@@ -3,6 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { RestoreForm } from "../RestoreForm";
 
+// The dump picker lists dumps through TanStack Query; these tests hand the form a picked dump.
+vi.mock("../../hooks/useR2Dumps", () => ({
+  useR2Dumps: () => ({ data: [], isLoading: false }),
+}));
+
 function renderForm(backupInfo: React.ComponentProps<typeof RestoreForm>["backupInfo"]) {
   return render(
     <MemoryRouter>
@@ -90,5 +95,71 @@ describe("RestoreForm target validity", () => {
     );
 
     expect(screen.getByRole("button", { name: "Iniciar simulación previa" })).toBeDisabled();
+  });
+});
+
+describe("RestoreForm source storage", () => {
+  it("sends the storage connection the picked dump was listed in", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    Element.prototype.scrollIntoView ??= () => {};
+
+    const onDryRun = vi.fn();
+    render(
+      <MemoryRouter>
+        <RestoreForm
+          selectedR2Dump={{
+            key: "orders-pg/daily/2026-11-01.dump",
+            size: 10,
+            lastModified: "2026-11-01T00:00:00Z",
+            etag: "e",
+            connectionId: "pg-1",
+            connectionSlug: "orders-pg",
+            connectionName: "Orders PG",
+            dbType: "postgres",
+            category: "daily",
+            timestamp: "2026-11-01",
+            storageConnectionId: "st-s3",
+            storageName: "Prod S3",
+            storageColor: "#8b5cf6",
+          }}
+          onDryRun={onDryRun}
+          onRestore={vi.fn()}
+          isLoading={false}
+          connections={[
+            {
+              id: "pg-2",
+              name: "Staging PG",
+              slug: "staging-pg",
+              environment: "dev",
+              dbType: "postgres",
+              host: "localhost",
+              port: 5432,
+              database: "orders",
+              isActive: true,
+            },
+          ]}
+          connectionsLoading={false}
+          sourceConnections={[]}
+        />
+      </MemoryRouter>,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Seleccionar conexión destino" }));
+    await user.click(await screen.findByText("Staging PG"));
+    await user.click(screen.getByRole("button", { name: "Iniciar simulación previa" }));
+
+    expect(onDryRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        r2Key: "orders-pg/daily/2026-11-01.dump",
+        storageConnectionId: "st-s3",
+        targetConnectionId: "pg-2",
+      }),
+    );
   });
 });
