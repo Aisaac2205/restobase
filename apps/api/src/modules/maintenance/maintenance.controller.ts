@@ -103,6 +103,7 @@ export class MaintenanceController {
         manifestsDeleted: result.manifestsDeleted,
         dumpsDeleted: result.dumpsDeleted,
         untrackedKept: result.untrackedKept,
+        unreachableStorages: result.unreachableStorages,
         errors: result.errors.length,
       },
     });

@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import { useReconcilePanel } from "../hooks/useMaintenance";
+import { UnreachableStoragesNote } from "./UnreachableStoragesNote";
 
 interface HealthRowProps {
   label: string;
@@ -129,6 +130,8 @@ export function ReconcilePanel() {
             {t("reconcile.description")}
           </p>
         </div>
+
+        <UnreachableStoragesNote names={data.unreachableStorages} />
 
         {toClean === 0 ? (
           <div className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-4 py-3">
