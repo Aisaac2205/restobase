@@ -25,7 +25,7 @@ import { CreateBackupDto } from './dto/create-backup.dto';
 import { ListHistoryQueryDto } from './dto/list-history-query.dto';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
-import { STORAGE_PROVIDER, StorageProvider } from './storage-provider.interface';
+import { StorageProvider } from './storage-provider.interface';
 import {
   StorageResolutionError,
   StorageResolver,
@@ -105,8 +105,6 @@ export class BackupService implements OnApplicationBootstrap {
   constructor(
     private readonly backupRepository: BackupRepository,
     private readonly backupLeaseRepository: BackupLeaseRepository,
-    @Inject(STORAGE_PROVIDER)
-    private readonly r2Service: StorageProvider,
     private readonly storageResolver: StorageResolver,
     private readonly connectionsService: ConnectionsService,
     private readonly sseService: SseService,
@@ -415,7 +413,8 @@ export class BackupService implements OnApplicationBootstrap {
       }
 
       // The storage the job was pinned to when it was created, never the current default.
-      storage = await this.storageResolver.resolve(job.storageConnectionId);
+      const pinned = await this.storageResolver.resolve(job.storageConnectionId);
+      storage = pinned;
 
       const startedAt = new Date();
       const started = await this.backupRepository.startIfRunnable(
@@ -507,7 +506,7 @@ export class BackupService implements OnApplicationBootstrap {
 
       const backupResult = await strategy.execute(connection, job.fileKey!, metadata, {
         abortSignal: abortController.signal,
-        storage,
+        storage: pinned,
       });
 
       const manifest: DumpManifest = {
@@ -826,9 +825,21 @@ export class BackupService implements OnApplicationBootstrap {
     return dumps.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
   }
 
-  async listDumpsFromR2(): Promise<R2Object[]> {
-    const objects = await this.r2Service.list();
-    return objects.filter((obj) => obj.key.endsWith('.dump'));
+  /** Every dump in every readable storage connection, each tagged with its storage. */
+  async listDumpsFromR2(): Promise<Array<R2Object & { storageConnectionId: string; storageName: string }>> {
+    const storages = await this.storageResolver.resolveActive();
+    const listings = await Promise.all(
+      storages.map(async (storage) =>
+        (await storage.provider.list())
+          .filter((obj) => obj.key.endsWith('.dump'))
+          .map((obj) => ({
+            ...obj,
+            storageConnectionId: storage.storageConnectionId,
+            storageName: storage.name,
+          })),
+      ),
+    );
+    return listings.flat();
   }
 
   async getBackupById(

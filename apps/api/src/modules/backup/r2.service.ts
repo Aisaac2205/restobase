@@ -1,5 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Logger } from '@nestjs/common';
 import {
   S3Client,
   GetObjectCommand,
@@ -13,7 +12,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
 import { R2Object } from './interfaces/r2-object.interface';
 import { StorageProvider } from './storage-provider.interface';
-import { readLegacyR2Config, type S3StorageConfig } from '../storage/legacy-r2-config';
+import type { S3StorageConfig } from '../storage/legacy-r2-config';
 
 export interface R2RequestOptions {
   /** Ends the request when it fires. */
@@ -303,30 +302,5 @@ export class S3StorageProvider implements StorageProvider {
       );
       return undefined;
     }
-  }
-}
-
-/**
- * The provider built from the deprecated `R2_*` variables, still behind
- * `STORAGE_PROVIDER` until every caller resolves its job's storage connection.
- * Production refuses to boot without it; elsewhere it is built unavailable.
- */
-@Injectable()
-export class R2Service extends S3StorageProvider {
-  constructor(configService: ConfigService) {
-    super(R2Service.envConfig(configService), R2Service.name);
-  }
-
-  private static envConfig(configService: ConfigService): S3StorageConfig | null {
-    const config = readLegacyR2Config(configService);
-    if (config) return config;
-    if (configService.get<string>('NODE_ENV', 'development') === 'production') {
-      throw new Error('R2 configuration is incomplete');
-    }
-    new Logger(R2Service.name).warn(
-      'R2 not configured — backup/restore features will be disabled. ' +
-      'Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME.',
-    );
-    return null;
   }
 }

@@ -1,9 +1,6 @@
 import type { Readable } from 'stream';
 import type { R2Object } from './interfaces/r2-object.interface';
 
-/** DI token for the active storage backend, resolved behind the StorageProvider interface. */
-export const STORAGE_PROVIDER = Symbol('STORAGE_PROVIDER');
-
 export interface StorageRequestOptions {
   /** Ends the request when it fires. */
   abortSignal?: AbortSignal;

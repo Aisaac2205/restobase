@@ -8,7 +8,6 @@ import { BackupService } from './backup.service';
 import { isJobStreamClosed } from './backup-stream';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
-import { STORAGE_PROVIDER } from './storage-provider.interface';
 import { StorageResolutionError, StorageResolver } from '../storage/storage-resolver.service';
 import { ConnectionsService } from '../connections/connections.service';
 import { SseService } from '../../shared/sse/sse.service';
@@ -161,7 +160,6 @@ describe('BackupService', () => {
         BackupService,
         { provide: BackupRepository, useValue: mockBackupRepository },
         { provide: BackupLeaseRepository, useValue: mockBackupLeaseRepository },
-        { provide: STORAGE_PROVIDER, useValue: mockR2Service },
         { provide: StorageResolver, useValue: mockStorageResolver },
         { provide: ConnectionsService, useValue: mockConnectionsService },
         { provide: SseService, useValue: mockSseService },
@@ -478,6 +476,23 @@ describe('BackupService', () => {
       const dumps = await service.listStoredDumps('prod-db', BackupCategory.DAILY);
 
       expect(dumps.map((d) => d.storageConnectionId)).toEqual(['st-up']);
+    });
+
+    it('lists every dump of every storage for GET /backups/r2, tagged with its storage', async () => {
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        storage('st-r2', jest.fn().mockResolvedValue([
+          object('prod-db/daily/a.dump', 1),
+          object('prod-db/daily/a.manifest.json', 1),
+        ])),
+        storage('st-s3', jest.fn().mockResolvedValue([object('billing/manual/b.dump', 2)])),
+      ]);
+
+      const dumps = await service.listDumpsFromR2();
+
+      expect(dumps.map((d) => [d.key, d.storageConnectionId])).toEqual([
+        ['prod-db/daily/a.dump', 'st-r2'],
+        ['billing/manual/b.dump', 'st-s3'],
+      ]);
     });
   });
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UnrecoverableError } from 'bullmq';
 import { spawn } from 'child_process';
@@ -9,7 +9,6 @@ import {
   BackupExecutionOptions,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
-import { STORAGE_PROVIDER, StorageProvider } from '../storage-provider.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 import { sanitizeMessage } from '../../../common/sanitization/sanitize-message';
 import { PgToolchain } from './pg-toolchain';
@@ -23,8 +22,6 @@ export class PostgresBackupStrategy implements BackupStrategy {
   private readonly toolchain: PgToolchain;
 
   constructor(
-    @Inject(STORAGE_PROVIDER)
-    private readonly r2Service: StorageProvider,
     @Optional() configService?: ConfigService,
     @Optional() toolchain?: PgToolchain,
   ) {
@@ -37,10 +34,10 @@ export class PostgresBackupStrategy implements BackupStrategy {
   async execute(
     connection: ConnectionEntity,
     fileKey: string,
-    metadata?: Record<string, string>,
-    options?: BackupExecutionOptions,
+    metadata: Record<string, string> | undefined,
+    options: BackupExecutionOptions,
   ): Promise<BackupExecutionResult> {
-    if (options?.abortSignal?.aborted) {
+    if (options.abortSignal?.aborted) {
       throw new Error('Operación cancelada por el usuario');
     }
 
@@ -80,8 +77,8 @@ export class PostgresBackupStrategy implements BackupStrategy {
     pgDumpBinary: string,
     connection: ConnectionEntity,
     fileKey: string,
-    metadata?: Record<string, string>,
-    options?: BackupExecutionOptions,
+    metadata: Record<string, string> | undefined,
+    options: BackupExecutionOptions,
   ): Promise<BackupExecutionResult> {
     return new Promise((resolve, reject) => {
       let stderrBuffer = '';
@@ -109,7 +106,7 @@ export class PostgresBackupStrategy implements BackupStrategy {
         env: { ...process.env, PGPASSWORD: connection.password },
       });
 
-      if (options?.abortSignal) {
+      if (options.abortSignal) {
         if (options.abortSignal.aborted) {
           pgDump.kill();
           settle(reject, new Error('Operación cancelada por el usuario'));
@@ -152,9 +149,9 @@ export class PostgresBackupStrategy implements BackupStrategy {
 
       pgDump.stdout.pipe(counter);
 
-      uploadPromise = (options?.storage ?? this.r2Service).upload(fileKey, counter, {
+      uploadPromise = options.storage.upload(fileKey, counter, {
         metadata,
-        abortSignal: options?.abortSignal,
+        abortSignal: options.abortSignal,
       });
 
       pgDump.on('close', (code: number | null) => {
