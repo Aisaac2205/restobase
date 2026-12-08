@@ -61,6 +61,7 @@ describe('BackupService', () => {
   let mockConnectionsService: {
     findById: jest.Mock;
     findByIds: jest.Mock;
+    findBySlug: jest.Mock;
   };
   let mockSseService: {
     register: jest.Mock;
@@ -78,6 +79,7 @@ describe('BackupService', () => {
   let mockStorageResolver: {
     resolve: jest.Mock;
     resolveDefault: jest.Mock;
+    resolveActive: jest.Mock;
   };
 
   const mockUser = {
@@ -123,6 +125,7 @@ describe('BackupService', () => {
     mockConnectionsService = {
       findById: jest.fn().mockResolvedValue(mockConnection),
       findByIds: jest.fn().mockResolvedValue(new Map()),
+      findBySlug: jest.fn().mockResolvedValue(mockConnection),
     };
     mockSseService = {
       register: jest.fn(),
@@ -147,6 +150,7 @@ describe('BackupService', () => {
       resolveDefault: jest
         .fn()
         .mockResolvedValue({ storageConnectionId: 'st-default', provider: mockR2Service }),
+      resolveActive: jest.fn().mockResolvedValue([]),
     };
 
     const strategiesMap = new Map();
@@ -428,6 +432,52 @@ describe('BackupService', () => {
       expect(mockStorageResolver.resolve).toHaveBeenCalledWith('st-old');
       expect(pinned.getSignedUrl).toHaveBeenCalledWith('prod-db/manual/pinned.dump', 900);
       expect(result.url).toBe('https://signed.example/dump');
+    });
+  });
+
+  describe('listStoredDumps', () => {
+    const object = (key: string, day: number) => ({
+      key,
+      size: 10,
+      lastModified: new Date(`2026-11-0${day}T00:00:00Z`),
+      etag: 'e',
+    });
+    const storage = (id: string, list: jest.Mock) => ({
+      storageConnectionId: id,
+      name: `Storage ${id}`,
+      color: '#84cc16',
+      provider: { list },
+    });
+
+    it('lists every storage, tags each dump with its storage and sorts them newest first', async () => {
+      const r2List = jest.fn().mockResolvedValue([
+        object('prod-db/daily/old.dump', 1),
+        object('prod-db/daily/old.manifest.json', 1),
+      ]);
+      const s3List = jest.fn().mockResolvedValue([object('prod-db/daily/new.dump', 2)]);
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        storage('st-r2', r2List),
+        storage('st-s3', s3List),
+      ]);
+
+      const dumps = await service.listStoredDumps('prod-db', BackupCategory.DAILY);
+
+      expect(r2List).toHaveBeenCalledWith('prod-db/daily/');
+      expect(dumps.map((d) => [d.key, d.storageConnectionId, d.storageName])).toEqual([
+        ['prod-db/daily/new.dump', 'st-s3', 'Storage st-s3'],
+        ['prod-db/daily/old.dump', 'st-r2', 'Storage st-r2'],
+      ]);
+    });
+
+    it('leaves out a storage that cannot be listed instead of failing the whole listing', async () => {
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        storage('st-down', jest.fn().mockRejectedValue(new Error('ECONNREFUSED'))),
+        storage('st-up', jest.fn().mockResolvedValue([object('prod-db/daily/a.dump', 1)])),
+      ]);
+
+      const dumps = await service.listStoredDumps('prod-db', BackupCategory.DAILY);
+
+      expect(dumps.map((d) => d.storageConnectionId)).toEqual(['st-up']);
     });
   });
 

@@ -1,9 +1,9 @@
 import { EventEmitter } from 'events';
-import { UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { BackupService } from '../backup/backup.service';
-import { STORAGE_PROVIDER } from '../backup/storage-provider.interface';
+import { StorageResolutionError, StorageResolver } from '../storage/storage-resolver.service';
 import {
   RestoreIncompatibleError,
   RestoreStrategy,
@@ -76,6 +76,7 @@ describe('RestoreService request-time compatibility', () => {
         return manifest;
       }),
     };
+    const storageResolver = { resolve: jest.fn().mockResolvedValue(r2Service) };
     const connectionsService = {
       findById: jest.fn().mockResolvedValue(target),
       findBySlug: jest.fn().mockRejectedValue(new Error('gone')),
@@ -88,7 +89,7 @@ describe('RestoreService request-time compatibility', () => {
         { provide: RestoreLeaseRepository, useValue: { release: jest.fn() } },
         { provide: RestoreExecutionOwnershipService, useValue: {} },
         { provide: RestoreStagingService, useValue: {} },
-        { provide: STORAGE_PROVIDER, useValue: r2Service },
+        { provide: StorageResolver, useValue: storageResolver },
         {
           provide: BackupService,
           useValue: {
@@ -97,6 +98,7 @@ describe('RestoreService request-time compatibility', () => {
               dbType: DbTypeEnum.POSTGRES,
               status: JobStatus.COMPLETED,
               fileKey,
+              storageConnectionId: 'st-backup',
             }),
           },
         },
@@ -119,6 +121,8 @@ describe('RestoreService request-time compatibility', () => {
       restoreRepository,
       queue,
       r2Service,
+      storageResolver,
+      connectionsService,
       target,
     };
   }
@@ -215,6 +219,50 @@ describe('RestoreService request-time compatibility', () => {
 
     await expect(service.createRestore(request(false), testUser)).resolves.toMatchObject({
       jobId: 'admitted-job-1',
+    });
+  });
+
+  describe('the storage a restore reads from', () => {
+    const noCheck: RestoreStrategy = { execute: jest.fn() };
+    const byKey = (storageConnectionId?: string) => ({
+      targetConnectionId,
+      r2Key: fileKey,
+      storageConnectionId,
+      isDryRun: false,
+    });
+
+    it("reads a backup from the backup's own storage, whatever the request names", async () => {
+      const { service, storageResolver } = await build(noCheck);
+
+      await service.createRestore({ ...request(false), storageConnectionId: 'st-other' }, testUser);
+
+      expect(storageResolver.resolve).toHaveBeenCalledWith('st-backup');
+    });
+
+    it('reads a dump key from the storage it was listed in, or through R2_* when none is named', async () => {
+      const { service, storageResolver, connectionsService } = await build(noCheck);
+      connectionsService.findBySlug.mockResolvedValue({ dbType: DbTypeEnum.POSTGRES });
+
+      await service.createRestore(byKey('st-listed'), testUser);
+      expect(storageResolver.resolve).toHaveBeenLastCalledWith('st-listed');
+
+      await service.createRestore(byKey(), testUser);
+      expect(storageResolver.resolve).toHaveBeenLastCalledWith(null);
+    });
+
+    it('refuses with 400 and the reason when the storage cannot be resolved, before any job exists', async () => {
+      const { service, storageResolver, restoreRepository } = await build(noCheck);
+      storageResolver.resolve.mockRejectedValue(
+        new StorageResolutionError('La conexión de almacenamiento "x" no existe.'),
+      );
+
+      const error = await service.createRestore(request(false), testUser).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).message).toBe(
+        'La conexión de almacenamiento "x" no existe.',
+      );
+      expect(restoreRepository.tryCreateWithLease).not.toHaveBeenCalled();
     });
   });
 });

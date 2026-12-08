@@ -21,6 +21,12 @@ export interface ResolvedStorage {
   provider: StorageProvider;
 }
 
+/** A readable connection with what the UI needs to tell it apart. */
+export interface ListedStorage extends ResolvedStorage {
+  name: string;
+  color: string;
+}
+
 interface CacheEntry {
   /** The row's `updatedAt` when the provider was built; a newer one rebuilds it. */
   version: number;
@@ -69,6 +75,22 @@ export class StorageResolver {
       throw new StorageResolutionError('No hay almacenamiento predeterminado configurado.');
     }
     return { storageConnectionId: connection.id, provider: this.providerFor(connection) };
+  }
+
+  /**
+   * Every active connection that can be read today, for listings that span all
+   * of them. Local connections are left out until their driver exists.
+   */
+  async resolveActive(): Promise<ListedStorage[]> {
+    const connections = await this.repository.findActiveForResolution();
+    return connections
+      .filter((connection) => connection.storageType !== StorageType.LOCAL)
+      .map((connection) => ({
+        storageConnectionId: connection.id,
+        name: connection.name,
+        color: connection.color,
+        provider: this.providerFor(connection),
+      }));
   }
 
   private providerFor(connection: StorageConnectionEntity): StorageProvider {

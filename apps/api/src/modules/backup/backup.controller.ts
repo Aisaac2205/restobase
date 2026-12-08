@@ -64,7 +64,7 @@ export class BackupController {
 
   @Get('r2/enriched')
   listEnrichedDumps(@Query() query: ListEnrichedDumpsQueryDto) {
-    return this.service.listEnrichedDumps(query.connectionSlug, query.category);
+    return this.service.listStoredDumps(query.connectionSlug, query.category);
   }
 
   @Get('r2')

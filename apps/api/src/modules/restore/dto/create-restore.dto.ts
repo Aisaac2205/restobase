@@ -2,6 +2,7 @@ import {
   IsUUID,
   IsBoolean,
   IsNotEmpty,
+  IsOptional,
   IsString,
   ValidateIf,
 } from 'class-validator';
@@ -26,4 +27,11 @@ export class CreateRestoreDto {
   @IsNotEmpty()
   @ValidateIf((o) => !o.sourceBackupId)
   r2Key?: string;
+
+  // The storage connection `r2Key` was listed in. Without it the key is read
+  // through the R2_* configuration. Ignored for `sourceBackupId`: a backup
+  // carries its own storage connection.
+  @IsOptional()
+  @IsUUID()
+  storageConnectionId?: string;
 }
