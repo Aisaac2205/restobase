@@ -31,6 +31,19 @@ export class StorageRepository {
     return this.repository.findOne({ where: { id, isActive: true } });
   }
 
+  /**
+   * Full row with secrets, soft-deleted included: a retired connection still
+   * holds the dumps written to it. For the resolver only, never a response.
+   */
+  findForResolution(id: string): Promise<StorageConnectionEntity | null> {
+    return this.repository.findOne({ where: { id } });
+  }
+
+  /** Full row with secrets of the active default connection, if any. */
+  findDefaultForResolution(): Promise<StorageConnectionEntity | null> {
+    return this.repository.findOne({ where: { isDefault: true, isActive: true } });
+  }
+
   findByIdSafe(id: string): Promise<StorageConnectionEntity | null> {
     return this.repository.findOne({
       where: { id, isActive: true },

@@ -13,6 +13,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
 import { R2Object } from './interfaces/r2-object.interface';
 import { StorageProvider } from './storage-provider.interface';
+import { readLegacyR2Config, type S3StorageConfig } from '../storage/legacy-r2-config';
 
 export interface R2RequestOptions {
   /** Ends the request when it fires. */
@@ -22,29 +23,20 @@ export interface R2RequestOptions {
 /** S3 DeleteObjects accepts at most 1000 keys per request. */
 const R2_DELETE_BATCH_SIZE = 1000;
 
-@Injectable()
-export class R2Service implements StorageProvider {
+/**
+ * An S3-compatible bucket: Cloudflare R2, Amazon S3 or a self-hosted store.
+ * They differ only in endpoint, region and path-style addressing, all of which
+ * come from the config. A null config builds an unavailable provider.
+ */
+export class S3StorageProvider implements StorageProvider {
   private readonly client: S3Client;
   private readonly bucket: string;
-  private readonly logger = new Logger(R2Service.name);
+  private readonly logger: Logger;
 
-  constructor(private readonly configService: ConfigService) {
-    const endpoint = this.configService.get<string>('r2.endpoint');
-    const accessKey = this.configService.get<string>('r2.accessKey');
-    const secretKey = this.configService.get<string>('r2.secretKey');
-    const bucket = this.configService.get<string>('r2.bucket');
+  constructor(config: S3StorageConfig | null, loggerContext = 'S3StorageProvider') {
+    this.logger = new Logger(loggerContext);
 
-    const isConfigured = !!(endpoint && accessKey && secretKey && bucket);
-
-    if (!isConfigured) {
-      const nodeEnv = this.configService.get<string>('NODE_ENV', 'development');
-      if (nodeEnv === 'production') {
-        throw new Error('R2 configuration is incomplete');
-      }
-      this.logger.warn(
-        'R2 not configured — backup/restore features will be disabled. ' +
-        'Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME.',
-      );
+    if (!config) {
       this.bucket = '';
       this.client = new S3Client({
         region: 'auto',
@@ -54,16 +46,16 @@ export class R2Service implements StorageProvider {
       return;
     }
 
-    this.bucket = bucket;
+    this.bucket = config.bucket;
 
     this.client = new S3Client({
-      region: 'auto',
-      endpoint,
-      // Only true when R2_ENDPOINT overrides the derived Cloudflare endpoint.
-      forcePathStyle: this.configService.get<boolean>('r2.forcePathStyle', false),
+      region: config.region || 'auto',
+      endpoint: config.endpoint,
+      // Stores other than R2 and AWS (e.g. Garage, SeaweedFS) want the bucket in the path.
+      forcePathStyle: config.forcePathStyle,
       credentials: {
-        accessKeyId: accessKey,
-        secretAccessKey: secretKey,
+        accessKeyId: config.accessKey,
+        secretAccessKey: config.secretKey,
       },
     });
   }
@@ -311,5 +303,30 @@ export class R2Service implements StorageProvider {
       );
       return undefined;
     }
+  }
+}
+
+/**
+ * The provider built from the deprecated `R2_*` variables, still behind
+ * `STORAGE_PROVIDER` until every caller resolves its job's storage connection.
+ * Production refuses to boot without it; elsewhere it is built unavailable.
+ */
+@Injectable()
+export class R2Service extends S3StorageProvider {
+  constructor(configService: ConfigService) {
+    super(R2Service.envConfig(configService), R2Service.name);
+  }
+
+  private static envConfig(configService: ConfigService): S3StorageConfig | null {
+    const config = readLegacyR2Config(configService);
+    if (config) return config;
+    if (configService.get<string>('NODE_ENV', 'development') === 'production') {
+      throw new Error('R2 configuration is incomplete');
+    }
+    new Logger(R2Service.name).warn(
+      'R2 not configured — backup/restore features will be disabled. ' +
+      'Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME.',
+    );
+    return null;
   }
 }
