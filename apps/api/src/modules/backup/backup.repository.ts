@@ -14,6 +14,7 @@ import {
 import {
   BackupJobEntity,
   StorageKeyVersion,
+  StorageReplica,
 } from '../../database/entities/backup-job.entity';
 import { JobStatus } from '../../database/enums/job-status.enum';
 import { Environment } from '../../database/enums/environment.enum';
@@ -414,11 +415,18 @@ export class BackupRepository {
     id: string,
     connectionId: string,
     leaseToken: string,
-    data: { fileSizeMb: number; sha256: string; bytes: number; completedAt: Date },
+    data: {
+      fileSizeMb: number;
+      sha256: string;
+      bytes: number;
+      completedAt: Date;
+      storageReplicas?: StorageReplica[];
+    },
   ): Promise<boolean> {
     const result = await this.dataSource.query<BackupJobMutationResult>(
       `UPDATE backup_jobs
-       SET status = $2, "fileSizeMb" = $3, "sha256" = $4, "bytes" = $5, "completedAt" = $6
+       SET status = $2, "fileSizeMb" = $3, "sha256" = $4, "bytes" = $5, "completedAt" = $6,
+           "storageReplicas" = $10::jsonb
        WHERE id = $1::uuid
          AND status = ANY($7::backup_jobs_status_enum[])
          AND EXISTS (
@@ -438,6 +446,7 @@ export class BackupRepository {
         [JobStatus.PENDING, JobStatus.RUNNING],
         connectionId,
         leaseToken,
+        data.storageReplicas ? JSON.stringify(data.storageReplicas) : null,
       ],
     );
 

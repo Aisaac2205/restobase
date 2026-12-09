@@ -38,8 +38,8 @@ describe('LocalStorageProvider', () => {
 
     const results = await new LocalStorageProvider([blocked, rootB]).upload('shop/x.dump', streamOf('data'));
 
-    expect(results[0]).toMatchObject({ index: 0, success: false, error: expect.any(String) });
-    expect(results[1]).toMatchObject({ index: 1, success: true });
+    expect(results[0]).toMatchObject({ index: 0, path: blocked, success: false, error: expect.any(String) });
+    expect(results[1]).toMatchObject({ index: 1, path: rootB, success: true });
     expect(await readFile(join(rootB, 'shop', 'x.dump'), 'utf8')).toBe('data');
     await expect(
       new LocalStorageProvider([blocked]).upload('shop/y.dump', streamOf('data')),

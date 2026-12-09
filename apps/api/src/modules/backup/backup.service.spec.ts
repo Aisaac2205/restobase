@@ -592,6 +592,70 @@ describe('BackupService', () => {
     });
   });
 
+  describe('storage replicas', () => {
+    const replicaJob: Partial<BackupJobEntity> = {
+      id: 'job-123',
+      connectionId: 'conn-1',
+      status: JobStatus.PENDING,
+      fileKey: 'prod-db/manual/test.dump',
+      category: BackupCategory.MANUAL,
+      triggeredBy: 'user-1',
+    };
+    let notifyBackupDegraded: jest.Mock;
+
+    beforeEach(() => {
+      notifyBackupDegraded = jest.fn().mockResolvedValue(undefined);
+      Object.assign(service, { notificationsService: { notifyBackupDegraded } });
+      mockBackupRepository.findById.mockResolvedValue(replicaJob);
+    });
+
+    const runWithReplicas = (replicas: { index: number; path: string; success: boolean; error?: string }[]) => {
+      mockStrategy.execute.mockResolvedValue({ fileSizeMb: 1, sha256: 'abc', bytes: 1024, replicas });
+      return service.executeQueuedBackup('job-123');
+    };
+
+    it('completes, records the copies and warns by path when one is missing', async () => {
+      const replicas = [
+        { index: 0, path: '/mnt/a', success: true },
+        { index: 1, path: '/mnt/b', success: false, error: 'ENOSPC' },
+      ];
+
+      const outcome = await runWithReplicas(replicas);
+
+      expect(outcome.kind).toBe('finished');
+      expect(mockBackupRepository.completeIfLeaseHeld).toHaveBeenCalledWith(
+        'job-123',
+        'conn-1',
+        expect.any(String),
+        expect.objectContaining({ storageReplicas: replicas }),
+      );
+      expect(notifyBackupDegraded).toHaveBeenCalledWith(
+        expect.objectContaining({
+          jobId: 'job-123',
+          failedReplicas: [{ path: '/mnt/b', error: 'ENOSPC' }],
+          savedReplicas: 1,
+          totalReplicas: 2,
+        }),
+      );
+      expect(mockSseService.emit).toHaveBeenCalledWith(
+        'job-123',
+        expect.objectContaining({
+          type: 'log',
+          payload: expect.objectContaining({ message: expect.stringContaining('/mnt/b') }),
+        }),
+      );
+    });
+
+    it('does not warn when every copy received the dump', async () => {
+      await runWithReplicas([
+        { index: 0, path: '/mnt/a', success: true },
+        { index: 1, path: '/mnt/b', success: true },
+      ]);
+
+      expect(notifyBackupDegraded).not.toHaveBeenCalled();
+    });
+  });
+
   it('executeQueuedBackup uploads manifest v2 and updates DB with sha256 and bytes upon completion', async () => {
     const mockJob: Partial<BackupJobEntity> = {
       id: 'job-123',

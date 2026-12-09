@@ -16,6 +16,15 @@ export const STORAGE_KEY_VERSION = {
 export type StorageKeyVersion =
   (typeof STORAGE_KEY_VERSION)[keyof typeof STORAGE_KEY_VERSION];
 
+/** One copy of a dump on a storage that keeps several (a local path). */
+export interface StorageReplica {
+  /** Position of the path in the storage connection's list. */
+  index: number;
+  path: string;
+  success: boolean;
+  error?: string;
+}
+
 @Entity('backup_jobs')
 export class BackupJobEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -46,6 +55,13 @@ export class BackupJobEntity {
    */
   @Column({ type: 'uuid', nullable: true })
   storageConnectionId!: string | null;
+
+  /**
+   * Where the dump landed, one entry per copy, for a storage that keeps several
+   * (Local, 1–3 paths). Null for single-copy storages (R2, S3) and older jobs.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  storageReplicas!: StorageReplica[] | null;
 
   @Column({ type: 'enum', enum: BackupCategory, nullable: true })
   category!: BackupCategory | null;

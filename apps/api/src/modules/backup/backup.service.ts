@@ -25,7 +25,7 @@ import { CreateBackupDto } from './dto/create-backup.dto';
 import { ListHistoryQueryDto } from './dto/list-history-query.dto';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
-import { StorageProvider } from './storage-provider.interface';
+import { StorageProvider, StorageReplicaResult } from './storage-provider.interface';
 import {
   StorageResolutionError,
   StorageResolver,
@@ -550,6 +550,7 @@ export class BackupService implements OnApplicationBootstrap {
           sha256: backupResult.sha256,
           bytes: backupResult.bytes,
           completedAt,
+          storageReplicas: backupResult.replicas,
         },
       );
 
@@ -560,6 +561,8 @@ export class BackupService implements OnApplicationBootstrap {
         const current = await this.backupRepository.findById(job.id);
         return { kind: 'skipped', status: current?.status ?? JobStatus.RUNNING };
       }
+
+      this.warnOnMissingReplicas(job, connection, backupResult.replicas, completedAt);
 
       this.sseService.emit(job.id, {
         type: 'log',
@@ -722,6 +725,39 @@ export class BackupService implements OnApplicationBootstrap {
       return false;
     }
     return options.attempt < options.maxAttempts;
+  }
+
+  /**
+   * A backup that reached at least one copy is COMPLETED; the copies that missed
+   * it are a warning: logged on the job's stream and notified by path.
+   */
+  private warnOnMissingReplicas(
+    job: BackupJobEntity,
+    connection: ConnectionEntity,
+    replicas: StorageReplicaResult[] | undefined,
+    occurredAt: Date,
+  ): void {
+    const failed = (replicas ?? []).filter((replica) => !replica.success);
+    if (!replicas || failed.length === 0) return;
+
+    const paths = failed.map((replica) => replica.path).join(', ');
+    this.logger.warn(`Backup job ${job.id} is missing copies in: ${paths}`);
+    this.sseService.emit(job.id, {
+      type: 'log',
+      payload: {
+        message: `Advertencia: el respaldo se guardó en ${replicas.length - failed.length} de ${replicas.length} rutas. No llegó a: ${paths}.`,
+        timestamp: occurredAt,
+      },
+    });
+    void this.notificationsService?.notifyBackupDegraded({
+      jobId: job.id,
+      connectionName: connection.name,
+      environment: connection.environment,
+      category: job.category ?? BackupCategory.MANUAL,
+      failedReplicas: failed.map(({ path, error }) => ({ path, error })),
+      savedReplicas: replicas.length - failed.length,
+      totalReplicas: replicas.length,
+    });
   }
 
   async listBackups(): Promise<BackupJobEntity[]> {

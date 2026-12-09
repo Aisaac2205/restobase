@@ -1,4 +1,5 @@
 import {
+  buildBackupDegradedTemplate,
   buildBackupFailedTemplate,
   buildHighSeverityAuditTemplate,
   buildRestoreCompletedTemplate,
@@ -8,6 +9,27 @@ import {
 } from './notification-templates';
 
 describe('notification templates', () => {
+  it('names every path that missed a backup copy', () => {
+    const email = buildBackupDegradedTemplate({
+      jobId: 'job-1',
+      connectionName: 'Main DB',
+      environment: 'prod',
+      category: 'daily',
+      failedReplicas: [
+        { path: '/mnt/nas', error: 'EACCES' },
+        { path: '/mnt/usb' },
+      ],
+      savedReplicas: 1,
+      totalReplicas: 3,
+    });
+
+    expect(email.subject).toBe('Restobase — Backup missing copies: Main DB');
+    expect(email.text).toContain('Backup saved to 1 of 3 paths for Main DB');
+    expect(email.text).toContain('Failed path: /mnt/nas (EACCES)');
+    expect(email.text).toContain('Failed path: /mnt/usb');
+    expect(email.html).toContain('/mnt/nas');
+  });
+
   it('renders clean light/dark adaptive HTML without hardcoded domains', () => {
     const email = buildTestEmailTemplate({
       triggeredBy: 'Alex <alex@example.org>',

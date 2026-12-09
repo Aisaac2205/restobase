@@ -1,5 +1,6 @@
 import type { Readable } from 'stream';
 import type { R2Object } from './interfaces/r2-object.interface';
+import type { StorageReplica } from '../../database/entities/backup-job.entity';
 
 export interface StorageRequestOptions {
   /** Ends the request when it fires. */
@@ -21,11 +22,7 @@ export interface StorageHealth {
 }
 
 /** Where one upload landed, for a storage that keeps several copies: one entry per copy. */
-export interface StorageReplicaResult {
-  index: number;
-  success: boolean;
-  error?: string;
-}
+export type StorageReplicaResult = StorageReplica;
 
 export interface StorageDeleteManyResult {
   deleted: string[];
