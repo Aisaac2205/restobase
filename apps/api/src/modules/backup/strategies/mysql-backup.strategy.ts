@@ -8,6 +8,7 @@ import {
   BackupExecutionOptions,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
+import type { StorageProvider } from '../storage-provider.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 
 const DEFAULT_BACKUP_TIMEOUT_MS = 1_800_000;
@@ -34,7 +35,7 @@ export class MySQLBackupStrategy implements BackupStrategy {
     return new Promise((resolve, reject) => {
       let stderrBuffer = '';
       let settled = false;
-      let uploadPromise: Promise<unknown> | null = null;
+      let uploadPromise: ReturnType<StorageProvider['upload']> | null = null;
 
       const settle = (fn: typeof resolve | typeof reject, value: unknown) => {
         if (settled) return;
@@ -120,11 +121,12 @@ export class MySQLBackupStrategy implements BackupStrategy {
 
         const sha256 = hash.digest('hex');
         uploadPromise!
-          .then(() =>
+          .then((replicas) =>
             settle(resolve, {
               fileSizeMb: totalBytes / (1024 * 1024),
               sha256,
               bytes: totalBytes,
+              replicas: replicas || undefined,
             }),
           )
           .catch((err: Error) => settle(reject, new Error(`R2 upload failed: ${err.message}`)));

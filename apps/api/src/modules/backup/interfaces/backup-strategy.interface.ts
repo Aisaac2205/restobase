@@ -1,5 +1,5 @@
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
-import type { StorageProvider } from '../storage-provider.interface';
+import type { StorageProvider, StorageReplicaResult } from '../storage-provider.interface';
 
 export interface BackupExecutionOptions {
   abortSignal?: AbortSignal;
@@ -11,6 +11,8 @@ export interface BackupExecutionResult {
   fileSizeMb: number;
   sha256: string;
   bytes: number;
+  /** Where the dump landed, when the storage keeps several copies. */
+  replicas?: StorageReplicaResult[];
 }
 
 export interface BackupStrategy {

@@ -9,6 +9,7 @@ import {
   BackupExecutionOptions,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
+import type { StorageProvider } from '../storage-provider.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 import { sanitizeMessage } from '../../../common/sanitization/sanitize-message';
 import { PgToolchain } from './pg-toolchain';
@@ -83,7 +84,7 @@ export class PostgresBackupStrategy implements BackupStrategy {
     return new Promise((resolve, reject) => {
       let stderrBuffer = '';
       let settled = false;
-      let uploadPromise: Promise<unknown> | null = null;
+      let uploadPromise: ReturnType<StorageProvider['upload']> | null = null;
 
       const settle = (fn: typeof resolve | typeof reject, value: unknown) => {
         if (settled) return;
@@ -164,11 +165,12 @@ export class PostgresBackupStrategy implements BackupStrategy {
 
         const sha256 = hash.digest('hex');
         uploadPromise!
-          .then(() =>
+          .then((replicas) =>
             settle(resolve, {
               fileSizeMb: totalBytes / (1024 * 1024),
               sha256,
               bytes: totalBytes,
+              replicas: replicas || undefined,
             }),
           )
           .catch((err: Error) => settle(reject, new Error(`R2 upload failed: ${err.message}`)));

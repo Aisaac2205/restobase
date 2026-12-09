@@ -96,9 +96,9 @@ export class LocalStorageProvider implements StorageProvider {
       throw error;
     }
 
-    const results = targets.map(({ index, error }) => ({ index, success: !error, error }));
+    const results = targets.map(({ index, path, error }) => ({ index, path, success: !error, error }));
     const failures = results.filter((r) => !r.success);
-    const reasons = failures.map((f) => `path ${f.index + 1}: ${f.error}`).join('; ');
+    const reasons = failures.map((f) => `${f.path}: ${f.error}`).join('; ');
     if (failures.length === results.length) throw new Error(`No local path accepted ${key}: ${reasons}`);
     if (failures.length > 0) this.logger.warn(`Some local paths did not receive ${key}: ${reasons}`);
     return results;
@@ -222,7 +222,7 @@ export class LocalStorageProvider implements StorageProvider {
   private async openTarget(root: string, index: number, key: string): Promise<UploadTarget> {
     const finalPath = this.pathFor(root, key);
     const tmpPath = `${finalPath}.${randomUUID()}${TMP_SUFFIX}`;
-    const target: UploadTarget = { index, finalPath, tmpPath };
+    const target: UploadTarget = { index, path: root, finalPath, tmpPath };
     try {
       await mkdir(dirname(finalPath), { recursive: true });
       target.handle = await open(target.tmpPath, 'wx');
