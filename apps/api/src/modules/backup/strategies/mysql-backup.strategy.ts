@@ -34,7 +34,7 @@ export class MySQLBackupStrategy implements BackupStrategy {
     return new Promise((resolve, reject) => {
       let stderrBuffer = '';
       let settled = false;
-      let uploadPromise: Promise<void> | null = null;
+      let uploadPromise: Promise<unknown> | null = null;
 
       const settle = (fn: typeof resolve | typeof reject, value: unknown) => {
         if (settled) return;

@@ -20,6 +20,13 @@ export interface StorageHealth {
   error?: string;
 }
 
+/** Where one upload landed, for a storage that keeps several copies: one entry per copy. */
+export interface StorageReplicaResult {
+  index: number;
+  success: boolean;
+  error?: string;
+}
+
 export interface StorageDeleteManyResult {
   deleted: string[];
   errors: { key: string; message: string }[];
@@ -33,7 +40,12 @@ export interface StorageDeleteManyResult {
 export interface StorageProvider {
   isAvailable(): boolean;
   checkHealth(): Promise<StorageHealth>;
-  upload(key: string, stream: Readable, options?: StorageUploadOptions): Promise<void>;
+  /** A storage with several copies resolves with where the upload landed; a single-copy one with nothing. */
+  upload(
+    key: string,
+    stream: Readable,
+    options?: StorageUploadOptions,
+  ): Promise<StorageReplicaResult[] | void>;
   download(key: string, options?: StorageRequestOptions): Promise<Readable>;
   downloadJson<T>(key: string, options?: StorageRequestOptions): Promise<T>;
   list(prefix?: string): Promise<R2Object[]>;
