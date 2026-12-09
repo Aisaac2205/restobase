@@ -131,7 +131,7 @@ describe('PostgresBackupStrategy', () => {
       { index: 0, path: '/mnt/a', success: true },
       { index: 1, path: '/mnt/b', success: false, error: 'ENOSPC' },
     ];
-    mockR2Service.upload.mockResolvedValueOnce(replicas);
+    (mockR2Service.upload as jest.Mock).mockResolvedValueOnce(replicas);
     const strategy = buildStrategy();
     const mockProc = mockProcess();
     spawn.mockReturnValueOnce(mockProc);
