@@ -9,6 +9,7 @@ import type {
   StorageDeleteManyResult,
   StorageHealth,
   StorageProvider,
+  StorageReplicaResult,
   StorageRequestOptions,
   StorageUploadOptions,
 } from '../backup/storage-provider.interface';
@@ -17,15 +18,8 @@ const TMP_SUFFIX = '.tmp';
 const PROBE_PREFIX = '.restobase-probe-';
 const HEALTH_TTL_MS = 30_000;
 
-/** Where one upload landed: one entry per configured path, in path order. */
-export interface LocalReplicaResult {
-  index: number;
-  success: boolean;
-  error?: string;
-}
-
 /** One path's share of an upload: written to `tmpPath`, renamed to `finalPath` when complete. */
-interface UploadTarget extends Omit<LocalReplicaResult, 'success'> {
+interface UploadTarget extends Omit<StorageReplicaResult, 'success'> {
   finalPath: string;
   tmpPath: string;
   handle?: FileHandle;
@@ -85,7 +79,7 @@ export class LocalStorageProvider implements StorageProvider {
   }
 
   /** Resolves with one result per path; rejects only when no path got the whole dump. */
-  async upload(key: string, stream: Readable, options?: StorageUploadOptions): Promise<LocalReplicaResult[]> {
+  async upload(key: string, stream: Readable, options?: StorageUploadOptions): Promise<StorageReplicaResult[]> {
     const targets = await Promise.all(this.roots.map((root, i) => this.openTarget(root, i, key)));
     const live = () => targets.filter((t) => !t.error);
     if (options?.abortSignal) addAbortSignal(options.abortSignal, stream);
