@@ -11,7 +11,10 @@ test.describe('stack health', () => {
     const { data } = await response.json();
     expect(data.status).toBe('ok');
     expect(data.info.database.status).toBe('up');
-    expect(data.info.r2.status).toBe('up');
+    // The default storage connection: in this stack, the `R2 (legacy)` one the
+    // API seeds at boot from the MinIO-backed R2_* variables.
+    expect(data.info.storage.status).toBe('up');
+    expect(data.info.storage.name).toBe('R2 (legacy)');
   });
 
   // Defect D4 was resolved by keeping health internal. /health answers without
@@ -33,6 +36,6 @@ test.describe('stack health', () => {
   }) => {
     const response = await anonymous.get(`${BASE_URL}/health`);
 
-    expect(await response.text()).not.toMatch(/"database"|"r2"/);
+    expect(await response.text()).not.toMatch(/"(database|storage)"\s*:\s*\{/);
   });
 });
