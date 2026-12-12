@@ -8,6 +8,7 @@ import { StorageRepository } from './storage.repository';
 import { readLegacyR2Config } from './legacy-r2-config';
 import { LocalStorageProvider } from './local-storage.provider';
 import { StorageResolutionError } from './storage-resolution.error';
+import { signDownloadToken } from './download-token';
 
 export { StorageResolutionError };
 
@@ -30,6 +31,24 @@ interface CacheEntry {
 }
 
 const LEGACY_KEY = 'legacy:r2-env';
+
+/**
+ * A local dump's download link, relative to the API root (the web resolves it
+ * against its API base URL). The token alone authorizes it: one key of one
+ * connection, until it expires.
+ */
+export function localDownloadPath(
+  storageConnectionId: string,
+  key: string,
+  expiresInSeconds: number,
+): string {
+  const token = signDownloadToken({
+    storageConnectionId,
+    key,
+    expiresAt: Date.now() + expiresInSeconds * 1000,
+  });
+  return `downloads/dump?token=${encodeURIComponent(token)}`;
+}
 
 /**
  * Turns a storage connection into the provider that reads and writes its dumps.
@@ -105,6 +124,7 @@ export class StorageResolver {
         return new LocalStorageProvider(
           connection.localPaths ?? [],
           `LocalStorageProvider:${connection.slug}`,
+          (key, expiresInSeconds) => localDownloadPath(connection.id, key, expiresInSeconds),
         );
       } catch {
         // Saved paths are validated on write, so this means a row edited by hand.

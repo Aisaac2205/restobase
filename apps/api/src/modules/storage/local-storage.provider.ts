@@ -43,7 +43,15 @@ export class LocalStorageProvider implements StorageProvider {
   private readonly roots: string[];
   private healthCache: (StorageHealth & { cachedAt: number }) | null = null;
 
-  constructor(paths: string[], loggerContext = 'LocalStorageProvider') {
+  /**
+   * @param signUrl Builds a short-lived download link for a key (the app's own
+   * token endpoint): a filesystem cannot presign a URL the way S3 does.
+   */
+  constructor(
+    paths: string[],
+    loggerContext = 'LocalStorageProvider',
+    private readonly signUrl?: (key: string, expiresInSeconds: number) => string,
+  ) {
     this.logger = new Logger(loggerContext);
     if (paths.length === 0 || paths.some((p) => !isAbsolute(p) || p.includes('\0'))) {
       throw new Error('Local storage needs 1 to 3 absolute paths.');
@@ -193,10 +201,12 @@ export class LocalStorageProvider implements StorageProvider {
     return result;
   }
 
-  getSignedUrl(_key: string, _expiresIn?: number): Promise<string> {
-    return Promise.reject(
-      new StorageResolutionError('La descarga directa desde un almacenamiento local aún no está disponible.'),
-    );
+  async getSignedUrl(key: string, expiresIn = 900): Promise<string> {
+    this.assertSafeKey(key);
+    if (!this.signUrl) {
+      throw new StorageResolutionError('Este almacenamiento local no puede generar enlaces de descarga.');
+    }
+    return this.signUrl(key, expiresIn);
   }
 
   async getObjectSize(key: string): Promise<number | undefined> {

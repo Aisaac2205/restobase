@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
+import { resolveApiUrl } from "@/shared/lib/api-url";
 import { dumpsApi } from "../api/dumps-api";
 import { markBackupCancelled, unmarkBackupCancelled } from "../hooks/useBackupStreams";
 import type { BackupJob } from "../types";
@@ -112,7 +113,7 @@ export function DumpActions({ job }: DumpActionsProps) {
     try {
       const { url } = await dumpsApi.getDownloadUrl(job.id);
       const a = document.createElement("a");
-      a.href = url;
+      a.href = resolveApiUrl(url);
       a.download = job.fileKey!.split("/").pop() ?? "backup.dump";
       a.click();
       toast.success(t("common:toast.downloadStarted"));
