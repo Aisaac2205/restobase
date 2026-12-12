@@ -496,7 +496,7 @@ describe('BackupService', () => {
         storage('st-s3', jest.fn().mockResolvedValue([object('billing/manual/b.dump', 2)])),
       ]);
 
-      const dumps = await service.listDumpsFromR2();
+      const dumps = await service.listAllStoredDumps();
 
       expect(dumps.map((d) => [d.key, d.storageConnectionId])).toEqual([
         ['prod-db/daily/a.dump', 'st-r2'],

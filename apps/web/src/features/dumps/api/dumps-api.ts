@@ -1,5 +1,5 @@
 import apiClient from "@/shared/lib/api-client";
-import type { BackupJob, Connection, EnrichedR2Object, PaginatedDumps, DumpsFilters } from "../types";
+import type { BackupJob, Connection, StoredDump, PaginatedDumps, DumpsFilters } from "../types";
 import type { BackupCategory } from "@/types/backup.types";
 
 export interface GetHistoryParams {
@@ -30,12 +30,12 @@ export const dumpsApi = {
   getBackupById: (id: string) =>
     apiClient.get<BackupJob>(`/backups/${id}`).then((r) => r.data),
 
-  getEnrichedR2Dumps: (params: {
+  getStoredDumps: (params: {
     connectionSlug: string;
     category: BackupCategory;
   }) =>
     apiClient
-      .get<EnrichedR2Object[]>("/backups/r2/enriched", { params })
+      .get<StoredDump[]>("/backups/stored/enriched", { params })
       .then((r) => r.data),
 
   getConnections: () =>

@@ -1,6 +1,6 @@
 import { Check, Database } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { EnrichedR2Object } from "@/features/dumps/types";
+import type { StoredDump } from "@/features/dumps/types";
 import { cn } from "@/shared/lib/cn";
 import { formatSize } from "@/shared/lib/format";
 import { formatDateTimeShort as formatDate } from "@/shared/lib/format";
@@ -19,12 +19,12 @@ const DB_LABELS: Record<string, string> = {
 };
 
 // The same key can exist in two storage connections: the storage is part of a dump's identity.
-const dumpId = (dump: EnrichedR2Object) => `${dump.storageConnectionId ?? ""}:${dump.key}`;
+const dumpId = (dump: StoredDump) => `${dump.storageConnectionId ?? ""}:${dump.key}`;
 
 interface DumpsListProps {
-  dumps: EnrichedR2Object[];
-  value: EnrichedR2Object | null;
-  onChange: (dump: EnrichedR2Object) => void;
+  dumps: StoredDump[];
+  value: StoredDump | null;
+  onChange: (dump: StoredDump) => void;
   loading?: boolean;
   disabled?: boolean;
   label?: string;

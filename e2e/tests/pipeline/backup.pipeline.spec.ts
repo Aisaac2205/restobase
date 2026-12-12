@@ -107,7 +107,7 @@ for (const { dbType, title } of ENGINES) {
       const { connection, backup } = await backedUp(dbType);
 
       const enriched = await expectSuccessEnvelope<Record<string, unknown>[]>(
-        await adminApi.get(`backups/r2/enriched?connectionSlug=${connection.slug}&category=manual`),
+        await adminApi.get(`backups/stored/enriched?connectionSlug=${connection.slug}&category=manual`),
       );
       expect(enriched).toEqual([
         {
@@ -125,7 +125,7 @@ for (const { dbType, title } of ENGINES) {
       ]);
 
       const all = await expectSuccessEnvelope<{ key: string; size: number }[]>(
-        await adminApi.get('backups/r2'),
+        await adminApi.get('backups/stored'),
       );
       expect(all.find(({ key }) => key === backup.fileKey)).toMatchObject({ size: backup.bytes });
     });
