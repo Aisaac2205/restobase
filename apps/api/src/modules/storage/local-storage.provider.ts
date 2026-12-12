@@ -4,7 +4,7 @@ import { constants } from 'fs';
 import { FileHandle, access, mkdir, open, readdir, rename, stat, unlink } from 'fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'path';
 import { Readable, addAbortSignal } from 'stream';
-import type { R2Object } from '../backup/interfaces/r2-object.interface';
+import type { StorageObject } from '../backup/interfaces/storage-object.interface';
 import type {
   StorageDeleteManyResult,
   StorageHealth,
@@ -141,10 +141,10 @@ export class LocalStorageProvider implements StorageProvider {
   }
 
   /** The union of every path's files; a key found in several paths is listed once. */
-  async list(prefix = ''): Promise<R2Object[]> {
+  async list(prefix = ''): Promise<StorageObject[]> {
     const prefixDir = prefix.includes('/') ? prefix.slice(0, prefix.lastIndexOf('/')) : '';
     if (prefixDir) this.assertSafeKey(prefixDir);
-    const found = new Map<string, R2Object>();
+    const found = new Map<string, StorageObject>();
     let readable = 0;
 
     for (const root of this.roots) {

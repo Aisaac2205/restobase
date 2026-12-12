@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { StorageType } from '../../database/enums/storage-type.enum';
-import { S3StorageProvider } from '../backup/r2.service';
+import { S3StorageProvider } from './s3-storage.provider';
 import { LocalStorageProvider } from './local-storage.provider';
 import { verifyDownloadToken } from './download-token';
 import { StorageRepository } from './storage.repository';

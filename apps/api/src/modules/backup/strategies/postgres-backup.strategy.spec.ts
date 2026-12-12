@@ -87,7 +87,7 @@ describe('PostgresBackupStrategy', () => {
     expect((strategy as unknown as { timeoutMs: number }).timeoutMs).toBe(3_600_000);
   });
 
-  it('spawns the pg_dump of the source server major with custom format flags and uploads to R2', async () => {
+  it('spawns the pg_dump of the source server major with custom format flags and uploads to storage', async () => {
     const strategy = buildStrategy();
     const mockProc = mockProcess();
     spawn.mockReturnValueOnce(mockProc);

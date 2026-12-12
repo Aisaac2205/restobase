@@ -10,17 +10,12 @@ import {
 import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
-import { R2Object } from './interfaces/r2-object.interface';
-import { StorageProvider } from './storage-provider.interface';
-import type { S3StorageConfig } from '../storage/legacy-r2-config';
-
-export interface R2RequestOptions {
-  /** Ends the request when it fires. */
-  abortSignal?: AbortSignal;
-}
+import { StorageObject } from '../backup/interfaces/storage-object.interface';
+import { StorageProvider, StorageRequestOptions } from '../backup/storage-provider.interface';
+import type { S3StorageConfig } from './legacy-r2-config';
 
 /** S3 DeleteObjects accepts at most 1000 keys per request. */
-const R2_DELETE_BATCH_SIZE = 1000;
+const S3_DELETE_BATCH_SIZE = 1000;
 
 /**
  * An S3-compatible bucket: Cloudflare R2, Amazon S3 or a self-hosted store.
@@ -59,7 +54,7 @@ export class S3StorageProvider implements StorageProvider {
     });
   }
 
-  /** Returns true if R2 is properly configured and usable. */
+  /** Returns true if the bucket is configured and usable. */
   isAvailable(): boolean {
     return this.bucket !== '';
   }
@@ -125,7 +120,7 @@ export class S3StorageProvider implements StorageProvider {
       abortSignal?: AbortSignal;
     },
   ): Promise<void> {
-    this.logger.debug(`Uploading to R2: ${key}`);
+    this.logger.debug(`Uploading to storage: ${key}`);
     const partSize = options?.partSize ?? 32 * 1024 * 1024;
     const queueSize = options?.queueSize ?? 4;
 
@@ -148,7 +143,7 @@ export class S3StorageProvider implements StorageProvider {
           'abort',
           () => {
             upload.abort().catch((err) => {
-              this.logger.warn(`Failed to abort R2 upload for ${key}: ${err.message}`);
+              this.logger.warn(`Failed to abort the upload of ${key}: ${err.message}`);
             });
           },
           { once: true },
@@ -172,8 +167,8 @@ export class S3StorageProvider implements StorageProvider {
    * `abortSignal`, which ends the request and, once the body is flowing, the
    * stream (it errors).
    */
-  async download(key: string, options?: R2RequestOptions): Promise<Readable> {
-    this.logger.debug(`Downloading from R2: ${key}`);
+  async download(key: string, options?: StorageRequestOptions): Promise<Readable> {
+    this.logger.debug(`Downloading from storage: ${key}`);
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
@@ -185,7 +180,7 @@ export class S3StorageProvider implements StorageProvider {
     return response.Body as Readable;
   }
 
-  async downloadJson<T>(key: string, options?: R2RequestOptions): Promise<T> {
+  async downloadJson<T>(key: string, options?: StorageRequestOptions): Promise<T> {
     const stream = await this.download(key, options);
     const chunks: Buffer[] = [];
     for await (const chunk of stream) {
@@ -194,8 +189,8 @@ export class S3StorageProvider implements StorageProvider {
     return JSON.parse(Buffer.concat(chunks).toString('utf-8'));
   }
 
-  async list(prefix?: string): Promise<R2Object[]> {
-    const results: R2Object[] = [];
+  async list(prefix?: string): Promise<StorageObject[]> {
+    const results: StorageObject[] = [];
     let continuationToken: string | undefined;
 
     do {
@@ -225,7 +220,7 @@ export class S3StorageProvider implements StorageProvider {
   }
 
   async delete(key: string): Promise<void> {
-    this.logger.debug(`Deleting from R2: ${key}`);
+    this.logger.debug(`Deleting from storage: ${key}`);
     const command = new DeleteObjectCommand({
       Bucket: this.bucket,
       Key: key,
@@ -244,9 +239,9 @@ export class S3StorageProvider implements StorageProvider {
     const deleted: string[] = [];
     const errors: { key: string; message: string }[] = [];
 
-    for (let i = 0; i < keys.length; i += R2_DELETE_BATCH_SIZE) {
-      const batch = keys.slice(i, i + R2_DELETE_BATCH_SIZE);
-      this.logger.debug(`Deleting ${batch.length} objects from R2`);
+    for (let i = 0; i < keys.length; i += S3_DELETE_BATCH_SIZE) {
+      const batch = keys.slice(i, i + S3_DELETE_BATCH_SIZE);
+      this.logger.debug(`Deleting ${batch.length} objects from storage`);
       try {
         const response = await this.client.send(
           new DeleteObjectsCommand({
@@ -280,7 +275,7 @@ export class S3StorageProvider implements StorageProvider {
     return getSignedUrl(this.client, command, { expiresIn });
   }
 
-  async getObjectSize(key: string, options?: R2RequestOptions): Promise<number | undefined> {
+  async getObjectSize(key: string, options?: StorageRequestOptions): Promise<number | undefined> {
     if (!this.isAvailable()) {
       return undefined;
     }

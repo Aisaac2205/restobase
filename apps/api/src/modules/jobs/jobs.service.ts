@@ -80,7 +80,7 @@ export class JobsService {
       successRate30d: raw.successRate30d,
       backupsToday: raw.backupsToday,
       failed7d: raw.failed7d,
-      totalStorageMb: raw.totalStorageR2Mb,
+      totalStorageMb: raw.totalStorageMb,
     };
   }
 

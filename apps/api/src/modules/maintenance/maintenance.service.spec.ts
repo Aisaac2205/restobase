@@ -20,7 +20,7 @@ import {
 } from './maintenance.constants';
 import { SseService } from '../../shared/sse/sse.service';
 import { of } from 'rxjs';
-import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
+import { EnrichedDump } from '../backup/interfaces/stored-dump.interface';
 
 describe('MaintenanceService', () => {
   let service: MaintenanceService;
@@ -149,7 +149,7 @@ describe('MaintenanceService', () => {
   describe('computeDryRun and previewCleanup', () => {
     it('computes enriched dry-run preserving protected floor and active restores', async () => {
       const now = Date.now();
-      const mockDumps: EnrichedR2Object[] = [
+      const mockDumps: EnrichedDump[] = [
         {
           key: 'main-db/manual/dump-1.dump',
           size: 10 * 1024 * 1024,
@@ -407,7 +407,7 @@ describe('MaintenanceService', () => {
         { connectionId: 'conn-1', category: BackupCategory.DAILY, retentionDays: 7 },
       ]);
 
-      const mockDumps: EnrichedR2Object[] = [
+      const mockDumps: EnrichedDump[] = [
         {
           key: 'app-db/daily/dump-1.dump',
           size: 15 * 1024 * 1024,
@@ -442,7 +442,7 @@ describe('MaintenanceService', () => {
   describe('prune: Coordinated Two-Stage Purge', () => {
     it('deletes from R2 first (dump + manifest) and then purges from control database on success', async () => {
       const now = Date.now();
-      const mockDumps: EnrichedR2Object[] = [
+      const mockDumps: EnrichedDump[] = [
         {
           key: 'main-db/daily/newest.dump',
           size: 5 * 1024 * 1024,
@@ -499,7 +499,7 @@ describe('MaintenanceService', () => {
 
     it('retains database row and records error when R2 dump deletion fails (zero orphaned state)', async () => {
       const now = Date.now();
-      const mockDumps: EnrichedR2Object[] = [
+      const mockDumps: EnrichedDump[] = [
         {
           key: 'main-db/daily/newest.dump',
           size: 5 * 1024 * 1024,
@@ -556,7 +556,7 @@ describe('MaintenanceService', () => {
 
     it('retains database row when manifest deletion in R2 fails', async () => {
       const now = Date.now();
-      const mockDumps: EnrichedR2Object[] = [
+      const mockDumps: EnrichedDump[] = [
         {
           key: 'main-db/daily/newest.dump',
           size: 5 * 1024 * 1024,
@@ -608,7 +608,7 @@ describe('MaintenanceService', () => {
   });
 
   describe('prune: batch deletion invariants', () => {
-    const dump = (key: string, ageDays: number): EnrichedR2Object => ({
+    const dump = (key: string, ageDays: number): EnrichedDump => ({
       key,
       size: 10 * 1024 * 1024,
       lastModified: new Date(Date.now() - ageDays * 24 * 60 * 60 * 1000),
