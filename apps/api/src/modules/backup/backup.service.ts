@@ -872,7 +872,7 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /** Every dump in every readable storage connection, each tagged with its storage. */
-  async listDumpsFromR2(): Promise<Array<StorageObject & { storageConnectionId: string; storageName: string }>> {
+  async listAllStoredDumps(): Promise<Array<StorageObject & { storageConnectionId: string; storageName: string }>> {
     const storages = await this.storageResolver.resolveActive();
     const listings = await Promise.all(
       storages.map(async (storage) =>

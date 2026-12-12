@@ -50,7 +50,7 @@ describe('UUID path parameters', () => {
     backup: [
       'getHistory',
       'listBackups',
-      'listDumpsFromR2',
+      'listAllStoredDumps',
       'listStoredDumps',
       'triggerManual',
       'getDownloadUrl',
@@ -250,7 +250,10 @@ describe('UUID path parameters', () => {
     const staticRoutes: Array<{ path: string; handler: [ServiceName, string] }> = [
       { path: '/backups', handler: ['backup', 'listBackups'] },
       { path: '/backups/history', handler: ['backup', 'getHistory'] },
-      { path: '/backups/r2', handler: ['backup', 'listDumpsFromR2'] },
+      { path: '/backups/stored', handler: ['backup', 'listAllStoredDumps'] },
+      { path: '/backups/stored/enriched?connectionSlug=billing&category=daily', handler: ['backup', 'listStoredDumps'] },
+      // The deprecated aliases keep reaching the same handlers.
+      { path: '/backups/r2', handler: ['backup', 'listAllStoredDumps'] },
       { path: '/backups/r2/enriched?connectionSlug=billing&category=daily', handler: ['backup', 'listStoredDumps'] },
       { path: '/restores', handler: ['restore', 'listRestores'] },
       { path: '/jobs/backups', handler: ['jobs', 'getBackupJobs'] },
@@ -268,6 +271,18 @@ describe('UUID path parameters', () => {
 
       expect(response.status).toBe(200);
       expect(calledMethods()).toEqual([`${service}.${handlerMethod}`]);
+    });
+
+    it('marks only the deprecated /backups/r2 aliases, pointing at their successor', async () => {
+      const legacy = await fetch(`${baseUrl}/backups/r2/enriched?connectionSlug=billing&category=daily`);
+      expect(legacy.headers.get('deprecation')).toBe('true');
+      expect(legacy.headers.get('link')).toBe('</api/backups/stored/enriched>; rel="successor-version"');
+
+      const legacyAll = await fetch(`${baseUrl}/backups/r2`);
+      expect(legacyAll.headers.get('link')).toBe('</api/backups/stored>; rel="successor-version"');
+
+      const current = await fetch(`${baseUrl}/backups/stored`);
+      expect(current.headers.get('deprecation')).toBeNull();
     });
 
     it('answers 400, not 500, for a name that is not a route and falls into :id (GET /backups/settings)', async () => {

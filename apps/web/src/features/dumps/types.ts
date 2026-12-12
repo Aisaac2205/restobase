@@ -12,15 +12,7 @@ export interface StorageReplica {
 
 export type { Connection };
 
-export interface R2Object {
-  key: string;
-  size: number; // bytes
-  uploaded: string; // ISO date
-  etag?: string;
-  httpEtag?: string;
-}
-
-export interface EnrichedR2Object {
+export interface StoredDump {
   key: string;
   size: number;
   lastModified: string; // ISO date
@@ -35,12 +27,6 @@ export interface EnrichedR2Object {
   storageConnectionId?: string;
   storageName?: string;
   storageColor?: string;
-}
-
-export interface DumpsResponse {
-  objects: R2Object[];
-  truncated: boolean;
-  cursor?: string;
 }
 
 export type JobStatus = "pending" | "running" | "completed" | "failed";

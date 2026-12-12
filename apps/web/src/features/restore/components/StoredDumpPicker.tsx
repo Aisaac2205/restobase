@@ -2,27 +2,27 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BackupCategory } from "@/types/backup.types";
 import type { Connection } from "../types";
-import type { EnrichedR2Object } from "@/features/dumps/types";
+import type { StoredDump } from "@/features/dumps/types";
 import { SourceConnectionCombobox } from "./SourceConnectionCombobox";
 import { FrequencyTabs } from "./FrequencyTabs";
 import { DumpsList } from "./DumpsList";
-import { useR2Dumps } from "../hooks/useR2Dumps";
+import { useStoredDumps } from "../hooks/useStoredDumps";
 
-interface R2DumpPickerProps {
-  value: EnrichedR2Object | null;
-  onChange: (dump: EnrichedR2Object | null) => void;
+interface StoredDumpPickerProps {
+  value: StoredDump | null;
+  onChange: (dump: StoredDump | null) => void;
   connections: Connection[];
   connectionsLoading?: boolean;
   disabled?: boolean;
 }
 
-export function R2DumpPicker({
+export function StoredDumpPicker({
   value,
   onChange,
   connections,
   connectionsLoading = false,
   disabled = false,
-}: R2DumpPickerProps) {
+}: StoredDumpPickerProps) {
   const [connectionSlug, setConnectionSlug] = useState<string | null>(
     value?.connectionSlug ?? null,
   );
@@ -30,7 +30,7 @@ export function R2DumpPicker({
     value?.category ?? null,
   );
 
-  const { data: allDumps = [], isLoading: dumpsLoading } = useR2Dumps({
+  const { data: allDumps = [], isLoading: dumpsLoading } = useStoredDumps({
     connectionSlug,
     category,
   });

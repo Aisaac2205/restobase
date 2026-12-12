@@ -21,7 +21,7 @@ describe('BackupController', () => {
     listBackups: jest.Mock;
     getDownloadUrl: jest.Mock;
     listStoredDumps: jest.Mock;
-    listDumpsFromR2: jest.Mock;
+    listAllStoredDumps: jest.Mock;
     cancelBackup?: jest.Mock;
   };
   let mockSseService: {
@@ -57,7 +57,7 @@ describe('BackupController', () => {
       listBackups: jest.fn().mockResolvedValue([]),
       getDownloadUrl: jest.fn().mockResolvedValue({ url: 'https://r2/test.dump', fileKey: 'test.dump' }),
       listStoredDumps: jest.fn().mockResolvedValue([]),
-      listDumpsFromR2: jest.fn().mockResolvedValue([]),
+      listAllStoredDumps: jest.fn().mockResolvedValue([]),
     };
 
     mockSseService = {

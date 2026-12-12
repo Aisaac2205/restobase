@@ -3,10 +3,10 @@ import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { RestoreDto, Connection } from "../types";
-import type { EnrichedR2Object } from "@/features/dumps/types";
+import type { StoredDump } from "@/features/dumps/types";
 import { ConnectionSelector } from "./ConnectionSelector";
 import { ConnectionDetails } from "./ConnectionDetails";
-import { R2DumpPicker } from "./R2DumpPicker";
+import { StoredDumpPicker } from "./StoredDumpPicker";
 import { RestoreFormSection } from "./RestoreFormSection";
 import { RestoreOptions } from "./RestoreOptions";
 import { RestoreActions } from "./RestoreActions";
@@ -29,8 +29,8 @@ interface RestoreFormProps {
   sourceBackupId?: string;
   dbType?: "postgres" | "mysql" | null;
   backupInfo?: BackupInfo;
-  selectedR2Dump?: EnrichedR2Object | null;
-  onR2DumpChange?: (dump: EnrichedR2Object | null) => void;
+  selectedStoredDump?: StoredDump | null;
+  onStoredDumpChange?: (dump: StoredDump | null) => void;
   onDryRun: (dto: RestoreDto) => void;
   onRestore: (dto: RestoreDto) => void;
   isLoading: boolean;
@@ -54,8 +54,8 @@ export function RestoreForm({
   sourceBackupId,
   dbType,
   backupInfo,
-  selectedR2Dump,
-  onR2DumpChange,
+  selectedStoredDump,
+  onStoredDumpChange,
   onDryRun,
   onRestore,
   isLoading,
@@ -68,9 +68,9 @@ export function RestoreForm({
   const [targetConnectionId, setTargetConnectionId] = useState("");
   const [isDryRun, setIsDryRun] = useState(true);
 
-  const effectiveDbType = selectedR2Dump?.dbType ?? dbType ?? null;
-  const hasSource = !!sourceBackupId || !!selectedR2Dump;
-  const showR2Selector = !sourceBackupId;
+  const effectiveDbType = selectedStoredDump?.dbType ?? dbType ?? null;
+  const hasSource = !!sourceBackupId || !!selectedStoredDump;
+  const showStoredDumpPicker = !sourceBackupId;
 
   const compatibleConnections = useMemo(() => {
     if (!effectiveDbType) return connections;
@@ -94,9 +94,9 @@ export function RestoreForm({
     }
     if (!canSimulate) return;
     const dto: RestoreDto = {
-      sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
-      storageKey: selectedR2Dump?.key,
-      storageConnectionId: selectedR2Dump?.storageConnectionId,
+      sourceBackupId: selectedStoredDump ? undefined : (sourceBackupId ?? ""),
+      storageKey: selectedStoredDump?.key,
+      storageConnectionId: selectedStoredDump?.storageConnectionId,
       targetConnectionId: resolvedTargetId,
       isDryRun: true,
     };
@@ -110,16 +110,16 @@ export function RestoreForm({
     }
     if (!resolvedTargetId) return;
     const dto: RestoreDto = {
-      sourceBackupId: selectedR2Dump ? undefined : (sourceBackupId ?? ""),
-      storageKey: selectedR2Dump?.key,
-      storageConnectionId: selectedR2Dump?.storageConnectionId,
+      sourceBackupId: selectedStoredDump ? undefined : (sourceBackupId ?? ""),
+      storageKey: selectedStoredDump?.key,
+      storageConnectionId: selectedStoredDump?.storageConnectionId,
       targetConnectionId: resolvedTargetId,
       isDryRun: false,
     };
     onRestore(dto);
   }
 
-  const sectionCount = showR2Selector ? 3 : 2;
+  const sectionCount = showStoredDumpPicker ? 3 : 2;
   const backupName =
     backupInfo?.connectionName === null
       ? t("common:connection.deleted")
@@ -130,16 +130,16 @@ export function RestoreForm({
       {/* Scrollable sections */}
       <div className="min-h-0 flex-1 overflow-auto pr-2">
         <div className="space-y-6">
-          {/* Section 1: R2 Dump or Backup Info */}
-          {showR2Selector ? (
+          {/* Section 1: stored dump or backup info */}
+          {showStoredDumpPicker ? (
             <RestoreFormSection
               number={1}
               title={t("section.storedDump")}
               icon={<HardDrive aria-hidden className="h-4 w-4 text-muted-foreground" />}
             >
-              <R2DumpPicker
-                value={selectedR2Dump ?? null}
-                onChange={onR2DumpChange ?? (() => {})}
+              <StoredDumpPicker
+                value={selectedStoredDump ?? null}
+                onChange={onStoredDumpChange ?? (() => {})}
                 connections={sourceConnections}
                 connectionsLoading={sourceConnectionsLoading}
                 disabled={isLoading}
@@ -207,7 +207,7 @@ export function RestoreForm({
 
           {/* Section 2: Connection */}
           <RestoreFormSection
-            number={showR2Selector ? 2 : 1}
+            number={showStoredDumpPicker ? 2 : 1}
             title={t("section.targetConnection")}
           >
             <div className="space-y-2.5">

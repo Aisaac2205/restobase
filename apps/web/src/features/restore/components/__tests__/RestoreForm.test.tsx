@@ -4,8 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { RestoreForm } from "../RestoreForm";
 
 // The dump picker lists dumps through TanStack Query; these tests hand the form a picked dump.
-vi.mock("../../hooks/useR2Dumps", () => ({
-  useR2Dumps: () => ({ data: [], isLoading: false }),
+vi.mock("../../hooks/useStoredDumps", () => ({
+  useStoredDumps: () => ({ data: [], isLoading: false }),
 }));
 
 function renderForm(backupInfo: React.ComponentProps<typeof RestoreForm>["backupInfo"]) {
@@ -112,7 +112,7 @@ describe("RestoreForm source storage", () => {
     render(
       <MemoryRouter>
         <RestoreForm
-          selectedR2Dump={{
+          selectedStoredDump={{
             key: "orders-pg/daily/2026-11-01.dump",
             size: 10,
             lastModified: "2026-11-01T00:00:00Z",

@@ -169,20 +169,20 @@ test.describe('backup requests', () => {
   test('lists the dumps of a connection only with its slug and a category', async ({ createConnection, adminApi }) => {
     const { connection } = await createConnection({ environment: 'prod' });
 
-    await expectErrorEnvelope(await adminApi.get('backups/r2/enriched'), 400);
-    await expectErrorEnvelope(await adminApi.get(`backups/r2/enriched?connectionSlug=${connection.slug}`), 400);
+    await expectErrorEnvelope(await adminApi.get('backups/stored/enriched'), 400);
+    await expectErrorEnvelope(await adminApi.get(`backups/stored/enriched?connectionSlug=${connection.slug}`), 400);
     await expectErrorEnvelope(
-      await adminApi.get(`backups/r2/enriched?connectionSlug=${connection.slug}&category=yearly`),
+      await adminApi.get(`backups/stored/enriched?connectionSlug=${connection.slug}&category=yearly`),
       400,
     );
     await expectErrorEnvelope(
-      await adminApi.get('backups/r2/enriched?connectionSlug=no-such-connection&category=manual'),
+      await adminApi.get('backups/stored/enriched?connectionSlug=no-such-connection&category=manual'),
       404,
     );
     // A connection that never ran a backup has no dumps: an empty list, not an error.
     expect(
       await expectSuccessEnvelope(
-        await adminApi.get(`backups/r2/enriched?connectionSlug=${connection.slug}&category=manual`),
+        await adminApi.get(`backups/stored/enriched?connectionSlug=${connection.slug}&category=manual`),
       ),
     ).toEqual([]);
   });
