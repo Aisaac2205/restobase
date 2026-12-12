@@ -18,6 +18,13 @@ export interface ResolvedStorage {
   provider: StorageProvider;
 }
 
+/** What the UI shows to tell a storage connection apart. */
+export interface StorageLabel {
+  name: string;
+  color: string;
+  storageType: StorageType;
+}
+
 /** A readable connection with what the UI needs to tell it apart. */
 export interface ListedStorage extends ResolvedStorage {
   name: string;
@@ -95,6 +102,14 @@ export class StorageResolver {
       color: connection.color,
       provider: this.providerFor(connection),
     };
+  }
+
+  /** The label of each given connection, retired ones included, keyed by id. */
+  async labelsFor(storageConnectionIds: string[]): Promise<Map<string, StorageLabel>> {
+    const rows = await this.repository.findLabelsByIds([...new Set(storageConnectionIds)]);
+    return new Map(
+      rows.map((row) => [row.id, { name: row.name, color: row.color, storageType: row.storageType }]),
+    );
   }
 
   /** Every active connection, for listings that span all of them. */

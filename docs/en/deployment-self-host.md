@@ -218,12 +218,30 @@ Honest baseline numbers. **Validate against your own workload** — they are sta
 
 | Container | Persistent volume needed? | Why |
 |-----------|---------------------------|-----|
-| API | **No** | Stateless. Dumps stream to R2, nothing on local disk. |
+| API | **Only with Local storage** | With an R2 or S3 storage connection the API is stateless: dumps stream to the bucket. With a **Local** storage connection, every path it lists must be a mounted volume (see below). |
 | Web | **No** | Stateless. Just serves static files. |
 | Control DB | **Yes** | This is the source of truth (back it up too, see [devops-runbook.md §5](devops-runbook.md#5-backup-of-the-control-database-itself)). |
 | Redis | **Yes** | AOF persistence for BullMQ queues and job state. |
 
 For the control DB, use the volume strategy of your platform: PVC on K8s, EBS on EC2, local SSD with daily snapshots on VPS, etc. **Minimum 20 GiB** for the control DB volume; grows slowly (audit logs are the main driver).
+
+### Local storage paths
+
+A **Local** storage connection writes each dump to 1–3 absolute paths, a full copy on each. A backup completes when at least one path received the whole dump; a missing copy is shown in the backups table and notified, naming the path. A restore reads the copies in order and moves to the next one when a copy is missing or fails its SHA-256 check.
+
+Inside a container, a path that is not a mounted volume is lost when the container is recreated. Mount every path the connection lists, on **every** API replica, at the same location:
+
+```yaml
+services:
+  api:
+    volumes:
+      - /srv/restobase/dumps:/var/lib/restobase/dumps   # path 1: local disk
+      - /mnt/nas/restobase:/mnt/nas/restobase           # path 2: a NAS already mounted on the host
+```
+
+The storage connection then lists `/var/lib/restobase/dumps` and `/mnt/nas/restobase`, the paths **inside** the container. To use a NAS, mount it on the host first (NFS, or SMB with `cifs-utils`) and pass that mount in as a volume; the container must be able to write to it (with NFS, mind UID/GID mapping and `root_squash`). The storage screen's **Test** button writes, reads back and deletes a marker file in each path.
+
+Dumps on local paths are downloaded through a link signed with a key derived from `ENCRYPTION_KEY`, valid for 15 minutes and one dump (`GET /api/downloads/dump`). Rotating `ENCRYPTION_KEY` invalidates links already issued.
 
 ---
 

@@ -218,12 +218,30 @@ Números honestos como baseline. **Validalos con tu workload** — son puntos de
 
 | Container | ¿Necesita volumen persistente? | Por qué |
 |-----------|--------------------------------|---------|
-| API | **No** | Stateless. Los dumps van por stream a R2, nada queda en disco local. |
+| API | **Solo con almacenamiento Local** | Con una conexión de almacenamiento R2 o S3 la API es stateless: los dumps van por stream al bucket. Con una conexión **Local**, cada ruta que define debe ser un volumen montado (ver abajo). |
 | Web | **No** | Stateless. Solo sirve archivos estáticos. |
 | DB de control | **Sí** | Es la fuente de verdad (también backupeala, ver [devops-runbook.md §5](devops-runbook.md)). |
 | Redis | **Sí** | Persistencia AOF de colas BullMQ y estados de ejecución. |
 
 Para la DB de control, usá la estrategia de volumen de tu plataforma: PVC en K8s, EBS en EC2, SSD local con snapshots diarios en VPS, etc. **Mínimo 20 GiB** para el volumen de la DB de control; crece despacio (los audit logs son el driver principal).
+
+### Rutas del almacenamiento Local
+
+Una conexión de almacenamiento **Local** escribe cada dump en 1 a 3 rutas absolutas, una copia completa en cada una. El respaldo se completa si al menos una ruta recibió el dump entero; una copia faltante se muestra en la tabla de respaldos y se notifica indicando la ruta. Al restaurar se leen las copias en orden y se pasa a la siguiente si una falta o no coincide con su SHA-256.
+
+Dentro de un contenedor, una ruta que no es un volumen montado se pierde al recrear el contenedor. Monte cada ruta de la conexión, en **todas** las réplicas de la API, en la misma ubicación:
+
+```yaml
+services:
+  api:
+    volumes:
+      - /srv/restobase/dumps:/var/lib/restobase/dumps   # ruta 1: disco local
+      - /mnt/nas/restobase:/mnt/nas/restobase           # ruta 2: un NAS ya montado en el host
+```
+
+La conexión de almacenamiento define entonces `/var/lib/restobase/dumps` y `/mnt/nas/restobase`, las rutas **dentro** del contenedor. Para usar un NAS, móntelo primero en el host (NFS, o SMB con `cifs-utils`) y páselo como volumen; el contenedor debe poder escribir en él (con NFS, revise el mapeo de UID/GID y `root_squash`). El botón **Probar** de la pantalla de almacenamiento escribe, lee y borra un archivo de prueba en cada ruta.
+
+Los dumps en rutas locales se descargan con un enlace firmado con una clave derivada de `ENCRYPTION_KEY`, válido por 15 minutos y para un solo dump (`GET /api/downloads/dump`). Rotar `ENCRYPTION_KEY` invalida los enlaces ya emitidos.
 
 ---
 

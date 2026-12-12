@@ -41,6 +41,7 @@ describe('StorageResolver', () => {
     findForResolution: jest.Mock;
     findDefaultForResolution: jest.Mock;
     findActiveForResolution: jest.Mock;
+    findLabelsByIds: jest.Mock;
   };
 
   function build(env: Record<string, unknown> = {}) {
@@ -55,6 +56,7 @@ describe('StorageResolver', () => {
       findForResolution: jest.fn(),
       findDefaultForResolution: jest.fn(),
       findActiveForResolution: jest.fn(),
+      findLabelsByIds: jest.fn(),
     };
   });
 
@@ -72,6 +74,17 @@ describe('StorageResolver', () => {
     ]);
     expect(listed[0].provider).toBeInstanceOf(S3StorageProvider);
     expect(listed[1].provider).toBeInstanceOf(LocalStorageProvider);
+  });
+
+  it('labels connections by id, asking once per distinct id', async () => {
+    repository.findLabelsByIds.mockResolvedValue([
+      { id: 'st-1', name: 'NAS', color: '#84cc16', storageType: StorageType.LOCAL },
+    ]);
+
+    const labels = await build().labelsFor(['st-1', 'st-1']);
+
+    expect(repository.findLabelsByIds).toHaveBeenCalledWith(['st-1']);
+    expect(labels.get('st-1')).toEqual({ name: 'NAS', color: '#84cc16', storageType: StorageType.LOCAL });
   });
 
   it('builds an S3-compatible provider for a pinned connection, soft-deleted included', async () => {

@@ -104,6 +104,44 @@ describe("DumpsTable on narrow screens", () => {
     expect(within(row).getByAltText("Cloudflare R2").closest("td")).toHaveClass("@max-4xl/table:hidden");
   });
 
+  it("shows the storage each backup was written to, with its colour and name", () => {
+    renderTable([{ ...base, storageConnectionId: "st-1", storageName: "NAS oficina", storageColor: "#84cc16", storageType: "local" }]);
+    const row = rowOf("orders-production-primary");
+
+    expect(within(row).getByText("NAS oficina")).toBeInTheDocument();
+    expect(within(row).getByTestId("dump-storage-swatch")).toHaveStyle({ backgroundColor: "#84cc16" });
+    expect(within(row).queryByAltText("Cloudflare R2")).not.toBeInTheDocument();
+    expect(within(row).queryByText(/copias/)).not.toBeInTheDocument();
+  });
+
+  it("warns, naming the paths, when a backup missed some of its copies", () => {
+    renderTable([
+      {
+        ...base,
+        storageConnectionId: "st-1",
+        storageName: "NAS oficina",
+        storageColor: "#84cc16",
+        storageType: "local",
+        storageReplicas: [
+          { index: 0, path: "/mnt/a", success: true },
+          { index: 1, path: "/mnt/b", success: false, error: "ENOSPC" },
+          { index: 2, path: "/mnt/c", success: true },
+        ],
+      },
+    ]);
+
+    const warning = within(rowOf("orders-production-primary")).getByText("2 de 3 copias");
+    expect(warning.closest("[title]")).toHaveAttribute("title", "No se guardó en: /mnt/b");
+  });
+
+  it("labels a backup from before storage connections as the R2 environment bucket", () => {
+    renderTable([base]);
+    const row = rowOf("orders-production-primary");
+
+    expect(within(row).getByAltText("Cloudflare R2")).toBeInTheDocument();
+    expect(within(row).getByText("R2 (variables de entorno)")).toBeInTheDocument();
+  });
+
   it("gives the row actions 44px targets on phones", () => {
     renderTable();
     const row = rowOf("orders-production-primary");

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 
 @Injectable()
@@ -47,6 +47,20 @@ export class StorageRepository {
   /** Full rows with secrets of every active connection; for the resolver only. */
   findActiveForResolution(): Promise<StorageConnectionEntity[]> {
     return this.repository.find({ where: { isActive: true }, order: { createdAt: 'ASC' } });
+  }
+
+  /**
+   * What the UI needs to tell connections apart, soft-deleted included: a
+   * backup keeps pointing at the connection it was written to. No secrets.
+   */
+  findLabelsByIds(
+    ids: string[],
+  ): Promise<Pick<StorageConnectionEntity, 'id' | 'name' | 'color' | 'storageType'>[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.repository.find({
+      where: { id: In(ids) },
+      select: { id: true, name: true, color: true, storageType: true },
+    });
   }
 
   findByIdSafe(id: string): Promise<StorageConnectionEntity | null> {
