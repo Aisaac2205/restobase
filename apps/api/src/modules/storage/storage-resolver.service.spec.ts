@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { StorageType } from '../../database/enums/storage-type.enum';
 import { S3StorageProvider } from '../backup/r2.service';
+import { LocalStorageProvider } from './local-storage.provider';
 import { StorageRepository } from './storage.repository';
 import { StorageResolutionError, StorageResolver } from './storage-resolver.service';
 
@@ -56,7 +57,7 @@ describe('StorageResolver', () => {
     };
   });
 
-  it('lists every readable active connection with its name and colour, local ones left out', async () => {
+  it('lists every active connection with its name and colour, local ones included', async () => {
     repository.findActiveForResolution.mockResolvedValue([
       connection({ id: 'st-1', name: 'Prod S3', color: '#8b5cf6' }),
       connection({ id: 'st-2', storageType: StorageType.LOCAL, localPaths: ['/mnt/a'] }),
@@ -66,8 +67,10 @@ describe('StorageResolver', () => {
 
     expect(listed).toEqual([
       expect.objectContaining({ storageConnectionId: 'st-1', name: 'Prod S3', color: '#8b5cf6' }),
+      expect.objectContaining({ storageConnectionId: 'st-2' }),
     ]);
     expect(listed[0].provider).toBeInstanceOf(S3StorageProvider);
+    expect(listed[1].provider).toBeInstanceOf(LocalStorageProvider);
   });
 
   it('builds an S3-compatible provider for a pinned connection, soft-deleted included', async () => {
@@ -97,11 +100,20 @@ describe('StorageResolver', () => {
     await expect(build().resolve('missing')).rejects.toBeInstanceOf(StorageResolutionError);
   });
 
-  it('refuses a local connection until the filesystem driver exists', async () => {
+  it('builds the filesystem provider for a local connection, and can make it the default', async () => {
+    const local = connection({ storageType: StorageType.LOCAL, localPaths: ['/mnt/a', '/mnt/b'] });
+    repository.findForResolution.mockResolvedValue(local);
+    repository.findDefaultForResolution.mockResolvedValue(local);
+
+    expect(await build().resolve('st-1')).toBeInstanceOf(LocalStorageProvider);
+    expect((await build().resolveDefault()).provider).toBeInstanceOf(LocalStorageProvider);
+  });
+
+  it('fails clearly for a local connection whose saved paths are not usable', async () => {
     repository.findForResolution.mockResolvedValue(
-      connection({ storageType: StorageType.LOCAL, localPaths: ['/mnt/a'] }),
+      connection({ storageType: StorageType.LOCAL, localPaths: ['relative/dir'] }),
     );
-    await expect(build().resolve('st-1')).rejects.toThrow('almacenamiento local');
+    await expect(build().resolve('st-1')).rejects.toBeInstanceOf(StorageResolutionError);
   });
 
   it('resolves the default together with its id', async () => {

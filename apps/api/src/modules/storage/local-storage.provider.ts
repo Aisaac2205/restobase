@@ -13,6 +13,7 @@ import type {
   StorageRequestOptions,
   StorageUploadOptions,
 } from '../backup/storage-provider.interface';
+import { StorageResolutionError } from './storage-resolution.error';
 
 const TMP_SUFFIX = '.tmp';
 const PROBE_PREFIX = '.restobase-probe-';
@@ -193,7 +194,9 @@ export class LocalStorageProvider implements StorageProvider {
   }
 
   getSignedUrl(_key: string, _expiresIn?: number): Promise<string> {
-    return Promise.reject(new Error('Local storage cannot sign download URLs yet.'));
+    return Promise.reject(
+      new StorageResolutionError('La descarga directa desde un almacenamiento local aún no está disponible.'),
+    );
   }
 
   async getObjectSize(key: string): Promise<number | undefined> {

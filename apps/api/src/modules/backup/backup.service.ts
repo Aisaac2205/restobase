@@ -913,11 +913,12 @@ export class BackupService implements OnApplicationBootstrap {
     const storage = await this.resolveForRequest(() =>
       this.storageResolver.resolve(job.storageConnectionId),
     );
-    const url = await storage.getSignedUrl(job.fileKey, 900);
+    const fileKey = job.fileKey;
+    const url = await this.resolveForRequest(() => storage.getSignedUrl(fileKey, 900));
     return { url, fileKey: job.fileKey };
   }
 
-  /** A storage that cannot be resolved is the admin's to fix, not a server fault: a 400 with the reason. */
+  /** A storage that cannot be resolved or used is the admin's to fix, not a server fault: a 400 with the reason. */
   private async resolveForRequest<T>(resolve: () => Promise<T>): Promise<T> {
     try {
       return await resolve();
