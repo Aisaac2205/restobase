@@ -788,12 +788,22 @@ export class BackupService implements OnApplicationBootstrap {
     }
 
     const ids = [...new Set(jobs.map((j) => j.connectionId))];
-    const nameMap = await this.connectionsService.findByIds(ids);
+    const storageIds = jobs.flatMap((j) => (j.storageConnectionId ? [j.storageConnectionId] : []));
+    const [nameMap, storageLabels] = await Promise.all([
+      this.connectionsService.findByIds(ids),
+      this.storageResolver.labelsFor(storageIds),
+    ]);
 
-    const items: BackupHistoryItem[] = jobs.map((job) => ({
-      ...job,
-      connectionName: nameMap.get(job.connectionId) ?? null,
-    }));
+    const items: BackupHistoryItem[] = jobs.map((job) => {
+      const storage = job.storageConnectionId ? storageLabels.get(job.storageConnectionId) : undefined;
+      return {
+        ...job,
+        connectionName: nameMap.get(job.connectionId) ?? null,
+        storageName: storage?.name ?? null,
+        storageColor: storage?.color ?? null,
+        storageType: storage?.storageType ?? null,
+      };
+    });
 
     return new PaginatedResponseDto<BackupHistoryItem>(
       items,

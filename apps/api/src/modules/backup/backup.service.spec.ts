@@ -79,6 +79,7 @@ describe('BackupService', () => {
     resolve: jest.Mock;
     resolveDefault: jest.Mock;
     resolveActive: jest.Mock;
+    labelsFor: jest.Mock;
   };
 
   const mockUser = {
@@ -150,6 +151,7 @@ describe('BackupService', () => {
         .fn()
         .mockResolvedValue({ storageConnectionId: 'st-default', provider: mockR2Service }),
       resolveActive: jest.fn().mockResolvedValue([]),
+      labelsFor: jest.fn().mockResolvedValue(new Map()),
     };
 
     const strategiesMap = new Map();
@@ -1452,6 +1454,25 @@ describe('BackupService', () => {
       const history = await service.getHistory();
 
       expect(history.data.map((item) => item.connectionName)).toEqual([null, 'Prod DB']);
+    });
+
+    it('getHistory labels each job with the storage it was written to', async () => {
+      mockBackupRepository.findAll.mockResolvedValue({
+        data: [
+          { ...orphanJob, id: 'job-local', storageConnectionId: 'st-local' },
+          { ...orphanJob, id: 'job-legacy', storageConnectionId: null },
+        ],
+        total: 2,
+      });
+      mockStorageResolver.labelsFor.mockResolvedValue(
+        new Map([['st-local', { name: 'NAS', color: '#84cc16', storageType: 'local' }]]),
+      );
+
+      const history = await service.getHistory();
+
+      expect(mockStorageResolver.labelsFor).toHaveBeenCalledWith(['st-local']);
+      expect(history.data[0]).toMatchObject({ storageName: 'NAS', storageColor: '#84cc16', storageType: 'local' });
+      expect(history.data[1]).toMatchObject({ storageName: null, storageColor: null, storageType: null });
     });
 
     it('getBackupById returns null when the connection no longer exists', async () => {

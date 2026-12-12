@@ -5,9 +5,9 @@ import { Database, AlertCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BackupJob } from "../types";
 import { DumpActions } from "./DumpActions";
+import { StorageCell } from "./StorageCell";
 import { formatSize } from "@/shared/lib/format";
 import { formatDateTimeShort as formatDate, formatEnvironment } from "@/shared/lib/format";
-import cloudflareSvg from "@/shared/assets/Cloudflare.svg";
 import { EngineName } from "@/shared/components/EngineIcon";
 import { cn } from "@/shared/lib/cn";
 
@@ -142,15 +142,7 @@ export function DumpsTable({
     },
     {
       header: t('column.storage'),
-      accessor: () => (
-        <div className="flex items-center">
-          <img
-            src={cloudflareSvg}
-            alt="Cloudflare R2"
-            className="h-4 w-4 shrink-0"
-          />
-        </div>
-      ),
+      accessor: (job) => <StorageCell job={job} />,
       width: "w-34",
       priority: 3,
     },

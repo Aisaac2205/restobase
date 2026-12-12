@@ -1,5 +1,14 @@
 import type { Connection } from "../connections/types";
 import type { BackupCategory } from "@/types/backup.types";
+import type { StorageType } from "../storage/types";
+
+/** One copy of a dump on a storage that keeps several (a local path). */
+export interface StorageReplica {
+  index: number;
+  path: string;
+  success: boolean;
+  error?: string;
+}
 
 export type { Connection };
 
@@ -45,6 +54,13 @@ export interface BackupJob {
   dbType: "postgres" | "mysql" | null;
   status: JobStatus;
   fileKey: string | null;
+  /** The storage connection the dump was written to; null for `R2_*` era jobs. */
+  storageConnectionId?: string | null;
+  storageName?: string | null;
+  storageColor?: string | null;
+  storageType?: StorageType | null;
+  /** Where the dump landed on a storage with several copies; null otherwise. */
+  storageReplicas?: StorageReplica[] | null;
   fileSizeMb: number | null;
   startedAt: string | null;
   completedAt: string | null;
