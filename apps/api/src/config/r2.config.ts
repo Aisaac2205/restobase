@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 
-export default /**
+/**
  * The deprecated `R2_*` variables, loaded as `r2.*`. Read only to seed and keep
  * reaching the `R2 (legacy)` storage connection; removed in the next major.
  */
