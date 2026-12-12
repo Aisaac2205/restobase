@@ -3,6 +3,7 @@ import { StorageConnectionEntity } from '../../database/entities/storage-connect
 import { StorageType } from '../../database/enums/storage-type.enum';
 import { S3StorageProvider } from '../backup/r2.service';
 import { LocalStorageProvider } from './local-storage.provider';
+import { verifyDownloadToken } from './download-token';
 import { StorageRepository } from './storage.repository';
 import { StorageResolutionError, StorageResolver } from './storage-resolver.service';
 
@@ -107,6 +108,25 @@ describe('StorageResolver', () => {
 
     expect(await build().resolve('st-1')).toBeInstanceOf(LocalStorageProvider);
     expect((await build().resolveDefault()).provider).toBeInstanceOf(LocalStorageProvider);
+  });
+
+  it('gives a local connection download links signed for that connection and key', async () => {
+    const originalKey = process.env.ENCRYPTION_KEY;
+    process.env.ENCRYPTION_KEY = 'a'.repeat(64);
+    try {
+      repository.findForResolution.mockResolvedValue(
+        connection({ id: 'st-9', storageType: StorageType.LOCAL, localPaths: ['/mnt/a'] }),
+      );
+      const url = await (await build().resolve('st-9')).getSignedUrl('shop/x.dump', 900);
+
+      expect(url).toMatch(/^downloads\/dump\?token=/);
+      const token = decodeURIComponent(url.split('token=')[1]);
+      expect(verifyDownloadToken(token)).toEqual(
+        expect.objectContaining({ storageConnectionId: 'st-9', key: 'shop/x.dump' }),
+      );
+    } finally {
+      process.env.ENCRYPTION_KEY = originalKey;
+    }
   });
 
   it('fails clearly for a local connection whose saved paths are not usable', async () => {

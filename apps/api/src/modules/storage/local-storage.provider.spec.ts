@@ -113,6 +113,16 @@ describe('LocalStorageProvider', () => {
     expect(await filesUnder(rootB)).toEqual([]);
   });
 
+  it('signs download links only through the signer it was given, for safe keys', async () => {
+    await expect(new LocalStorageProvider([rootA]).getSignedUrl('shop/x.dump')).rejects.toThrow();
+    const signer = jest.fn(() => 'downloads/dump?token=t');
+    const provider = new LocalStorageProvider([rootA], 'test', signer);
+
+    expect(await provider.getSignedUrl('shop/x.dump', 900)).toBe('downloads/dump?token=t');
+    expect(signer).toHaveBeenCalledWith('shop/x.dump', 900);
+    await expect(provider.getSignedUrl('../etc/passwd')).rejects.toThrow();
+  });
+
   it('is up while one path is writable, down when none is, and needs absolute paths', async () => {
     const blocked = join(base, 'blocked');
     await writeFile(blocked, 'not a directory');
