@@ -431,6 +431,13 @@ describe('BackupService', () => {
       expect(pinned.getSignedUrl).toHaveBeenCalledWith('prod-db/manual/pinned.dump', 900);
       expect(result.url).toBe('https://signed.example/dump');
     });
+
+    it('answers 400, not 500, when the storage cannot sign a download (local)', async () => {
+      mockBackupRepository.findById.mockResolvedValue({ ...pinnedJob, status: JobStatus.COMPLETED });
+      pinned.getSignedUrl.mockRejectedValueOnce(new StorageResolutionError('no disponible'));
+
+      await expect(service.getDownloadUrl('job-pinned')).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 
   describe('listStoredDumps', () => {

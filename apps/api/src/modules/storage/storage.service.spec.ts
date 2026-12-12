@@ -177,23 +177,14 @@ describe('StorageService', () => {
     });
   });
 
-  describe('a local connection as the default (until the local driver exists)', () => {
-    it('is refused on create, without writing anything', async () => {
-      await expect(service.create({ ...localDto, isDefault: true })).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-      expect(repository.create).not.toHaveBeenCalled();
-    });
+  describe('a local connection as the default', () => {
+    it('is allowed on create and on update', async () => {
+      await service.create({ ...localDto, isDefault: true });
+      expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ isDefault: true }));
 
-    it('is refused on update, while un-defaulting it stays allowed', async () => {
       repository.findByIdSafe.mockResolvedValue({ id: 'c2', storageType: StorageType.LOCAL });
-      await expect(service.update('c2', { isDefault: true })).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-      expect(repository.update).not.toHaveBeenCalled();
-
-      await service.update('c2', { isDefault: false });
-      expect(repository.update).toHaveBeenCalledWith('c2', { isDefault: false });
+      await service.update('c2', { isDefault: true });
+      expect(repository.update).toHaveBeenCalledWith('c2', { isDefault: true });
     });
   });
 

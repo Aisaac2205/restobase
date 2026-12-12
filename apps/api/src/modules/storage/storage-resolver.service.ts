@@ -6,14 +6,10 @@ import { S3StorageProvider } from '../backup/r2.service';
 import type { StorageProvider } from '../backup/storage-provider.interface';
 import { StorageRepository } from './storage.repository';
 import { readLegacyR2Config } from './legacy-r2-config';
+import { LocalStorageProvider } from './local-storage.provider';
+import { StorageResolutionError } from './storage-resolution.error';
 
-/** Why a storage connection could not be turned into a provider; the message is user-facing. */
-export class StorageResolutionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'StorageResolutionError';
-  }
-}
+export { StorageResolutionError };
 
 /** A provider together with the connection it was built for. */
 export interface ResolvedStorage {
@@ -82,20 +78,15 @@ export class StorageResolver {
     };
   }
 
-  /**
-   * Every active connection that can be read today, for listings that span all
-   * of them. Local connections are left out until their driver exists.
-   */
+  /** Every active connection, for listings that span all of them. */
   async resolveActive(): Promise<ListedStorage[]> {
     const connections = await this.repository.findActiveForResolution();
-    return connections
-      .filter((connection) => connection.storageType !== StorageType.LOCAL)
-      .map((connection) => ({
-        storageConnectionId: connection.id,
-        name: connection.name,
-        color: connection.color,
-        provider: this.providerFor(connection),
-      }));
+    return connections.map((connection) => ({
+      storageConnectionId: connection.id,
+      name: connection.name,
+      color: connection.color,
+      provider: this.providerFor(connection),
+    }));
   }
 
   private providerFor(connection: StorageConnectionEntity): StorageProvider {
@@ -110,11 +101,17 @@ export class StorageResolver {
 
   private build(connection: StorageConnectionEntity): StorageProvider {
     if (connection.storageType === StorageType.LOCAL) {
-      // The filesystem driver arrives with phase 5. Until then a backup must
-      // fail with a clear reason rather than write nowhere.
-      throw new StorageResolutionError(
-        `La conexión "${connection.name}" es local y el almacenamiento local aún no está disponible.`,
-      );
+      try {
+        return new LocalStorageProvider(
+          connection.localPaths ?? [],
+          `LocalStorageProvider:${connection.slug}`,
+        );
+      } catch {
+        // Saved paths are validated on write, so this means a row edited by hand.
+        throw new StorageResolutionError(
+          `La conexión local "${connection.name}" no tiene rutas absolutas válidas.`,
+        );
+      }
     }
     return new S3StorageProvider(
       {
