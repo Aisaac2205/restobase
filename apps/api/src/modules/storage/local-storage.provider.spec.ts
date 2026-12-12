@@ -78,6 +78,9 @@ describe('LocalStorageProvider', () => {
     expect(await provider.getObjectSize('shop/m.json')).toBe(11);
     expect(await provider.getObjectSize('shop/missing.json')).toBeUndefined();
     await expect(provider.download('shop/missing.json')).rejects.toThrow('not found');
+    // Asking for one copy reads only that path.
+    await expect(provider.download('shop/m.json', { replica: 0 })).rejects.toThrow('not found');
+    expect(await provider.downloadJson('shop/m.json', { replica: 1 })).toEqual({ ok: true });
   });
 
   it('lists the union of every path by prefix, once per key, without temporary files', async () => {

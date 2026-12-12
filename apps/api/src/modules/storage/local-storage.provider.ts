@@ -106,7 +106,9 @@ export class LocalStorageProvider implements StorageProvider {
 
   async download(key: string, options?: StorageRequestOptions): Promise<Readable> {
     this.assertSafeKey(key);
-    for (const root of this.roots) {
+    const replica = options?.replica;
+    const roots = replica === undefined ? this.roots : this.roots.slice(replica, replica + 1);
+    for (const root of roots) {
       let handle: FileHandle;
       try {
         handle = await open(this.pathFor(root, key), 'r');

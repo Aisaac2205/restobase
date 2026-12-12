@@ -124,6 +124,20 @@ describe('RestoreStagingService', () => {
       expect(staging.dumpFileHandle).toBeNull();
     });
 
+    it('writes another copy over a rejected one after resetDump', async () => {
+      const staging = await service.create(
+        '00000000-0000-0000-0000-000000000033',
+        '00000000-0000-0000-0000-000000000034',
+      );
+      await service.writeDump(staging, Readable.from([Buffer.from('corrupted-copy')]));
+
+      await service.resetDump(staging);
+      const stats = await service.writeDump(staging, Readable.from([Buffer.from('good')]));
+
+      expect(stats.bytes).toBe(4);
+      expect(await readFile(staging.dumpFilePath, 'utf8')).toBe('good');
+    });
+
     it('rejects, closes the dump file and stays settled when the source fails mid-stream', async () => {
       const staging = await service.create(
         '00000000-0000-0000-0000-000000000033',

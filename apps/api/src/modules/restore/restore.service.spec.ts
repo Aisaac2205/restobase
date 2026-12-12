@@ -210,6 +210,108 @@ describe('RestoreService finalizer', () => {
     );
   });
 
+  describe('a dump kept in several copies', () => {
+    const goodSha = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    const badSha = 'f'.repeat(64);
+
+    async function restoreWithCopies(digests: string[]) {
+      const restoreRepository = {
+        failPendingIfLeaseInactive: jest.fn().mockResolvedValue(undefined),
+        startIfLeaseActive: jest.fn().mockResolvedValue(true),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      };
+      const target = { dbType: DbTypeEnum.POSTGRES, environment: Environment.DEV };
+      const download = jest.fn(async () => Readable.from('dump'));
+      const writeDump = jest.fn();
+      for (const sha256 of digests) writeDump.mockResolvedValueOnce({ sha256, bytes: 1024 });
+      const resetDump = jest.fn().mockResolvedValue(undefined);
+
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          RestoreService,
+          { provide: RestoreRepository, useValue: restoreRepository },
+          { provide: RestoreLeaseRepository, useValue: { release: async () => undefined } },
+          {
+            provide: RestoreExecutionOwnershipService,
+            useValue: {
+              findActiveTarget: async () => target,
+              hasActiveLease: async () => true,
+              release: async () => undefined,
+              tryAcquire: async () => ({ targetConnectionId }),
+            },
+          },
+          {
+            provide: RestoreStagingService,
+            useValue: {
+              cleanup: async () => undefined,
+              create: async () => ({ directoryPath: 'staging', dumpFileHandle: null, dumpFilePath: 'staging/dump', metadataPath: 'staging/metadata' }),
+              writeDump,
+              resetDump,
+            },
+          },
+          { provide: StorageResolver, useValue: { resolve: async () => ({ download, downloadJson: async () => null }) } },
+          {
+            provide: BackupService,
+            useValue: {
+              getBackupById: async () => ({
+                dbType: DbTypeEnum.POSTGRES,
+                fileKey: 'source/manual/dump.dump',
+                status: JobStatus.COMPLETED,
+                sha256: goodSha,
+                storageReplicas: [
+                  { index: 0, path: '/mnt/a', success: true },
+                  { index: 1, path: '/mnt/b', success: false, error: 'ENOSPC' },
+                  { index: 2, path: '/mnt/c', success: true },
+                ],
+              }),
+            },
+          },
+          { provide: ConnectionsService, useValue: { findById: async () => target } },
+          { provide: ServerFingerprintService, useValue: { assertNotProduction: async () => undefined } },
+          { provide: SseService, useValue: { complete: () => undefined, emit: () => undefined } },
+          {
+            provide: 'RESTORE_STRATEGIES',
+            useValue: new Map<DbTypeEnum, RestoreStrategy>([
+              [DbTypeEnum.POSTGRES, { execute: async () => undefined }],
+            ]),
+          },
+        ],
+      }).compile();
+
+      await module.get(RestoreService).executeRestoreAsync(
+        jobId,
+        { isDryRun: false, sourceBackupId: 'backup-1', targetConnectionId },
+        { email: 'admin@example.test', id: 'admin', name: 'Admin', role: 'admin' },
+        leaseToken,
+      );
+      const readCopies = download.mock.calls.map((call) => (call as unknown[])[1] as { replica?: number });
+      return { restoreRepository, resetDump, readCopies };
+    }
+
+    it('falls back to the next recorded copy when one does not match its SHA-256', async () => {
+      const { restoreRepository, resetDump, readCopies } = await restoreWithCopies([badSha, goodSha]);
+
+      // Only the copies the backup reached are read, in order.
+      expect(readCopies.map((options) => options.replica)).toEqual([0, 2]);
+      expect(resetDump).toHaveBeenCalledTimes(1);
+      expect(restoreRepository.updateStatus).toHaveBeenCalledWith(
+        jobId,
+        JobStatus.COMPLETED,
+        expect.anything(),
+      );
+    });
+
+    it('fails when no copy matches', async () => {
+      const { restoreRepository, readCopies } = await restoreWithCopies([badSha, badSha]);
+
+      expect(readCopies).toHaveLength(2);
+      expect(restoreRepository.updateStatus).toHaveBeenCalledWith(
+        jobId,
+        JobStatus.FAILED,
+        expect.objectContaining({ errorMessage: expect.stringContaining('digest criptográfico') }),
+      );
+    });
+  });
 });
 
 describe('RestoreService engine compatibility by sourceBackupId', () => {
