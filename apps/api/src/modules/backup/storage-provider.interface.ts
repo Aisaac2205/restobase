@@ -1,5 +1,5 @@
 import type { Readable } from 'stream';
-import type { R2Object } from './interfaces/r2-object.interface';
+import type { StorageObject } from './interfaces/storage-object.interface';
 import type { StorageReplica } from '../../database/entities/backup-job.entity';
 
 export interface StorageRequestOptions {
@@ -35,8 +35,8 @@ export interface StorageDeleteManyResult {
 }
 
 /**
- * Object-storage backend used for dumps and manifests. Abstracts the concrete
- * implementation (today an S3-compatible client for Cloudflare R2) so callers
+ * Storage backend used for dumps and manifests. Abstracts the concrete
+ * implementation (an S3-compatible bucket, or the host's filesystem) so callers
  * depend on this contract, not on a specific provider.
  */
 export interface StorageProvider {
@@ -50,7 +50,7 @@ export interface StorageProvider {
   ): Promise<StorageReplicaResult[] | void>;
   download(key: string, options?: StorageRequestOptions): Promise<Readable>;
   downloadJson<T>(key: string, options?: StorageRequestOptions): Promise<T>;
-  list(prefix?: string): Promise<R2Object[]>;
+  list(prefix?: string): Promise<StorageObject[]>;
   delete(key: string): Promise<void>;
   deleteMany(keys: string[]): Promise<StorageDeleteManyResult>;
   getSignedUrl(key: string, expiresIn?: number): Promise<string>;

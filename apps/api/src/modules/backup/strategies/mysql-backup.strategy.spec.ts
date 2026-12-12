@@ -49,7 +49,7 @@ describe('MySQLBackupStrategy', () => {
     expect((strategy as unknown as { timeoutMs: number }).timeoutMs).toBe(3_600_000);
   });
 
-  it('spawns mysqldump with safe transactional flags and uploads to R2', async () => {
+  it('spawns mysqldump with safe transactional flags and uploads to storage', async () => {
     const strategy = new MySQLBackupStrategy();
 
     const mockProc = new EventEmitter() as MockChildProcess;

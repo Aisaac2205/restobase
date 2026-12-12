@@ -173,7 +173,7 @@ export class PostgresBackupStrategy implements BackupStrategy {
               replicas: replicas || undefined,
             }),
           )
-          .catch((err: Error) => settle(reject, new Error(`R2 upload failed: ${err.message}`)));
+          .catch((err: Error) => settle(reject, new Error(`Storage upload failed: ${err.message}`)));
       });
     });
   }

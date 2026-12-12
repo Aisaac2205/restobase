@@ -4,8 +4,8 @@ import { ConfigService } from '@nestjs/config';
 import { createServer as createHttpServer } from 'http';
 import type { AddressInfo } from 'net';
 import { Readable } from 'stream';
-import { S3StorageProvider } from './r2.service';
-import { readLegacyR2Config } from '../storage/legacy-r2-config';
+import { S3StorageProvider } from './s3-storage.provider';
+import { readLegacyR2Config } from './legacy-r2-config';
 import { Upload } from '@aws-sdk/lib-storage';
 
 jest.mock('@aws-sdk/lib-storage');

@@ -85,7 +85,7 @@ export class MaintenanceController {
     return result;
   }
 
-  // --- Reconciliation (R2 <-> DB drift) ---
+  // --- Reconciliation (storage <-> DB drift) ---
 
   @Get('reconcile/preview')
   reconcilePreview() {

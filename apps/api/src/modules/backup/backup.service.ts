@@ -41,8 +41,8 @@ import { SseService } from '../../shared/sse/sse.service';
 import { markJobStreamClosed } from './backup-stream';
 import { BackupResult } from './interfaces/backup-result.interface';
 import { BackupHistoryItem } from './interfaces/backup-history-item.interface';
-import { R2Object } from './interfaces/r2-object.interface';
-import { StoredDump } from './interfaces/enriched-r2-object.interface';
+import { StorageObject } from './interfaces/storage-object.interface';
+import { StoredDump } from './interfaces/stored-dump.interface';
 import { BackupStrategy } from './interfaces/backup-strategy.interface';
 import {
   BackupAbortReason,
@@ -556,7 +556,7 @@ export class BackupService implements OnApplicationBootstrap {
 
       if (!completed) {
         this.logger.warn(
-          `Backup job ${job.id} finished but no longer holds the connection lease; leaving the outcome to the current owner. Dump object left in R2 for reconcile.`,
+          `Backup job ${job.id} finished but no longer holds the connection lease; leaving the outcome to the current owner. Dump object left in storage for reconcile.`,
         );
         const current = await this.backupRepository.findById(job.id);
         return { kind: 'skipped', status: current?.status ?? JobStatus.RUNNING };
@@ -872,7 +872,7 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /** Every dump in every readable storage connection, each tagged with its storage. */
-  async listDumpsFromR2(): Promise<Array<R2Object & { storageConnectionId: string; storageName: string }>> {
+  async listDumpsFromR2(): Promise<Array<StorageObject & { storageConnectionId: string; storageName: string }>> {
     const storages = await this.storageResolver.resolveActive();
     const listings = await Promise.all(
       storages.map(async (storage) =>

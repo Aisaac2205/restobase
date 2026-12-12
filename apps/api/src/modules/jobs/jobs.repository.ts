@@ -73,7 +73,7 @@ export class JobsRepository {
     successRate30d: number;
     backupsToday: number;
     failed7d: number;
-    totalStorageR2Mb: number;
+    totalStorageMb: number;
   }> {
     const aggregateRow = await this.backupJobRepository
       .createQueryBuilder('j')
@@ -86,9 +86,9 @@ export class JobsRepository {
         'COUNT(*) FILTER (WHERE j.status = :failed AND j."createdAt" >= NOW() - INTERVAL \'7 days\')',
         'failed7d',
       )
-      .addSelect('COALESCE(SUM(j."fileSizeMb") FILTER (WHERE j.status = :completed), 0)', 'totalStorageR2Mb')
+      .addSelect('COALESCE(SUM(j."fileSizeMb") FILTER (WHERE j.status = :completed), 0)', 'totalStorageMb')
       .setParameters({ completed: JobStatus.COMPLETED, failed: JobStatus.FAILED })
-      .getRawOne<{ total30d: string; completed30d: string; failed7d: string; totalStorageR2Mb: string }>();
+      .getRawOne<{ total30d: string; completed30d: string; failed7d: string; totalStorageMb: string }>();
 
     const total30d = Number(aggregateRow?.total30d ?? 0);
     const completed30d = Number(aggregateRow?.completed30d ?? 0);
@@ -105,7 +105,7 @@ export class JobsRepository {
       successRate30d,
       backupsToday: Number(todayRow?.backupsToday ?? 0),
       failed7d: Number(aggregateRow?.failed7d ?? 0),
-      totalStorageR2Mb: Math.round(Number(aggregateRow?.totalStorageR2Mb ?? 0) * 10) / 10,
+      totalStorageMb: Math.round(Number(aggregateRow?.totalStorageMb ?? 0) * 10) / 10,
     };
   }
 

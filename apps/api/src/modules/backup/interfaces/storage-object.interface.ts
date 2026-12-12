@@ -1,4 +1,4 @@
-export interface R2Object {
+export interface StorageObject {
   key: string;
   size: number;
   lastModified: Date;

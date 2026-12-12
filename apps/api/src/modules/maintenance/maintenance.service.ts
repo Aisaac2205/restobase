@@ -15,11 +15,11 @@ import { DataSource, Repository } from 'typeorm';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
 import { StorageProvider } from '../backup/storage-provider.interface';
-import { R2Object } from '../backup/interfaces/r2-object.interface';
+import { StorageObject } from '../backup/interfaces/storage-object.interface';
 import { SseEvent, SseService } from '../../shared/sse/sse.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
-import { StoredDump } from '../backup/interfaces/enriched-r2-object.interface';
+import { StoredDump } from '../backup/interfaces/stored-dump.interface';
 import { ListedStorage, StorageResolver } from '../storage/storage-resolver.service';
 import { ManualRetentionSettingEntity } from '../../database/entities/manual-retention-setting.entity';
 import { ConnectionRetentionPolicyEntity } from '../../database/entities/connection-retention-policy.entity';
@@ -81,7 +81,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MANUAL_SWEEP_LOCK_ID = 778_716_811;
 /** How long a finished run job stays readable for status polling. */
 const RUN_JOB_RETENTION_SECONDS = 3600;
-/** Dumps deleted per round: bounds each R2 request and sets the progress granularity. */
+/** Dumps deleted per round: bounds each storage request and sets the progress granularity. */
 const PRUNE_CHUNK_SIZE = 500;
 
 /**
@@ -100,7 +100,7 @@ const storageRef = (storageConnectionId: string, key: string) => `${storageConne
 /** Every object of one storage connection, split into dumps and manifests. */
 interface StorageListing {
   storage: ListedStorage;
-  dumps: R2Object[];
+  dumps: StorageObject[];
   dumpKeys: Set<string>;
   manifestKeys: Set<string>;
 }
@@ -386,7 +386,7 @@ export class MaintenanceService {
   }
 
   /**
-   * Dry runs of every configured category of a connection. R2 is listed once
+   * Dry runs of every configured category of a connection. Storage is listed once
    * for the whole `<slug>/` prefix and the in-use and job lookups are shared,
    * instead of one listing and one set of queries per category.
    */
@@ -814,7 +814,7 @@ export class MaintenanceService {
 
   /**
    * Deletes the dry-run `items` (already filtered for the protected floor and
-   * in-use dumps) from R2 and the control database, in chunks. `onChunk`
+   * in-use dumps) from storage and the control database, in chunks. `onChunk`
    * receives how many dumps each chunk handled.
    */
   private async deleteItems(

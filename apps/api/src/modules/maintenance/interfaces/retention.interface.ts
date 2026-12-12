@@ -1,5 +1,5 @@
 import type { BackupCategory } from '../../../database/enums/backup-category.enum';
-import { EnrichedR2Object } from '../../backup/interfaces/enriched-r2-object.interface';
+import { EnrichedDump } from '../../backup/interfaces/stored-dump.interface';
 
 /**
  * Retention policy shared by ad-hoc cleanup, cronjob retention and the manual
@@ -27,7 +27,7 @@ export interface DryRunCandidate {
 }
 
 export interface CleanupPreview {
-  items: EnrichedR2Object[];
+  items: EnrichedDump[];
   count: number;
   totalSizeMb: number;
   totalBytes: number;

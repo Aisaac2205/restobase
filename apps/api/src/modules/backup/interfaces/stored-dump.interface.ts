@@ -1,6 +1,6 @@
 import { BackupCategory } from '../../../database/enums/backup-category.enum';
 
-export interface EnrichedR2Object {
+export interface EnrichedDump {
   key: string;
   size: number;
   lastModified: Date;
@@ -14,7 +14,7 @@ export interface EnrichedR2Object {
 }
 
 /** A dump together with the storage connection it was found in. */
-export interface StoredDump extends EnrichedR2Object {
+export interface StoredDump extends EnrichedDump {
   storageConnectionId: string;
   storageName: string;
   storageColor: string;
