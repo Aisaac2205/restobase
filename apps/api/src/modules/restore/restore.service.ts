@@ -39,6 +39,7 @@ import { BackupCategory } from '../../database/enums/backup-category.enum';
 import { DryRunResult, DryRunSnapshot, DryRunDiff, DryRunConnectionInfo } from './interfaces/dry-run-result.interface';
 import { DumpManifest } from '../backup/interfaces/dump-manifest.interface';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
+import type { StorageReplica } from '../../database/entities/backup-job.entity';
 import { SseService } from '../../shared/sse/sse.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
@@ -52,6 +53,8 @@ import { createConnection as createMysqlConnection, RowDataPacket } from 'mysql2
 const SNAPSHOT_TIMEOUT_MS = 10_000;
 const DEFAULT_RESTORE_TIMEOUT_MS = 1_800_000;
 const CANCELLED_MESSAGE = 'Operación cancelada por el usuario';
+const DIGEST_MISMATCH_MESSAGE =
+  'El dump descargado no coincide con el digest criptográfico registrado (SHA-256). Posible corrupción o manipulación del archivo.';
 
 /** The dump a restore reads and the storage connection it lives in (null: R2_*). */
 interface RestoreSource {
@@ -417,12 +420,7 @@ export class RestoreService implements OnApplicationBootstrap {
       });
 
       staging = await this.restoreStagingService.create(jobId, dto.targetConnectionId);
-      const dumpStats = await this.restoreStagingService.writeDump(
-        staging,
-        await storage.download(fileKey, { abortSignal: signal }),
-        { signal },
-      );
-      await this.verifyDumpIntegrity(dto, fileKey, storage, dumpStats.sha256, signal);
+      await this.stageVerifiedDump(jobId, dto, fileKey, storage, staging, signal);
 
       this.sseService.emit(jobId, {
         type: 'progress',
@@ -899,26 +897,63 @@ export class RestoreService implements OnApplicationBootstrap {
     }
   }
 
-  private async verifyDumpIntegrity(
+  /**
+   * Writes the dump into staging and checks it against its recorded SHA-256. On
+   * a storage with several copies, a copy that is missing, unreadable or does
+   * not match is skipped for the next one the backup recorded; the restore fails
+   * only when no copy is good. A cancel or a deadline always stops it.
+   */
+  private async stageVerifiedDump(
+    jobId: string,
     dto: CreateRestoreDto,
     fileKey: string,
     storage: StorageProvider,
-    actualSha256: string,
+    staging: RestoreStaging,
     signal: AbortSignal,
   ): Promise<void> {
-    let expectedSha256: string | null = null;
+    const backup = dto.sourceBackupId
+      ? await Promise.resolve()
+          .then(() => this.backupService.getBackupById(dto.sourceBackupId!))
+          .catch(() => null)
+      : null;
+    const copies = (backup?.storageReplicas ?? []).filter((replica) => replica.success);
+    const attempts: (StorageReplica | undefined)[] = copies.length > 0 ? copies : [undefined];
+    const expectedSha256 = await this.expectedDigest(backup?.sha256 ?? null, fileKey, storage, signal);
 
-    if (dto.sourceBackupId) {
+    let lastError: unknown;
+    for (const [attempt, copy] of attempts.entries()) {
+      if (attempt > 0) await this.restoreStagingService.resetDump(staging);
       try {
-        const backup = await this.backupService.getBackupById(dto.sourceBackupId);
-        if (backup?.sha256) {
-          expectedSha256 = backup.sha256;
-        }
-      } catch {
-        expectedSha256 = null;
+        const download = await storage.download(fileKey, { abortSignal: signal, replica: copy?.index });
+        const stats = await this.restoreStagingService.writeDump(staging, download, { signal });
+        if (!expectedSha256 || this.isDigestEqual(expectedSha256, stats.sha256)) return;
+        lastError = new BadRequestException(DIGEST_MISMATCH_MESSAGE);
+      } catch (error) {
+        if (signal.aborted || !copy) throw error;
+        lastError = error;
+      }
+      if (copy && attempt < attempts.length - 1) {
+        this.logger.warn(`Restore job ${jobId}: the copy in ${copy.path} is unusable, trying the next one`);
+        this.sseService.emit(jobId, {
+          type: 'log',
+          payload: {
+            message: `La copia en ${copy.path} no es válida o no se pudo leer; se intenta con la siguiente.`,
+            timestamp: new Date(),
+          },
+        });
       }
     }
+    throw lastError;
+  }
 
+  /** The recorded SHA-256 of the dump: from its backup job, else from its manifest. */
+  private async expectedDigest(
+    recorded: string | null,
+    fileKey: string,
+    storage: StorageProvider,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    let expectedSha256 = recorded;
 
     if (!expectedSha256) {
       const manifestKey = fileKey.replace(/\.dump$/, '.manifest.json');
@@ -936,14 +971,7 @@ export class RestoreService implements OnApplicationBootstrap {
       }
     }
 
-    if (expectedSha256) {
-      const isValid = this.isDigestEqual(expectedSha256, actualSha256);
-      if (!isValid) {
-        throw new BadRequestException(
-          'El dump descargado no coincide con el digest criptográfico registrado (SHA-256). Posible corrupción o manipulación del archivo.',
-        );
-      }
-    }
+    return expectedSha256;
   }
 
   private isDigestEqual(expected: string, actual: string): boolean {

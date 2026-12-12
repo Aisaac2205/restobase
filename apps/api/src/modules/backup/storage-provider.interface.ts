@@ -5,6 +5,11 @@ import type { StorageReplica } from '../../database/entities/backup-job.entity';
 export interface StorageRequestOptions {
   /** Ends the request when it fires. */
   abortSignal?: AbortSignal;
+  /**
+   * Read only this copy (its index in the storage's paths), on a storage that
+   * keeps several. Single-copy storages ignore it.
+   */
+  replica?: number;
 }
 
 export interface StorageUploadOptions {
