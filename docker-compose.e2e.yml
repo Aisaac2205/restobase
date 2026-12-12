@@ -11,9 +11,9 @@
 # What this file adds on top of the base services:
 #   - db-test-pg / db-test-mysql  source databases that backups read from and
 #                                 restores write into
-#   - minio + minio-init          S3-compatible object storage standing in for
-#                                 Cloudflare R2 (the api reaches it through
-#                                 R2_ENDPOINT) and a one-shot bucket creator
+#   - minio + minio-init          S3-compatible object storage (registered as the
+#                                 api's storage connection by the e2e setup)
+#                                 and a one-shot bucket creator
 #
 # Host ports (everything else stays on the internal network):
 #   web     5173  nginx, the entry point for browsers and /api/* traffic
@@ -82,16 +82,9 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required (see .env.e2e.example)}
       REDIS_TLS: ${REDIS_TLS:-false}
 
-      # Object storage: MinIO instead of Cloudflare R2. R2_ENDPOINT replaces
-      # the endpoint normally derived from R2_ACCOUNT_ID, so that one may stay
-      # blank. The api still refuses to boot in production without credentials
-      # and a bucket.
-      R2_ENDPOINT: ${R2_ENDPOINT:?R2_ENDPOINT is required (see .env.e2e.example)}
-      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
-      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID is required (see .env.e2e.example)}
-      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY is required (see .env.e2e.example)}
-      R2_BUCKET_NAME: ${R2_BUCKET_NAME:?R2_BUCKET_NAME is required (see .env.e2e.example)}
-      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+      # No storage variables: the deprecated R2_* stay unset, and the e2e setup
+      # project registers the MinIO bucket as a storage connection through the
+      # API, the way an admin does from the Storage page.
     depends_on:
       # The bucket must exist before the first backup lands.
       minio-init:
@@ -167,7 +160,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # ── S3-compatible storage (stand-in for Cloudflare R2) ───────
+  # ── S3-compatible storage (the stack's backup destination) ───
   # Upstream minio/minio and minio/mc are no longer published on Docker Hub or
   # Quay, so this uses pgsty's community-maintained build of the same server
   # (MinIO CE RELEASE.2025-12-03 lineage). Pinned by tag and by digest because
@@ -176,10 +169,10 @@ services:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     command: server /data --console-address ":9001"
     environment:
-      # The api authenticates with the same pair (R2_ACCESS_KEY_ID /
-      # R2_SECRET_ACCESS_KEY), so the root user doubles as the app credentials.
-      MINIO_ROOT_USER: ${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID is required (see .env.e2e.example)}
-      MINIO_ROOT_PASSWORD: ${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY is required (see .env.e2e.example)}
+      # The e2e storage connection uses the same pair, so the root user doubles
+      # as the app credentials.
+      MINIO_ROOT_USER: ${E2E_S3_ACCESS_KEY:?E2E_S3_ACCESS_KEY is required (see .env.e2e.example)}
+      MINIO_ROOT_PASSWORD: ${E2E_S3_SECRET_KEY:?E2E_S3_SECRET_KEY is required (see .env.e2e.example)}
     ports:
       - "${E2E_MINIO_PORT:-9000}:9000"
       - "${E2E_MINIO_CONSOLE_PORT:-9001}:9001"
@@ -198,8 +191,8 @@ services:
   minio-init:
     image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd
     environment:
-      MC_HOST_e2e: http://${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID is required (see .env.e2e.example)}:${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY is required (see .env.e2e.example)}@minio:9000
-    command: ["mb", "--ignore-existing", "e2e/${R2_BUCKET_NAME:?R2_BUCKET_NAME is required (see .env.e2e.example)}"]
+      MC_HOST_e2e: http://${E2E_S3_ACCESS_KEY:?E2E_S3_ACCESS_KEY is required (see .env.e2e.example)}:${E2E_S3_SECRET_KEY:?E2E_S3_SECRET_KEY is required (see .env.e2e.example)}@minio:9000
+    command: ["mb", "--ignore-existing", "e2e/${E2E_S3_BUCKET:?E2E_S3_BUCKET is required (see .env.e2e.example)}"]
     depends_on:
       minio:
         condition: service_healthy
