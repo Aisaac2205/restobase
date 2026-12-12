@@ -8,6 +8,10 @@ import { resolveUniqueSlug, slugify } from '../../common/utils/slugify';
 import { readLegacyR2Config, type S3StorageConfig } from './legacy-r2-config';
 
 export const LEGACY_STORAGE_NAME = 'R2 (legacy)';
+export const R2_ENV_DEPRECATION_WARNING =
+  `R2_* variables are deprecated and will be removed in the next major version. ` +
+  `Their bucket is the "${LEGACY_STORAGE_NAME}" storage connection: manage it from the Storage page, ` +
+  `then remove R2_* from the environment.`;
 /** Amber, from the UI palette: tells the legacy connection apart at a glance. */
 export const LEGACY_STORAGE_COLOR = '#f59e0b';
 /** Serializes the seed across API and worker replicas booting at once. */
@@ -41,6 +45,7 @@ export class LegacyStorageSeedService implements OnApplicationBootstrap {
       this.logger.log('R2_* not configured; skipping the legacy storage seed');
       return;
     }
+    this.logger.warn(R2_ENV_DEPRECATION_WARNING);
     try {
       await this.dataSource.transaction((manager) => this.seed(manager, legacy));
     } catch (error) {

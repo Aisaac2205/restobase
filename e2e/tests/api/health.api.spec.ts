@@ -1,6 +1,7 @@
 import { expectErrorEnvelope } from '../../support/envelope';
 import { BASE_URL, DIRECT_API_URL } from '../../support/env';
 import { expect, test } from '../../support/fixtures';
+import { E2E_STORAGE_NAME } from '../../support/storage-connection';
 
 test.describe('stack health', () => {
   test('reports the API, its database and object storage as up', async ({ request }) => {
@@ -11,10 +12,10 @@ test.describe('stack health', () => {
     const { data } = await response.json();
     expect(data.status).toBe('ok');
     expect(data.info.database.status).toBe('up');
-    // The default storage connection: in this stack, the `R2 (legacy)` one the
-    // API seeds at boot from the MinIO-backed R2_* variables.
+    // The default storage connection: in this stack, the MinIO bucket that the
+    // setup project registers through the API.
     expect(data.info.storage.status).toBe('up');
-    expect(data.info.storage.name).toBe('R2 (legacy)');
+    expect(data.info.storage.name).toBe(E2E_STORAGE_NAME);
   });
 
   // Defect D4 was resolved by keeping health internal. /health answers without

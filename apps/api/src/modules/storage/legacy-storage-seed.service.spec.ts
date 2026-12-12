@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { BackupJobEntity } from '../../database/entities/backup-job.entity';
@@ -7,6 +8,7 @@ import {
   LEGACY_STORAGE_COLOR,
   LEGACY_STORAGE_NAME,
   LegacyStorageSeedService,
+  R2_ENV_DEPRECATION_WARNING,
 } from './legacy-storage-seed.service';
 
 const R2_CONFIG: Record<string, unknown> = {
@@ -126,6 +128,29 @@ describe('LegacyStorageSeedService', () => {
   it('skips entirely without a complete R2 configuration', async () => {
     await build({ ...R2_CONFIG, 'r2.secretKey': '' }).onApplicationBootstrap();
     expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  describe('R2_* deprecation warning', () => {
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => warn.mockRestore());
+
+    it('warns on every boot while R2_* is configured, even with nothing left to seed', async () => {
+      arrange({ connections: 1, unpinnedJobs: false });
+      await build().onApplicationBootstrap();
+
+      expect(warn).toHaveBeenCalledWith(R2_ENV_DEPRECATION_WARNING);
+      expect(R2_ENV_DEPRECATION_WARNING).toContain(LEGACY_STORAGE_NAME);
+    });
+
+    it('stays quiet without R2_*', async () => {
+      await build({}).onApplicationBootstrap();
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 
   it('never stops the boot when the seed fails', async () => {
