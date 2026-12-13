@@ -35,7 +35,7 @@ The reason: a PROD connection is the source of truth. Modifying it from the app 
 
 **Failed-attempt limit.** 5 wrong passwords per admin in 15 minutes answer `429` with `Retry-After`, without checking the password again. Correct passwords are not counted, and one admin's checks run one at a time, so parallel requests cannot run more than 5 checks. The counter lives in the API process memory: a restart resets it, and each API instance keeps its own (the supported deployment runs one replica).
 
-**What a delete does.** It is a soft delete (`isActive = false`) of Restobase's own record: it removes the connection's metadata and access from the app and never connects to or changes the production database itself. Dumps already in R2 under the connection's slug stay in the bucket, but the app can no longer restore them: a restore looks up the dump's source by slug among active connections and refuses with `403`. A new connection never reuses the slug of a deleted one.
+**What a delete does.** It is a soft delete (`isActive = false`) of Restobase's own record: it removes the connection's metadata and access from the app and never connects to or changes the production database itself. Dumps already in storage under the connection's slug stay there, but the app can no longer restore them: a restore looks up the dump's source by slug among active connections and refuses with `403`. A new connection never reuses the slug of a deleted one.
 
 ### 1.2 Backups can only originate from PROD
 
@@ -208,7 +208,7 @@ The auth hook writes through the `pg` pool Better Auth already owns (`authPool`)
 
 ## 4. Connection credentials
 
-Passwords of registered DBs are **encrypted at rest** using AES-256-GCM in the `connections.password` column.
+Passwords of registered DBs are **encrypted at rest** using AES-256-GCM in the `connections.password` column. The same applies to the access key and secret key of storage connections (`storage_connections.accessKey` / `secretKey`), with the same `ENCRYPTION_KEY`.
 
 ### How it works
 
@@ -270,7 +270,7 @@ Combined with `class-validator` on each DTO (`@IsString`, `@IsUUID`, `@IsEnum`, 
 | User with a valid session deletes a PROD DB by mistake | Blocked: deleting a connection never touches the database it points to; it is a soft delete of Restobase's record, and for PROD it needs an admin's step-up confirmation (exact name + current password). Edits of a PROD connection and reclassification to PROD throw 403. See §1.1 |
 | Stolen admin session used to delete a PROD connection | Mitigated: the delete needs the admin's current password, checked server-side; 5 wrong passwords per admin in 15 minutes answer 429 (in-process counter, reset on restart). See §1.1 |
 | User maliciously restores an old dump on top of PROD | Blocked: `restore` throws 403 if target environment=PROD |
-| Dump exfiltrated via R2 URL | Mitigated: private bucket, access via R2 credentials (not public) |
+| Dump exfiltrated via storage URL | Mitigated: private R2/S3 bucket, downloads through presigned URLs; on Local, a 15-minute HMAC-signed link for one dump |
 | Session cookie stolen via XSS | Mitigated: `httpOnly` flag prevents JavaScript access to the cookie; strict CORS in prod limits the origin |
 | Control DB compromised → leak of PROD credentials | Mitigated: passwords encrypted with AES-256-GCM. Requires `ENCRYPTION_KEY` to decrypt. See §4 |
 | Audit log tampered with by a DBA with access | Mitigated: append-only trigger prevents UPDATE/DELETE on `audit_logs`. See §3 |

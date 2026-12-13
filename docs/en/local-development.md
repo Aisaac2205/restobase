@@ -37,7 +37,7 @@ pnpm install
 
 ```bash
 cp .env.example .env
-# Edit with real values (Better Auth, R2, DB_PASSWORD)
+# Edit with real values (Better Auth, DB_PASSWORD)
 ```
 
 > The root `.env` feeds both compose and the apps when running with `pnpm dev`. See [environment-variables.md](environment-variables.md) for the full reference.

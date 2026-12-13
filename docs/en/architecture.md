@@ -13,8 +13,9 @@ The API follows a **Modular Monolith** pattern: a single NestJS process split in
 | Module | Path | Responsibility |
 |--------|------|----------------|
 | `connections` | `src/modules/connections/` | CRUD for database connections (host, port, credentials, engine) |
-| `backup` | `src/modules/backup/` | On-demand dump execution and streaming to Cloudflare R2 |
-| `restore` | `src/modules/restore/` | Download a dump from R2 and restore it into the target database |
+| `backup` | `src/modules/backup/` | On-demand dump execution and streaming to the configured storage |
+| `restore` | `src/modules/restore/` | Download a dump from the configured storage and restore it into the target database |
+| `storage` | `src/modules/storage/` | Storage connections, R2/S3/Local providers, per-connection resolution (`StorageResolver`) and signed local downloads |
 | `queue` | `src/modules/queue/` | Redis client and BullMQ asynchronous queue setup |
 | `jobs` | `src/modules/jobs/` | Backup job lifecycle management |
 | `cronjobs` | `src/modules/cronjobs/` | Scheduled backup definitions |
@@ -41,7 +42,7 @@ apps/api/src/
 │
 ├── config/
 │   ├── database.config.ts       # TypeORM + PostgreSQL
-│   ├── r2.config.ts             # S3 client for Cloudflare R2
+│   ├── r2.config.ts             # Deprecated R2_* (only to create `R2 (legacy)`)
 │   └── env.validation.ts        # Env validation with Joi
 │
 ├── connections/                 # Seed script for initial connections
@@ -152,8 +153,8 @@ Backup creation and database restore requests return immediately with an HTTP 20
 ### 2. Connection-Level Concurrency Isolation
 Every job inspects active tasks for the target database. When an existing job is in a PENDING or RUNNING state for the same database, the API rejects the request with an HTTP 409 Conflict error to prevent lock contention and resource exhaustion.
 
-### 3. Direct Multipart Streaming to Cloudflare R2
-Native dump streams pipe directly into Cloudflare R2 without staging intermediate files on local container storage. The stream processor divides data into 32MB chunks with four concurrent part uploads. If an error occurs or a user cancels the task, Restobase issues an immediate abort signal to delete incomplete parts in object storage.
+### 3. Direct Multipart Streaming to Storage
+With an R2 or S3 storage connection, native dump streams pipe directly into the bucket without staging intermediate files on local container storage. The stream processor divides data into 32MB chunks with four concurrent part uploads. If an error occurs or a user cancels the task, Restobase issues an immediate abort signal to delete incomplete parts in object storage. With a Local storage connection, the dump is written to each of its paths (temporary file, fsync, then rename).
 
 ### 4. Two-Stage Coordinated Purge
 The purge process operates in two coordinated stages to prevent orphan files in cloud storage and inconsistent entries in the control database. First, Restobase issues the physical deletion command to the object storage bucket. Once the cloud provider confirms remote object removal, the platform purges the corresponding job record from the control database.
@@ -161,10 +162,10 @@ The purge process operates in two coordinated stages to prevent orphan files in 
 Rolling up comes first, in the same statement. Every delete of `backup_jobs` rows (retention, reconcile and failed-job hygiene) is one SQL statement that deletes the rows and adds their COMPLETED and FAILED counts, the size of the completed ones and the duration of each completed one to `backup_daily_rollups`, keyed by connection and UTC day. Because the delete and the rollup commit together, and `DELETE ... RETURNING` hands each row to exactly one statement, a row is rolled up exactly once even when two purges run at the same time. PENDING and RUNNING rows are deleted without being counted. `/jobs/analytics/daily` merges the live rows with the rollup, so its history, counts and percentiles survive a purge; storage-by-connection stays live-only because it tracks what is still stored. History purged before the rollup existed cannot be recovered.
 
 ### 5. Non-Destructive Dry-Run Simulation
-To validate retention policies before executing irreversible deletions, Restobase supports dry-run simulation mode. This operation computes configured retention rules and reports the exact list of candidate dumps, their IDs, and the total storage volume to be reclaimed, without modifying or deleting any remote objects. The per-connection preview (`POST /maintenance/retention/:slug/preview`) accepts the policies currently on screen, so it simulates a configuration before it is saved. It lists R2 once for the whole connection and returns, per category, the exact count and size of what a run would delete plus only those deletable dumps, oldest first and capped at 50 (`totalCandidates` carries the exact number); a run always deletes the full set. Running the retention of a connection (`POST /maintenance/retention/:slug/run`) is asynchronous: it enqueues one job on the `retention` queue and answers `202` with `{ jobId }` (`503` when the queue is unavailable), a second request while that run is waiting or active returns the same job, and `GET /maintenance/retention/:slug/run/:jobId` reports its state and, once finished, the per-category result. `GET /maintenance/retention/:slug/run/:jobId/stream` (SSE) streams the progress (dumps deleted of total) and the final result while the job runs; the status endpoint stays the source of truth after a reload. The web app follows a run on its own screen, `/cleanup/retention/:slug`, which keeps the job id in the `job` URL parameter. Remote objects are removed with batched `DeleteObjects` requests (up to 1000 keys), and a database row is purged only when both its dump and its manifest were deleted.
+To validate retention policies before executing irreversible deletions, Restobase supports dry-run simulation mode. This operation computes configured retention rules and reports the exact list of candidate dumps, their IDs, and the total storage volume to be reclaimed, without modifying or deleting any remote objects. The per-connection preview (`POST /maintenance/retention/:slug/preview`) accepts the policies currently on screen, so it simulates a configuration before it is saved. It lists the storage once for the whole connection and returns, per category, the exact count and size of what a run would delete plus only those deletable dumps, oldest first and capped at 50 (`totalCandidates` carries the exact number); a run always deletes the full set. Running the retention of a connection (`POST /maintenance/retention/:slug/run`) is asynchronous: it enqueues one job on the `retention` queue and answers `202` with `{ jobId }` (`503` when the queue is unavailable), a second request while that run is waiting or active returns the same job, and `GET /maintenance/retention/:slug/run/:jobId` reports its state and, once finished, the per-category result. `GET /maintenance/retention/:slug/run/:jobId/stream` (SSE) streams the progress (dumps deleted of total) and the final result while the job runs; the status endpoint stays the source of truth after a reload. The web app follows a run on its own screen, `/cleanup/retention/:slug`, which keeps the job id in the `job` URL parameter. On R2/S3, remote objects are removed with batched `DeleteObjects` requests (up to 1000 keys), and a database row is purged only when both its dump and its manifest were deleted.
 
 ### 6. Storage Capacity and Cloudflare R2 Limits
-Cloudflare R2 integration provides a generous free tier of ten gigabytes of monthly storage at zero cost with zero egress bandwidth fees. In addition, it includes one million Class A write operations and ten million Class B read operations every month without charge.
+When a Cloudflare R2 storage connection is used, its generous free tier provides ten gigabytes of monthly storage at zero cost with zero egress bandwidth fees. In addition, it includes one million Class A write operations and ten million Class B read operations every month without charge.
 
 The maximum individual object size supported by Cloudflare R2 is five terabytes. Restobase streams dumps using 32MB multipart parts, enabling single continuous archive streams of up to 320 GB without exceeding the ten thousand part ceiling of the S3 protocol.
 

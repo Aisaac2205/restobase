@@ -21,8 +21,9 @@ Before flipping the switch on a production deployment, confirm:
 
 ### Secrets
 
-- [ ] R2 credentials are **dedicated** to Restobase (not shared with other apps)
-- [ ] R2 bucket has **versioning enabled** (defence against accidental deletion)
+- [ ] The credentials of each R2/S3 storage connection are **dedicated** to Restobase (not shared with other apps)
+- [ ] The R2/S3 bucket has **versioning enabled** (defence against accidental deletion)
+- [ ] Every path of a Local storage connection is a mounted volume on **every** API replica
 - [ ] `BETTER_AUTH_SECRET` is stored in a secrets manager, not in `.env`
 - [ ] No `.env` files are committed (`git log --all --full-history -- '*.env'` should be empty)
 
@@ -50,7 +51,7 @@ Before flipping the switch on a production deployment, confirm:
 |--------|-----------|-----|
 | API `/health` status | Non-200 for > 2 min | Restobase is down |
 | Control DB connection count | At >80% of `max_connections` | Connection leak or scale issue |
-| R2 4xx error rate | Sustained for > 5 min | Credentials revoked, bucket misconfigured |
+| Storage (R2/S3) 4xx error rate | Sustained for > 5 min | Credentials revoked, bucket misconfigured |
 | Backup job failure rate | > 20% in last hour | Pattern of failures, not a one-off |
 
 ### Warning alerts (acknowledge within a few hours)
@@ -58,7 +59,7 @@ Before flipping the switch on a production deployment, confirm:
 | Metric | Threshold | Why |
 |--------|-----------|-----|
 | Backup job duration | 2× the 7-day rolling average | DB growth, network slowdown |
-| R2 bucket size growth | Sudden spike or sudden flatline | Misconfigured retention or stuck jobs |
+| Storage growth (bucket or local paths) | Sudden spike or sudden flatline | Misconfigured retention or stuck jobs |
 | Cronjob `nextRunAt` | More than 1 hour in the past with `isActive: true` | Scheduler is not firing |
 | Audit log volume | Order-of-magnitude change | Either a bug or a security event |
 
@@ -66,7 +67,7 @@ Before flipping the switch on a production deployment, confirm:
 
 - API 5xx rate (last 24h)
 - Backup job status distribution (completed / failed / running) over time
-- R2 bucket size and object count
+- Storage size and object count
 - Active connections by environment
 - Recent audit log entries with filter by user
 
@@ -82,7 +83,7 @@ For Prometheus/Grafana stacks, Restobase does **not** currently expose `/metrics
 2. Create a dedicated DB user with minimum permissions ([flow-database-management.md §permissions](flow-database-management.md#minimum-user-permissions-per-engine)).
 3. Register the connection via the Restobase UI.
 4. Test the connection from the UI.
-5. Trigger one manual backup; verify it appears in R2 and in the backup history.
+5. Trigger one manual backup; verify it appears in storage and in the backup history.
 6. Configure the cronjob schedule.
 
 ### 3.2 Rotate credentials or fix the host of a connection
@@ -93,7 +94,7 @@ A non-PROD connection can simply be edited from the UI. A PROD connection cannot
 2. In Restobase: register a NEW PROD connection with the new credentials or the corrected host. It gets a new slug.
 3. Migrate cronjobs to point at the new connection (via UI). Deleting a connection does not stop its cronjobs.
 4. Run a verification backup.
-5. Once stable, delete the old connection as an admin: the UI asks for its exact name and your current password (step-up confirmation; 5 wrong passwords in 15 minutes answer `429`). The delete is a soft delete in Restobase and never touches the source database. Dumps under the old slug stay in R2, but the app can no longer restore them, so keep the old connection while you may still need them.
+5. Once stable, delete the old connection as an admin: the UI asks for its exact name and your current password (step-up confirmation; 5 wrong passwords in 15 minutes answer `429`). The delete is a soft delete in Restobase and never touches the source database. Dumps under the old slug stay in storage, but the app can no longer restore them, so keep the old connection while you may still need them.
 6. On the source DB, drop the old user.
 
 ### 3.3 Rotate Restobase's own DB password
@@ -103,17 +104,17 @@ A non-PROD connection can simply be edited from the UI. A PROD connection cannot
 3. Redeploy (rolling restart fine, single replica).
 4. Confirm `/health` returns 200.
 
-### 3.4 Rotate R2 credentials
+### 3.4 Rotate storage credentials (R2/S3)
 
-1. In Cloudflare Dashboard → R2 → Manage R2 API Tokens → create new token with `Object Read & Write` scope on the Restobase bucket.
-2. Update `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the API service config.
-3. Redeploy.
-4. Trigger a manual backup; confirm it lands in R2.
-5. Delete the old token from Cloudflare.
+1. At the provider, create a new key with read and write access to the Restobase bucket (in Cloudflare: R2 → Manage R2 API Tokens → token with `Object Read & Write` scope).
+2. In Restobase → **Storage** → **Edit** the connection and paste the new access key and secret key (a blank secret keeps the current one). No redeploy needed.
+3. Click **Test**.
+4. Trigger a manual backup; confirm it lands in the bucket.
+5. Revoke the old key at the provider.
 
 ### 3.5 Restore a dump to a non-PROD target
 
-1. From Restobase UI → Restore → pick the dump from R2.
+1. From Restobase UI → Restore → pick the dump.
 2. Pick the target connection (must be DEV or SQA — PROD is blocked).
 3. Confirm the type-to-confirm prompt.
 4. Monitor the restore job until `completed`.
@@ -152,10 +153,10 @@ If 1 fails: restart the container. If 2 shows the API crashed on startup: check 
 1. Check error messages on the last 5 failed jobs: are they all the same error?
 2. If "`pg_dump` version mismatch": [troubleshooting §3.2](troubleshooting.md#32-pg_dump-version-mismatch).
 3. If "connection timeout": did the DB provider change something? Check provider's status page.
-4. If R2 errors: check Cloudflare status page, then check credentials.
+4. If storage errors: check the provider's status page (Cloudflare, AWS), then **Test** the connection in **Storage** and check its credentials.
 5. If something stranger: open API logs and look at the actual stack trace.
 
-### 4.3 R2 bucket near quota
+### 4.3 Storage near quota
 
 1. List old dumps:
    ```sql
@@ -166,8 +167,8 @@ If 1 fails: restart the container. If 2 shows the API crashed on startup: check 
    ```
 2. Decide retention policy with stakeholders.
 3. Today there is no automated cleanup. Manual deletion:
-   - From the Cloudflare R2 UI (slow, painful for many objects).
-   - Or with `rclone` / `aws s3` CLI against the R2 endpoint.
+   - From the provider's console, e.g. the Cloudflare R2 UI (slow, painful for many objects).
+   - Or with `rclone` / `aws s3` CLI against the bucket's endpoint (or by deleting files in the paths of a Local connection).
 4. After deletion, update `backup_jobs` rows to mark them archived/deleted (or leave them as historical records — `connectionName` will still show `(deleted)` if the source connection is gone).
 
 ### 4.4 Suspicious activity in audit logs
@@ -177,7 +178,7 @@ If 1 fails: restart the container. If 2 shows the API crashed on startup: check 
    SELECT * FROM audit_logs WHERE user_id = '<suspect>' ORDER BY created_at DESC LIMIT 100;
    ```
 2. Look for patterns: failed PROD modification attempts (good — the guards worked), repeated failed `DELETE /connections/:id` confirmations on a PROD connection (a stolen session guessing the admin password), unusual restore-from-PROD attempts, mass connection creation.
-3. If a session was compromised: revoke the session via the Better Auth admin API, or rotate `BETTER_AUTH_SECRET` to invalidate ALL sessions simultaneously. Rotate Restobase's R2 credentials as defence in depth.
+3. If a session was compromised: revoke the session via the Better Auth admin API, or rotate `BETTER_AUTH_SECRET` to invalidate ALL sessions simultaneously. Rotate Restobase's storage credentials as defence in depth.
 4. The audit log is **not cryptographically immutable** — a DBA with control-DB access can edit it ([security-model.md §3](security-model.md#3-audit)). Export the suspicious rows to a separate system before investigating, in case they get tampered with.
 
 ---
@@ -191,15 +192,15 @@ If the control database is lost, operations lose:
 - The ability to decrypt connection passwords if `ENCRYPTION_KEY` is not preserved.
 - Cronjob execution schedules.
 - Complete audit trail logs.
-- The catalog mapping stored dumps inside Cloudflare R2.
+- The storage connections and the catalog mapping the dumps stored in them.
 
 Consult the comprehensive platform restoration procedures in [disaster-recovery.md](disaster-recovery.md).
 
 ### Critical Custody of ENCRYPTION_KEY
-Database passwords are encrypted using AES-256-GCM. A backup of the control database is useless without the exact 64-character hexadecimal key stored in `ENCRYPTION_KEY`. Store this key in an external credential vault outside primary infrastructure.
+Database passwords and storage credentials are encrypted using AES-256-GCM. A backup of the control database is useless without the exact 64-character hexadecimal key stored in `ENCRYPTION_KEY`. Store this key in an external credential vault outside primary infrastructure.
 
 ### Minimum Acceptable Strategy
-- Daily `pg_dump` of the control database to an isolated external destination (never sharing the primary R2 bucket used by Restobase).
+- Daily `pg_dump` of the control database to an isolated external destination (never sharing the storage used by Restobase).
 - Minimum retention of 30 days for daily backups.
 - Recommended command for control database dumps:
   ```bash
@@ -237,7 +238,7 @@ For a major version upgrade:
 
 Things you'd expect to be automated but aren't, today:
 
-- **R2 lifecycle / retention policies** for old dumps
+- **Bucket (R2/S3) lifecycle / retention policies** for old dumps
 - **Cronjob audit trail** (cronjobs run in-process and don't go through the HTTP audit interceptor)
 - **Secret rotation reminders**
 - **Health check beyond `/health` 200** (no dependency health, no DB latency check)
