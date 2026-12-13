@@ -30,11 +30,13 @@ El `docker-compose.yml` de la raíz ejecuta la API, el Web, PostgreSQL y Redis a
 
 ```bash
 cp .env.example .env
-# Complete .env con los secretos y las contraseñas, REDIS_HOST=redis, el almacenamiento R2
+# Complete .env con los secretos y las contraseñas, REDIS_HOST=redis
 # y RESTOBASE_VERSION (una versión como 1.57.0; se recomienda fijarla).
 docker compose pull
 docker compose up -d
 ```
+
+El almacenamiento de los respaldos no va en `.env`: después del primer login, un admin crea la conexión de almacenamiento (Cloudflare R2, Amazon S3 o Local) en la página **Almacenamiento** y la marca como predeterminada.
 
 El Web responde en `http://localhost:5173` y reenvía las peticiones a `/api` hacia la API, que permanece en la red interna. Consulte [environment-variables.md](environment-variables.md#docker-compose-env-en-la-raíz) para ver todos los valores.
 
@@ -63,7 +65,7 @@ docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB
 docker compose up -d
 ```
 
-La restauración pierde lo que cambió después de la actualización (conexiones, historial de respaldos y registros de auditoría). Los archivos de respaldo que ya están en R2 se conservan.
+La restauración pierde lo que cambió después de la actualización (conexiones, historial de respaldos y registros de auditoría). Los archivos de respaldo que ya están en el almacenamiento se conservan.
 
 ### Construir las imágenes usted mismo
 
@@ -146,13 +148,11 @@ Referencia completa en [environment-variables.md](environment-variables.md). La 
 | `REDIS_PASSWORD` | sí en producción | Contraseña para autenticar con Redis mediante comando requirepass |
 | `REDIS_URL` | opcional | URL completa de Redis (`redis://...` o `rediss://...`). Prioritaria si está definida |
 | `REDIS_TLS` | no (default `false`) | Habilita TLS si conecta hacia un clúster Redis gestionado externo |
-| `R2_ACCOUNT_ID` | sí en producción | Identificador de cuenta Cloudflare (hexadecimal de 32 caracteres) |
-| `R2_ACCESS_KEY_ID` | sí en producción | Clave de acceso generada en R2 API Tokens |
-| `R2_SECRET_ACCESS_KEY` | sí en producción | Clave secreta generada en R2 API Tokens |
-| `R2_BUCKET_NAME` | sí en producción | Nombre del bucket R2 destinado a los respaldos |
 | `BACKUP_TIMEOUT_MS` | no (default `1800000`) | Límite máximo en milisegundos para operaciones de dump (30 minutos) |
 | `RESTORE_TIMEOUT_MS` | no (default `1800000`) | Límite de tiempo en milisegundos para una restauración completa, contado desde que empieza a ejecutarse: la descarga desde el almacenamiento de objetos y la CLI `pg_restore` / `mysql` en conjunto. Una restauración que lo supera falla y la cola sigue con la siguiente. El intercambio final de una restauración de MySQL nunca se corta a la mitad: termina o se revierte, y uno que termina tarde cuenta como restauración completada. Aumenta el valor si tus restauraciones tardan legítimamente más |
 | `RESTORE_LOCK_WAIT_TIMEOUT_MS` | no (default `30000`) | Milisegundos que una restauración espera cada bloqueo que otra sesión mantiene sobre las tablas del destino antes de fallar y dejar el destino sin cambios: una restauración de PostgreSQL cancela la sentencia de `pg_restore` que lleva esperando tanto tiempo, lo que revierte la restauración, y una de MySQL lo aplica a cada paso del intercambio final. Rige por cada intento de bloqueo, y mientras tanto las consultas de la aplicación del destino sobre esas tablas esperan |
+
+> **Almacenamiento**: no requiere variables. Las conexiones de almacenamiento (R2, S3 o Local) se crean desde la página **Almacenamiento** después del primer login, y sus credenciales quedan cifradas en la base de control con `ENCRYPTION_KEY`. Las variables `R2_*` están obsoletas: si siguen seteadas, la API crea con ellas la conexión `R2 (legacy)` al arrancar y registra un aviso; se eliminan en la próxima versión major (ver [environment-variables.md](environment-variables.md)).
 
 > **Red de Redis**: mantenga Redis en una red privada (la red de Docker o la red privada de Railway). Si debe atravesar una red pública, conéctese con una `REDIS_URL` con `rediss://` o defina `REDIS_TLS=true`.
 
@@ -208,7 +208,7 @@ Números honestos como baseline. **Validalos con tu workload** — son puntos de
 | Redis (BullMQ) | 50m | 200m | 64 MiB | 256 MiB |
 
 **Drivers de escalado**:
-- La memoria de la API crece con el **tamaño del dump durante el streaming**. `pg_dump` de una DB de 50GB no la carga toda en memoria (es streaming), pero partes del multipart upload a R2 hacen buffering. Si backupeás DBs grandes (>20GB), subí la memoria de la API a 1 GiB.
+- La memoria de la API crece con el **tamaño del dump durante el streaming**. `pg_dump` de una DB de 50GB no la carga toda en memoria (es streaming), pero partes del multipart upload a R2/S3 hacen buffering. Si backupeás DBs grandes (>20GB), subí la memoria de la API a 1 GiB.
 - La CPU de la API tiene spikes durante compresión de dump y restore. Spikes breves está bien; presión sostenida significa que estás cortito.
 - El Web es esencialmente gratis (nginx sirviendo archivos estáticos). Si tenés miles de usuarios concurrentes es otra conversación, pero para una herramienta interna de DevOps los defaults sobran.
 
@@ -239,9 +239,13 @@ services:
       - /mnt/nas/restobase:/mnt/nas/restobase           # ruta 2: un NAS ya montado en el host
 ```
 
-La conexión de almacenamiento define entonces `/var/lib/restobase/dumps` y `/mnt/nas/restobase`, las rutas **dentro** del contenedor. Para usar un NAS, móntelo primero en el host (NFS, o SMB con `cifs-utils`) y páselo como volumen; el contenedor debe poder escribir en él (con NFS, revise el mapeo de UID/GID y `root_squash`). El botón **Probar** de la pantalla de almacenamiento escribe, lee y borra un archivo de prueba en cada ruta.
+La conexión de almacenamiento define entonces `/var/lib/restobase/dumps` y `/mnt/nas/restobase`, las rutas **dentro** del contenedor. Para usar un NAS, móntelo primero en el host (NFS, o SMB con `cifs-utils`) y páselo como volumen; el contenedor debe poder escribir en él (con NFS, revise el mapeo de UID/GID y `root_squash`). El host de Restobase debe ser **Ubuntu 22.04 o más nuevo** (Docker Engine soporta Ubuntu 22.04/24.04 y posteriores); el NAS de destino puede ser una máquina más vieja, porque ahí no corre nada de Restobase. El botón **Probar** de la pantalla de almacenamiento escribe, lee y borra un archivo de prueba en cada ruta.
 
 Los dumps en rutas locales se descargan con un enlace firmado con una clave derivada de `ENCRYPTION_KEY`, válido por 15 minutos y para un solo dump (`GET /api/downloads/dump`). Rotar `ENCRYPTION_KEY` invalida los enlaces ya emitidos.
+
+### Servidor S3 propio
+
+Si quiere un almacenamiento compatible con S3 en su propia infraestructura, use **Garage**, **SeaweedFS** o **RustFS** y regístrelo como conexión **Amazon S3** con su endpoint (se admite `http`, con una advertencia en la UI). **No use MinIO**: su edición comunitaria fue archivada y sus imágenes ya no se publican en Docker Hub. (El stack e2e usa un build comunitario de MinIO solo como sustituto de pruebas.)
 
 ---
 
@@ -261,7 +265,7 @@ Recomendado: poner ambos detrás del mismo hostname (`restobase.example.com` par
 
 La API necesita acceso de red saliente a:
 
-- **Cloudflare R2** — `*.r2.cloudflarestorage.com` (HTTPS, port 443)
+- **Los endpoints de las conexiones de almacenamiento que configures** — R2 (`*.r2.cloudflarestorage.com`), el endpoint regional de S3 o tu propio servidor S3 (HTTPS, port 443, o el puerto de tu servidor)
 - **Cada DB gestionada/on-prem** que registres como conexión (TCP, varía — típicamente 5432/3306)
 
 Better Auth corre dentro del proceso de la API y conecta a la misma instancia de PostgreSQL — no se necesita egress adicional para auth. El container del Web **no tiene necesidades de red saliente** — solo sirve archivos estáticos.
@@ -272,7 +276,7 @@ Better Auth corre dentro del proceso de la API y conecta a la misma instancia de
 
 > ⚠️ **La API es single-replica, hoy.**
 
-El scheduler de cronjobs corre in-process (`@nestjs/schedule`). Si deployás la API con `replicas: 2` (o más), **cada réplica dispara cada backup programado**, produciendo dumps duplicados y desperdicio de R2.
+El scheduler de cronjobs corre in-process (`@nestjs/schedule`). Si deployás la API con `replicas: 2` (o más), **cada réplica dispara cada backup programado**, produciendo dumps duplicados y desperdicio de almacenamiento.
 
 | Servicio | Réplicas máximas | Réplicas mínimas | Por qué |
 |----------|------------------|------------------|---------|

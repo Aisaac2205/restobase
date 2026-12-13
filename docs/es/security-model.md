@@ -35,7 +35,7 @@ La razón: una conexión PROD es la fuente de verdad. Modificarla desde la app a
 
 **Límite de intentos fallidos.** 5 contraseñas incorrectas por admin en 15 minutos responden `429` con `Retry-After`, sin volver a comprobar la contraseña. Las contraseñas correctas no cuentan, y las comprobaciones de un mismo admin se ejecutan de una en una, así que las peticiones en paralelo no pueden ejecutar más de 5 comprobaciones. El contador vive en la memoria del proceso de la API: se reinicia al reiniciar la API, y cada instancia lleva el suyo (el despliegue soportado usa una sola réplica).
 
-**Qué hace una eliminación.** Es un soft delete (`isActive = false`) del registro propio de Restobase: quita los metadatos y el acceso de la conexión en la app, y nunca se conecta a la base de datos de producción ni la modifica. Los dumps que ya están en R2 bajo el slug de la conexión siguen en el bucket, pero la app ya no puede restaurarlos: un restore busca el origen del dump por slug entre las conexiones activas y lo rechaza con `403`. Una conexión nueva nunca reutiliza el slug de una eliminada.
+**Qué hace una eliminación.** Es un soft delete (`isActive = false`) del registro propio de Restobase: quita los metadatos y el acceso de la conexión en la app, y nunca se conecta a la base de datos de producción ni la modifica. Los dumps que ya están en el almacenamiento bajo el slug de la conexión siguen ahí, pero la app ya no puede restaurarlos: un restore busca el origen del dump por slug entre las conexiones activas y lo rechaza con `403`. Una conexión nueva nunca reutiliza el slug de una eliminada.
 
 ### 1.2 Los backups solo pueden originarse en PROD
 
@@ -208,7 +208,7 @@ El hook escribe a través del pool de `pg` (`authPool`) que Better Auth ya posee
 
 ## 4. Credenciales de conexión
 
-Las contraseñas de las DBs registradas se **cifran en reposo** usando AES-256-GCM en la columna `connections.password`.
+Las contraseñas de las DBs registradas se **cifran en reposo** usando AES-256-GCM en la columna `connections.password`. Lo mismo vale para la access key y la secret key de las conexiones de almacenamiento (`storage_connections.accessKey` / `secretKey`), con la misma `ENCRYPTION_KEY`.
 
 ### Cómo funciona
 
@@ -270,7 +270,7 @@ Combinado con `class-validator` en cada DTO (`@IsString`, `@IsUUID`, `@IsEnum`, 
 | Usuario con sesión válida borra una DB de PROD por error | Bloqueado: eliminar una conexión nunca toca la base de datos a la que apunta; es un soft delete del registro de Restobase y, para PROD, requiere la confirmación reforzada de un admin (nombre exacto + contraseña actual). Editar una conexión PROD o reclasificar una conexión como PROD lanza 403. Ver §1.1 |
 | Sesión de admin robada usada para eliminar una conexión PROD | Mitigado: la eliminación requiere la contraseña actual del admin, comprobada en el servidor; 5 contraseñas incorrectas por admin en 15 minutos responden 429 (contador en memoria del proceso, se reinicia al reiniciar). Ver §1.1 |
 | Usuario maliciosamente restaura un dump viejo sobre PROD | Bloqueado: `restore` lanza 403 si target environment=PROD |
-| Dump exfiltrado vía URL de R2 | Mitigado: bucket privado, acceso vía credenciales R2 (no público) |
+| Dump exfiltrado vía URL del almacenamiento | Mitigado: bucket R2/S3 privado, descargas con URLs prefirmadas; en Local, enlace firmado HMAC de 15 minutos para un solo dump |
 | Cookie de sesión robada vía XSS | Mitigado: el flag `httpOnly` impide el acceso de JavaScript a la cookie; CORS strict en prod limita origen |
 | DB de control comprometida → leak de credenciales de PROD | Mitigado: passwords cifrados con AES-256-GCM. Requiere `ENCRYPTION_KEY` para descifrar. Ver §4 |
 | Audit log adulterado por DBA con acceso | Mitigado: trigger append-only previene UPDATE/DELETE en `audit_logs`. Ver §3 |

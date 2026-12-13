@@ -13,7 +13,7 @@ Los siguientes objetivos definen los límites operativos del servicio:
 | Componente | RPO (Punto Máximo de Pérdida) | RTO (Tiempo Máximo de Retorno) | Estrategia |
 |---|---|---|---|
 | **Base de Control (`restobase`)** | 1 hora (con WAL archiving) o 24 horas (con dump diario) | 30 minutos | Restore de dump offsite o reproducción de WALs |
-| **Bases Gestionadas (PostgreSQL / MySQL)** | Determinado por la frecuencia del cronjob en R2 | 15 a 45 minutos (según tamaño del dump) | Descarga de R2, validación SHA-256 y restore transaccional |
+| **Bases Gestionadas (PostgreSQL / MySQL)** | Determinado por la frecuencia del cronjob | 15 a 45 minutos (según tamaño del dump) | Descarga desde el almacenamiento, validación SHA-256 y restore transaccional |
 | **Instancia Web y API** | 0 minutos (sin estado persistente local) | 10 minutos | Re-despliegue de contenedores Docker |
 
 ---
@@ -26,8 +26,8 @@ Para reconstruir la plataforma desde cero, el equipo de operaciones debe custodi
    Cadena hexadecimal de 64 caracteres (32 bytes). Se utiliza con AES-256-GCM para cifrar y descifrar las contraseñas de las bases de datos gestionadas en la tabla `connections`. Si este valor se pierde o se altera, ninguna contraseña registrada podrá descifrarse y las conexiones quedarán inutilizables.
 2. **`BETTER_AUTH_SECRET`**
    Cadena secreta utilizada para firmar las cookies de sesión y tokens de autenticación de usuarios.
-3. **Credenciales de Cloudflare R2**
-   `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET_NAME`. Permiten acceder al almacenamiento de los volcados y manifiestos.
+3. **Credenciales del almacenamiento**
+   Las credenciales de las conexiones de almacenamiento (R2/S3) viven cifradas en la base de control, de modo que `ENCRYPTION_KEY` y el respaldo de esa base bastan para recuperarlas. Aun así, guarde aparte el endpoint, el bucket y una clave de acceso (o las rutas de una conexión Local) para acceder a los volcados y manifiestos en un escenario forense.
 4. **`DATABASE_URL`**
    Cadena de conexión hacia la base de datos PostgreSQL 16+ dedicada para el control de Restobase.
 
@@ -61,10 +61,6 @@ BETTER_AUTH_URL=https://api.restobase.ejemplo.com
 BETTER_AUTH_ADMIN_EMAIL=admin@restobase.ejemplo.com
 BETTER_AUTH_ADMIN_PASSWORD=contraseña_inicial_temporal
 CORS_ORIGIN=https://app.restobase.ejemplo.com
-R2_ACCOUNT_ID=cuenta_cloudflare_r2
-R2_ACCESS_KEY_ID=clave_acceso_r2
-R2_SECRET_ACCESS_KEY=secreto_acceso_r2
-R2_BUCKET_NAME=nombre_del_bucket
 RESTORE_TIMEOUT_MS=1800000
 RESTORE_LOCK_WAIT_TIMEOUT_MS=30000
 ```
@@ -107,7 +103,7 @@ Ejecute una consulta HTTP contra el endpoint de salud de la API:
 curl -f http://localhost:3000/health
 ```
 
-La respuesta debe indicar código 200 y reportar el estado de la base de datos y de Cloudflare R2.
+La respuesta debe indicar código 200 y reportar el estado de la base de datos y del almacenamiento por defecto.
 
 ---
 
@@ -124,17 +120,17 @@ Si dispone de una copia de seguridad reciente de la base `restobase`:
 3. Inicie el contenedor `restobase-api`.
 4. Inicie sesión y verifique que las conexiones y los cronjobs aparezcan en el panel.
 
-### Escenario B. Reconstrucción Forense Directamente desde R2
-Si la base de datos de control se destruyó por completo sin copia de respaldo, los volcados de sus bases de datos gestionadas siguen intactos en Cloudflare R2. Cada respaldo almacena dos archivos asociados:
+### Escenario B. Reconstrucción Forense Directamente desde el Almacenamiento
+Si la base de datos de control se destruyó por completo sin copia de respaldo, los volcados de sus bases de datos gestionadas siguen intactos en el almacenamiento (bucket R2/S3 o rutas locales). Cada respaldo almacena dos archivos asociados:
 
 * `ruta/al/volcado.dump`: archivo comprimido con los datos físicos.
 * `ruta/al/volcado.manifest.json`: manifiesto versión 2 con metadatos de integridad.
 
 Para recuperar la información:
 
-1. Liste los objetos del bucket utilizando la herramienta oficial de AWS o Rclone:
+1. Liste los objetos del bucket utilizando la herramienta oficial de AWS o Rclone con el endpoint de la conexión (en una conexión Local, recorra sus rutas directamente):
    ```bash
-   aws s3 ls s3://nombre_del_bucket/ --recursive --endpoint-url https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com
+   aws s3 ls s3://nombre_del_bucket/ --recursive --endpoint-url https://<account-id>.r2.cloudflarestorage.com
    ```
 2. Descargue e inspeccione el archivo `.manifest.json` más reciente de cada conexión:
    ```json
@@ -152,8 +148,8 @@ Para recuperar la información:
      }
    }
    ```
-3. Registre nuevamente la conexión en la interfaz de Restobase utilizando el mismo motor y nombre de base de datos indicado en el manifiesto.
-4. Concurra a la sección de restauración, seleccione el volcado correspondiente desde R2 y ejecute la recuperación hacia un entorno no productivo para certificar los datos.
+3. Registre nuevamente en **Almacenamiento** la conexión de almacenamiento (mismo bucket o rutas) como predeterminada, y luego la conexión en la interfaz de Restobase utilizando el mismo motor y nombre de base de datos indicado en el manifiesto.
+4. Concurra a la sección de restauración, seleccione el volcado correspondiente y ejecute la recuperación hacia un entorno no productivo para certificar los datos.
 
 ### Escenario C. Restauración de una Base de Datos Gestionada Destruida
 Cuando una base de datos operativa sufre un incidente grave:
@@ -172,4 +168,4 @@ Una estrategia de respaldo sin pruebas periódicas de restauración ofrece una f
 
 * **Mensual:** Ejecutar el script automatizado `scripts/restore-drill.sh` contra los motores de prueba locales (`db-test-pg` y `db-test-mysql`).
 * **Trimestral:** Simular la reconstrucción de la base de control en un servidor independiente utilizando las copias de seguridad offsite y la clave `ENCRYPTION_KEY` custodiada.
-* **Semestral:** Auditoría de permisos en Cloudflare R2 y rotación de tokens de acceso.
+* **Semestral:** Auditoría de permisos de las credenciales de almacenamiento y rotación de sus claves de acceso.

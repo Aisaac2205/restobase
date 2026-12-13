@@ -34,15 +34,11 @@ BETTER_AUTH_ADMIN_PASSWORD=<password-fuerte>
 # Generar con: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ENCRYPTION_KEY=<string-hex-de-64-chars>
 
-# ── Cloudflare R2 (opcional en dev, required en producción) ────
-R2_ACCOUNT_ID=<your-cloudflare-account-id>
-R2_ACCESS_KEY_ID=<your-r2-access-key-id>
-R2_SECRET_ACCESS_KEY=<your-r2-secret-access-key>
-R2_BUCKET_NAME=restobase-dumps
-R2_PUBLIC_BASE_URL=
-# Override opcional del endpoint para stores compatibles con S3 como MinIO.
-# Dejarlo sin setear para Cloudflare R2. Ver la nota debajo del bloque.
-# R2_ENDPOINT=http://minio:9000
+# ── Almacenamiento de backups ──────────────────────────────────
+# No hace falta ninguna variable: un admin crea las conexiones de almacenamiento
+# (Cloudflare R2, Amazon S3 o rutas locales) desde la página Almacenamiento y las
+# credenciales quedan cifradas en la base con ENCRYPTION_KEY.
+# Obsoletas: R2_* (ver la nota debajo del bloque).
 
 # ── Restore y Backup (opcional) ────────────────────────────────
 # Límite de tiempo en milisegundos para una restauración completa, contado desde
@@ -92,7 +88,7 @@ DB_PASSWORD=changeme
 
 > En Docker Compose, `DATABASE_URL` usa el nombre del servicio como host (`db` en lugar de `localhost`).
 >
-> `R2_ENDPOINT` (opcional) apunta el almacenamiento de backups a un servidor compatible con S3 como MinIO en lugar de Cloudflare R2. Tiene que ser una URL `http://` o `https://`. Cuando está seteada, el endpoint deja de derivarse de `R2_ACCOUNT_ID` (que puede quedar vacía), las requests usan path-style (`<endpoint>/<bucket>/<key>`), y la access key, la secret key y el bucket siguen siendo obligatorios. Las URLs firmadas de descarga embeben este endpoint, así que tiene que ser alcanzable por quien las abra. Dejarla sin setear (o vacía) para Cloudflare R2: el comportamiento no cambia.
+> **Obsoletas: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` y `R2_ENDPOINT`.** Siguen funcionando, pero se eliminan en la próxima versión major. Si están seteadas, al arrancar la API crea con ellas una conexión de almacenamiento llamada `R2 (legacy)` (credenciales cifradas; queda como predeterminada si no había ninguna) y le asigna todos los backups anteriores. Mientras sigan seteadas, cada arranque registra un aviso de obsolescencia. Una vez que `R2 (legacy)` existe, se pueden quitar del entorno. `R2_PUBLIC_BASE_URL` se eliminó (nunca se usaba). Una instalación nueva no necesita ninguna variable de almacenamiento.
 >
 > `REDIS_HOST` es obligatorio cuando `NODE_ENV=production`, salvo que se defina `REDIS_URL`; fuera de producción su valor por defecto es `localhost`. Si no se define ninguna de las dos, la API no arranca en lugar de conectarse silenciosamente a `localhost`. Mantenga Redis en una red privada (la red de Docker Compose o la red privada de Railway); si debe atravesar una red pública, use una `REDIS_URL` con `rediss://` o `REDIS_TLS=true`.
 >
@@ -171,13 +167,7 @@ BETTER_AUTH_ADMIN_EMAIL=admin@miempresa.com
 # más arriba).
 BETTER_AUTH_ADMIN_PASSWORD=<password-fuerte>
 
-# ── Cloudflare R2 (vacíos OK en development) ───────────────────
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=restobase-dumps
-R2_PUBLIC_BASE_URL=
-# R2_ENDPOINT=http://minio:9000  # solo stores compatibles con S3; sin setear para Cloudflare R2
+# ── Almacenamiento: sin variables; se configura en la página Almacenamiento ──
 
 # ── Notificaciones por correo con Resend (opcional) ────────────
 # Dejar vacío para operar sin alertas por correo. Ver docs/es/notifications.md.
