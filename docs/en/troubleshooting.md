@@ -24,9 +24,10 @@ Common failure modes during install, configuration, and operation, with concrete
 | Restore fails: `403 Forbidden, restore to PROD blocked` | [§3.3](#33-restore-blocked-by-prod-rule) |
 | Cronjob does not fire | [§3.4](#34-cronjob-does-not-fire) |
 | Cronjob fires twice | [§3.5](#35-cronjob-fires-twice) |
+| Backup completed with a warning: `X of N copies` | [§3.6](#36-backup-completed-with-a-warning) |
 | Railway: nginx returns 404 on `/` | [§4.1](#41-railway-nginx-404) |
 | Railway: web loads with empty config strings | [§4.2](#42-vite-vars-not-baked) |
-| Railway: `EPROTO SSL alert 40` from API | [§4.3](#43-r2-ssl-alert-40) |
+| R2 storage connection: `EPROTO SSL alert 40` from API | [§4.3](#43-r2-ssl-alert-40) |
 | Docker: web container restart loop, `99-config.sh: not found` | [§4.4](#44-script-shebang-crlf) |
 | Production: API refuses to boot with `REDIS_HOST is required in production` | [§4.5](#45-redis-target-missing-in-production) |
 | Audit logs all show `environment: dev` even for PROD operations | [§5.1](#51-audit-environment-defaults-to-dev) |
@@ -159,16 +160,16 @@ Then `SELECT pg_reload_conf();` or restart Postgres.
 **Symptom**: Backup job stays in `running` state indefinitely. No error.
 
 **Possible causes**:
-- The DB has very large tables and `pg_dump` is genuinely working — check API logs for progress, monitor R2 bucket size.
+- The DB has very large tables and `pg_dump` is genuinely working — check API logs for progress, monitor storage size.
 - Network drop between Restobase and the source DB silently dropped the connection (no retry today).
-- R2 upload stalled (rare — `@aws-sdk/lib-storage` handles multipart well).
+- R2/S3 upload stalled (rare — `@aws-sdk/lib-storage` handles multipart well).
 
 **Diagnosis**:
 ```bash
 # In the Restobase API container/host:
 ps aux | grep pg_dump            # is the dump process still alive?
 docker stats restobase-api          # CPU/memory/network usage
-# Check R2 bucket: are new parts being uploaded?
+# Check the bucket: are new parts being uploaded?
 ```
 
 **Fix today**: kill and retry. The backup job status will need to be manually updated in the DB (`UPDATE backup_jobs SET status='failed' WHERE id='...'`) — there is no UI button to cancel.
@@ -216,6 +217,14 @@ FROM cronjobs WHERE name = '<your job name>';
 
 **Fix**: scale the API service down to 1 replica until the BullMQ + Redis migration is implemented (also in [architecture-roadmap.md](architecture-roadmap.md)).
 
+### 3.6 Backup completed with a warning
+
+**Symptom**: A backup to a **Local** storage connection completes but shows `X of N copies`, and a `backup.degraded` notification arrives naming the path that failed.
+
+**Cause**: One of the connection's paths could not be written: it is not mounted (or is not a volume in that container), it is full, or the container lacks write permission.
+
+**Fix**: Check the path named in the notification, mount it as a volume on every API replica ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) and validate with **Test** on the **Storage** page.
+
 ---
 
 ## 4. Deployment (Railway)
@@ -241,11 +250,11 @@ FROM cronjobs WHERE name = '<your job name>';
 
 ### 4.3 R2 SSL alert 40
 
-**Symptom**: API logs show `EPROTO ... SSL alert 40` when trying to upload to R2.
+**Symptom**: API logs (or the **Test** button of an R2 connection) show `EPROTO ... SSL alert 40` when trying to upload to R2.
 
-**Cause**: `R2_ACCOUNT_ID` is wrong, producing an invalid endpoint hostname. Often confused with `R2_ACCESS_KEY_ID`.
+**Cause**: The account ID in the connection's endpoint (`https://<account-id>.r2.cloudflarestorage.com`) is wrong, producing an invalid hostname. Often confused with the access key.
 
-**Fix**: Verify `R2_ACCOUNT_ID` in the Cloudflare Dashboard (top right of any account screen, 32-char hex). It is **different** from `R2_ACCESS_KEY_ID` (which is generated when you create an R2 API Token).
+**Fix**: In **Storage**, edit the connection and verify the endpoint's account ID in the Cloudflare Dashboard (top right of any account screen, 32-char hex). It is **different** from the access key (which is generated when you create an R2 API Token). Validate with **Test**. On installs still using the deprecated `R2_*` variables, check `R2_ACCOUNT_ID`.
 
 ### 4.4 Script shebang CRLF
 

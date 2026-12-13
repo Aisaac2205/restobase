@@ -45,7 +45,7 @@ Restart the API service after adding the variables.
    - **Notify all active administrators**: automatically includes every active user with the `admin` role.
    - **Additional recipients**: optional extra addresses (for example, an operations mailing list).
    - **Alert rules**:
-     - **Backup failed** (enabled by default): alerts after final retry exhaustion on scheduled or manual backups.
+     - **Backup failed** (enabled by default): alerts after final retry exhaustion on scheduled or manual backups. The same rule sends `backup.degraded` when a backup to Local storage completes with missing copies, naming the path that failed.
      - **Restore failed** (enabled by default): alerts when a restore exits with an error.
      - **Restore completed** (disabled by default): sends a confirmation when a restore succeeds.
      - **Retention cleanup failed** (enabled by default): alerts when automatic pruning fails.

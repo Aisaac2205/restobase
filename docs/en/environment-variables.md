@@ -34,15 +34,11 @@ BETTER_AUTH_ADMIN_PASSWORD=<strong-password>
 # Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ENCRYPTION_KEY=<64-char-hex-string>
 
-# ── Cloudflare R2 (optional in dev, required in production) ────
-R2_ACCOUNT_ID=<your-cloudflare-account-id>
-R2_ACCESS_KEY_ID=<your-r2-access-key-id>
-R2_SECRET_ACCESS_KEY=<your-r2-secret-access-key>
-R2_BUCKET_NAME=restobase-dumps
-R2_PUBLIC_BASE_URL=
-# Optional endpoint override for S3-compatible stores such as MinIO. Leave it
-# unset for Cloudflare R2. See the note below the block.
-# R2_ENDPOINT=http://minio:9000
+# ── Backup storage ─────────────────────────────────────────────
+# No variable needed: an admin creates the storage connections
+# (Cloudflare R2, Amazon S3 or local paths) from the Storage page, and the
+# credentials are stored encrypted in the database with ENCRYPTION_KEY.
+# Deprecated: R2_* (see the note below the block).
 
 # ── Restore and Backup (optional) ──────────────────────────────
 # Time limit in milliseconds for a whole restore, counted from when it starts
@@ -90,7 +86,7 @@ DB_PASSWORD=changeme
 
 > In Docker Compose, `DATABASE_URL` uses the service name as the host (`db` instead of `localhost`).
 >
-> `R2_ENDPOINT` (optional) points the backup storage at an S3-compatible server such as MinIO instead of Cloudflare R2. It must be an `http://` or `https://` URL. When it is set, the endpoint is no longer derived from `R2_ACCOUNT_ID` (which can then stay empty), requests use path-style addressing (`<endpoint>/<bucket>/<key>`), and the access key, secret key and bucket are still required. Presigned download URLs embed this endpoint, so it must be reachable by whoever follows them. Leave it unset (or blank) for Cloudflare R2: behavior is then unchanged.
+> **Deprecated: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` and `R2_ENDPOINT`.** They still work, but will be removed in the next major version. If they are set, the API uses them at boot to create a storage connection named `R2 (legacy)` (credentials encrypted; it becomes the default if there was none) and pins every earlier backup to it. While they stay set, every boot logs a deprecation warning. Once `R2 (legacy)` exists, you can remove them from the environment. `R2_PUBLIC_BASE_URL` has been removed (it was never used). A new install needs no storage variable.
 >
 > `REDIS_HOST` is required when `NODE_ENV=production` unless `REDIS_URL` is set; outside production it defaults to `localhost`. Without either, the API refuses to boot instead of silently connecting to `localhost`. Keep Redis on a private network (the Docker Compose network or Railway private networking); if it must cross a public network, use a `rediss://` `REDIS_URL` or `REDIS_TLS=true`.
 >
@@ -167,13 +163,7 @@ BETTER_AUTH_ADMIN_EMAIL=admin@mycompany.com
 # 12 to 128 characters and the password policy (see the API section above).
 BETTER_AUTH_ADMIN_PASSWORD=<strong-password>
 
-# ── Cloudflare R2 (empty OK in development) ────────────────────
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=restobase-dumps
-R2_PUBLIC_BASE_URL=
-# R2_ENDPOINT=http://minio:9000  # S3-compatible stores only; leave unset for Cloudflare R2
+# ── Storage: no variables; configured on the Storage page ──────
 
 # ── Email Notifications via Resend (optional) ──────────────────
 # Leave blank to run without email alerts. See docs/en/notifications.md.

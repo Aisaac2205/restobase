@@ -80,10 +80,8 @@ REDIS_PORT=\${{Redis.REDISPORT}}
 REDIS_PASSWORD=\${{Redis.REDISPASSWORD}}
 BETTER_AUTH_SECRET=<64-char-hex-string>
 BETTER_AUTH_URL=https://<web-domain>
-R2_ACCOUNT_ID=<cloudflare-account-id>
-R2_ACCESS_KEY_ID=<r2-access-key-id>
-R2_SECRET_ACCESS_KEY=<r2-secret-key>
-R2_BUCKET_NAME=restobase-dumps
+# Backup storage is not an env var: create it
+# on the Storage page after the first sign-in
 
 # restobase-web
 VITE_APP_BASE_URL=https://<public-domain>
