@@ -80,7 +80,8 @@ REDIS_PORT=\${{Redis.REDISPORT}}
 REDIS_PASSWORD=\${{Redis.REDISPASSWORD}}
 BETTER_AUTH_SECRET=<64-char-hex-string>
 BETTER_AUTH_URL=https://<web-domain>
-# Backup storage is not an env var: create it on the Storage page after sign-in
+# Backup storage is not an env var: create it
+# on the Storage page after the first sign-in
 
 # restobase-web
 VITE_APP_BASE_URL=https://<public-domain>
