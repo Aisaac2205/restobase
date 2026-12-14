@@ -14,6 +14,7 @@ import type {
   StorageUploadOptions,
 } from '../backup/storage-provider.interface';
 import { StorageResolutionError } from './storage-resolution.error';
+import { isKernelFsPath } from './local-path';
 
 const TMP_SUFFIX = '.tmp';
 const PROBE_PREFIX = '.restobase-probe-';
@@ -74,6 +75,7 @@ export class LocalStorageProvider implements StorageProvider {
     const failed: string[] = [];
     for (const [index, root] of this.roots.entries()) {
       try {
+        this.assertNotKernelFs(root);
         await mkdir(root, { recursive: true });
         await access(root, constants.W_OK);
       } catch (error) {
@@ -227,6 +229,12 @@ export class LocalStorageProvider implements StorageProvider {
     return target;
   }
 
+  // A connection saved before paths were validated may still hold one; it is
+  // refused here, never handed to mkdir (see isKernelFsPath).
+  private assertNotKernelFs(root: string): void {
+    if (isKernelFsPath(root)) throw new Error('path is on /proc, /sys or /dev');
+  }
+
   private assertSafeKey(key: string): void {
     const badSegment = key.split('/').some((s) => s === '..' || s === '.' || s === '');
     if (badSegment || /[\0\\]/.test(key) || isAbsolute(key)) {
@@ -239,6 +247,7 @@ export class LocalStorageProvider implements StorageProvider {
     const tmpPath = `${finalPath}.${randomUUID()}${TMP_SUFFIX}`;
     const target: UploadTarget = { index, path: root, finalPath, tmpPath };
     try {
+      this.assertNotKernelFs(root);
       await mkdir(dirname(finalPath), { recursive: true });
       target.handle = await open(target.tmpPath, 'wx');
     } catch (error) {

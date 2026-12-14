@@ -108,5 +108,16 @@ describe('StorageProbe', () => {
       expect(result.paths?.[0].success).toBe(true);
       expect(result.paths?.[1].success).toBe(false);
     });
+
+    it('refuses a kernel filesystem path without touching the disk', async () => {
+      const result = await probe.probe({
+        storageType: StorageType.LOCAL,
+        endpoint: null, region: null, bucket: null,
+        forcePathStyle: false, accessKey: null, secretKey: null,
+        localPaths: ['/proc/restobase-probe'],
+      });
+      expect(result.success).toBe(false);
+      expect(result.paths?.[0]).toMatchObject({ success: false, error: expect.stringContaining('/proc') });
+    });
   });
 });

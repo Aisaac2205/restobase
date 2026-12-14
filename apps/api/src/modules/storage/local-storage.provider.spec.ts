@@ -46,6 +46,18 @@ describe('LocalStorageProvider', () => {
     ).rejects.toThrow('No local path accepted shop/y.dump');
   });
 
+  it('skips a kernel filesystem path instead of creating directories in it', async () => {
+    const provider = new LocalStorageProvider(['/proc/restobase-dumps', rootB]);
+
+    const results = await provider.upload('shop/x.dump', streamOf('data'));
+
+    expect(results[0]).toMatchObject({ index: 0, success: false, error: expect.stringContaining('/proc') });
+    expect(results[1]).toMatchObject({ index: 1, success: true });
+    await expect(new LocalStorageProvider(['/sys/restobase']).checkHealth()).resolves.toMatchObject({
+      status: 'down',
+    });
+  });
+
   it('removes partial files when the upload is aborted', async () => {
     const provider = new LocalStorageProvider([rootA]);
     const controller = new AbortController();

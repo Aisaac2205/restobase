@@ -3,6 +3,7 @@ import { HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
 import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
 import { randomUUID } from 'crypto';
 import { join } from 'path';
+import { isKernelFsPath } from './local-path';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { StorageType } from '../../database/enums/storage-type.enum';
 import {
@@ -77,6 +78,10 @@ export class StorageProbe {
   private async probePath(index: number, dir: string): Promise<StoragePathTestResult> {
     const start = Date.now();
     const marker = join(dir, `.restobase-probe-${randomUUID()}`);
+    // Checked before touching the disk: mkdir under /proc would never return.
+    if (isKernelFsPath(dir)) {
+      return { index, success: false, latencyMs: 0, error: 'La ruta no puede estar en /proc, /sys ni /dev.' };
+    }
     try {
       await mkdir(dir, { recursive: true });
       await writeFile(marker, 'ok', { flag: 'wx' });
