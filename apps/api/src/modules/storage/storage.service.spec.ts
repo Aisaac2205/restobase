@@ -101,6 +101,8 @@ describe('StorageService', () => {
     ['a traversal segment', ['/mnt/../etc']],
     ['a null byte', ['/mnt/a\0b']],
     ['duplicate paths', ['/mnt/a', '/mnt/a']],
+    ['a /proc path', ['/proc/restobase']],
+    ['a /sys path reached through dot segments', ['/./sys/dumps']],
     ['an empty list', []],
   ])('rejects local paths with %s', async (_case, localPaths) => {
     await expect(service.create({ ...localDto, localPaths })).rejects.toBeInstanceOf(

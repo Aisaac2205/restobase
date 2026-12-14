@@ -13,6 +13,7 @@ import { UpdateStorageConnectionDto } from './dto/update-storage-connection.dto'
 import { DeleteStorageConnectionDto } from './dto/delete-storage-connection.dto';
 import { StorageRepository } from './storage.repository';
 import { StorageProbe, StorageProbeTarget } from './storage-probe.service';
+import { isKernelFsPath } from './local-path';
 import { StorageTestResult } from './interfaces/storage-test-result.interface';
 
 const PG_UNIQUE_VIOLATION = '23505';
@@ -197,6 +198,9 @@ export class StorageService {
       }
       if (!StorageService.isAbsolutePath(path)) {
         throw new BadRequestException(`La ruta local debe ser absoluta: "${path}".`);
+      }
+      if (isKernelFsPath(path)) {
+        throw new BadRequestException(`La ruta local no puede estar en /proc, /sys ni /dev: "${path}".`);
       }
     }
     if (new Set(cleaned).size !== cleaned.length) {
