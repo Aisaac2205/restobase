@@ -108,9 +108,11 @@ The dev api and web run their own local images (`restobase-api:dev`, `restobase-
 | Service | URL |
 |---------|-----|
 | Web | `http://localhost:5173` |
-| API | `http://localhost:3000` |
-| API (debug) | `localhost:9229` |
+| API | `http://localhost:5173/api` (through the web proxy) |
 | DB | `localhost:5432` |
+| Redis | `localhost:6379` |
+
+The API's port 3000 is not published to the host: call the API through the web proxy, as the browser does. `/health` is outside the `/api` prefix, so check it from inside the container: `docker compose exec api node -e "fetch('http://localhost:3000/health').then(r => r.text()).then(console.log)"`.
 
 ### Production (no hot reload)
 
@@ -129,7 +131,7 @@ It builds the production targets from your checkout as `restobase-api:local` and
 | Service | URL |
 |---------|-----|
 | Web | `http://localhost:5173` (container port 80) |
-| API | `http://localhost:3000` |
+| API | `http://localhost:5173/api` (through the web proxy) |
 | DB | (not exposed to the host, internal network only `db:5432`) |
 
 ### Testing DBs (PostgreSQL + MySQL)
