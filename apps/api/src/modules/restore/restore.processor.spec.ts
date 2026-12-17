@@ -55,4 +55,24 @@ describe('RestoreProcessor', () => {
       'lease-token-123',
     );
   });
+
+  it('reads the dump key of a restore queued before r2Key was renamed', async () => {
+    const legacyJob = {
+      data: {
+        jobId: 'restore-legacy',
+        dto: { targetConnectionId: 'conn-1', r2Key: 'billing/manual/a.dump', isDryRun: false },
+        user: { id: 'user-1', email: 'admin@restobase.dev', name: 'Admin', role: 'admin' },
+        leaseToken: 'lease-token-legacy',
+      },
+    } as unknown as Job<RestoreJobPayload>;
+
+    await processor.process(legacyJob);
+
+    expect(mockRestoreService.executeRestoreAsync).toHaveBeenCalledWith(
+      'restore-legacy',
+      expect.objectContaining({ storageKey: 'billing/manual/a.dump' }),
+      expect.anything(),
+      'lease-token-legacy',
+    );
+  });
 });

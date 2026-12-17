@@ -26,7 +26,11 @@ import { HistorySummaryQueryDto } from './dto/history-summary-query.dto';
 import { ListHistoryQueryDto } from './dto/list-history-query.dto';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
-import { R2Service } from './r2.service';
+import { StorageProvider, StorageReplicaResult } from './storage-provider.interface';
+import {
+  StorageResolutionError,
+  StorageResolver,
+} from '../storage/storage-resolver.service';
 import {
   BACKUP_LEASE_HEARTBEAT_MS,
   BACKUP_LEASE_RENEWAL_DEADLINE_MS,
@@ -39,8 +43,8 @@ import { markJobStreamClosed } from './backup-stream';
 import { BackupResult } from './interfaces/backup-result.interface';
 import { BackupHistoryItem } from './interfaces/backup-history-item.interface';
 import { BackupHistorySummary } from './interfaces/backup-history-summary.interface';
-import { R2Object } from './interfaces/r2-object.interface';
-import { EnrichedR2Object } from './interfaces/enriched-r2-object.interface';
+import { StorageObject } from './interfaces/storage-object.interface';
+import { StoredDump } from './interfaces/stored-dump.interface';
 import { BackupStrategy } from './interfaces/backup-strategy.interface';
 import {
   BackupAbortReason,
@@ -103,7 +107,7 @@ export class BackupService implements OnApplicationBootstrap {
   constructor(
     private readonly backupRepository: BackupRepository,
     private readonly backupLeaseRepository: BackupLeaseRepository,
-    private readonly r2Service: R2Service,
+    private readonly storageResolver: StorageResolver,
     private readonly connectionsService: ConnectionsService,
     private readonly sseService: SseService,
     @InjectQueue(BACKUP_QUEUE_NAME)
@@ -203,6 +207,12 @@ export class BackupService implements OnApplicationBootstrap {
       );
     }
 
+    // A new job is pinned to the current default for life. With no default the
+    // request fails with the reason rather than writing somewhere unchosen.
+    const { storageConnectionId } = await this.resolveForRequest(() =>
+      this.storageResolver.resolveDefault(),
+    );
+
     let job: BackupJobEntity | undefined;
     let created = false;
 
@@ -225,6 +235,7 @@ export class BackupService implements OnApplicationBootstrap {
         triggeredBy: user.id,
         category,
         storageKeyVersion: STORAGE_KEY_VERSION.NEW,
+        storageConnectionId,
       });
 
       if (result.created) {
@@ -395,11 +406,17 @@ export class BackupService implements OnApplicationBootstrap {
 
     let heartbeatTimer: NodeJS.Timeout | null = null;
     let timeoutTimer: NodeJS.Timeout | null = null;
+    // Unset when the job's storage cannot be resolved: nothing was written to clean up.
+    let storage: StorageProvider | undefined;
 
     try {
       if (abortController.signal.aborted) {
         throw new Error('Operación cancelada por el usuario');
       }
+
+      // The storage the job was pinned to when it was created, never the current default.
+      const pinned = await this.storageResolver.resolve(job.storageConnectionId);
+      storage = pinned;
 
       const startedAt = new Date();
       const started = await this.backupRepository.startIfRunnable(
@@ -480,7 +497,7 @@ export class BackupService implements OnApplicationBootstrap {
       this.sseService.emit(job.id, {
         type: 'log',
         payload: {
-          message: 'Ejecutando streaming de dump hacia Cloudflare R2...',
+          message: 'Ejecutando streaming de dump hacia el almacenamiento...',
           timestamp: new Date(),
         },
       });
@@ -491,6 +508,7 @@ export class BackupService implements OnApplicationBootstrap {
 
       const backupResult = await strategy.execute(connection, job.fileKey!, metadata, {
         abortSignal: abortController.signal,
+        storage: pinned,
       });
 
       const manifest: DumpManifest = {
@@ -505,13 +523,13 @@ export class BackupService implements OnApplicationBootstrap {
       };
       const manifestKey = job.fileKey!.replace(/\.dump$/, '.manifest.json');
       try {
-        await this.r2Service.upload(
+        await storage.upload(
           manifestKey,
           Readable.from(JSON.stringify(manifest)),
           { abortSignal: abortController.signal },
         );
       } catch (manifestError) {
-        await this.r2Service.delete(job.fileKey!).catch(() => {});
+        await storage.delete(job.fileKey!).catch(() => {});
         // An aborted upload keeps its original error: the abort reason, not
         // the storage stage, is what the user needs to see.
         if (abortController.signal.aborted) {
@@ -534,16 +552,19 @@ export class BackupService implements OnApplicationBootstrap {
           sha256: backupResult.sha256,
           bytes: backupResult.bytes,
           completedAt,
+          storageReplicas: backupResult.replicas,
         },
       );
 
       if (!completed) {
         this.logger.warn(
-          `Backup job ${job.id} finished but no longer holds the connection lease; leaving the outcome to the current owner. Dump object left in R2 for reconcile.`,
+          `Backup job ${job.id} finished but no longer holds the connection lease; leaving the outcome to the current owner. Dump object left in storage for reconcile.`,
         );
         const current = await this.backupRepository.findById(job.id);
         return { kind: 'skipped', status: current?.status ?? JobStatus.RUNNING };
       }
+
+      this.warnOnMissingReplicas(job, connection, backupResult.replicas, completedAt);
 
       this.sseService.emit(job.id, {
         type: 'log',
@@ -600,7 +621,7 @@ export class BackupService implements OnApplicationBootstrap {
         );
       }
 
-      await this.r2Service.delete(job.fileKey!).catch(() => {});
+      await storage?.delete(job.fileKey!).catch(() => {});
 
       // While BullMQ still has an attempt left the stream stays open: a
       // terminal `failed` here would make the UI report a failure that the
@@ -708,6 +729,39 @@ export class BackupService implements OnApplicationBootstrap {
     return options.attempt < options.maxAttempts;
   }
 
+  /**
+   * A backup that reached at least one copy is COMPLETED; the copies that missed
+   * it are a warning: logged on the job's stream and notified by path.
+   */
+  private warnOnMissingReplicas(
+    job: BackupJobEntity,
+    connection: ConnectionEntity,
+    replicas: StorageReplicaResult[] | undefined,
+    occurredAt: Date,
+  ): void {
+    const failed = (replicas ?? []).filter((replica) => !replica.success);
+    if (!replicas || failed.length === 0) return;
+
+    const paths = failed.map((replica) => replica.path).join(', ');
+    this.logger.warn(`Backup job ${job.id} is missing copies in: ${paths}`);
+    this.sseService.emit(job.id, {
+      type: 'log',
+      payload: {
+        message: `Advertencia: el respaldo se guardó en ${replicas.length - failed.length} de ${replicas.length} rutas. No llegó a: ${paths}.`,
+        timestamp: occurredAt,
+      },
+    });
+    void this.notificationsService?.notifyBackupDegraded({
+      jobId: job.id,
+      connectionName: connection.name,
+      environment: connection.environment,
+      category: job.category ?? BackupCategory.MANUAL,
+      failedReplicas: failed.map(({ path, error }) => ({ path, error })),
+      savedReplicas: replicas.length - failed.length,
+      totalReplicas: replicas.length,
+    });
+  }
+
   async listBackups(): Promise<BackupJobEntity[]> {
     const { data } = await this.backupRepository.findAll();
     return data;
@@ -736,12 +790,22 @@ export class BackupService implements OnApplicationBootstrap {
     }
 
     const ids = [...new Set(jobs.map((j) => j.connectionId))];
-    const nameMap = await this.connectionsService.findByIds(ids);
+    const storageIds = jobs.flatMap((j) => (j.storageConnectionId ? [j.storageConnectionId] : []));
+    const [nameMap, storageLabels] = await Promise.all([
+      this.connectionsService.findByIds(ids),
+      this.storageResolver.labelsFor(storageIds),
+    ]);
 
-    const items: BackupHistoryItem[] = jobs.map((job) => ({
-      ...job,
-      connectionName: nameMap.get(job.connectionId) ?? null,
-    }));
+    const items: BackupHistoryItem[] = jobs.map((job) => {
+      const storage = job.storageConnectionId ? storageLabels.get(job.storageConnectionId) : undefined;
+      return {
+        ...job,
+        connectionName: nameMap.get(job.connectionId) ?? null,
+        storageName: storage?.name ?? null,
+        storageColor: storage?.color ?? null,
+        storageType: storage?.storageType ?? null,
+      };
+    });
 
     return new PaginatedResponseDto<BackupHistoryItem>(
       items,
@@ -788,26 +852,39 @@ export class BackupService implements OnApplicationBootstrap {
     return this.createBackup({ connectionId }, user, BackupCategory.MANUAL);
   }
 
-  async listEnrichedDumps(
-    connectionSlug: string,
-    category: BackupCategory,
-  ): Promise<EnrichedR2Object[]> {
+  /**
+   * The dumps of a connection and category in every readable storage
+   * connection, each tagged with the storage it was found in, newest first.
+   */
+  async listStoredDumps(connectionSlug: string, category: BackupCategory): Promise<StoredDump[]> {
     const connection = await this.connectionsService.findBySlug(connectionSlug);
+    return this.listConnectionDumps(connection, `${connection.slug}/${category}/`);
+  }
 
-    const prefix = `${connection.slug}/${category}/`;
-    const objects = await this.r2Service.list(prefix);
-
-    return objects
-      .filter((obj) => obj.key.endsWith('.dump'))
-      // R2 ListObjectsV2 returns keys in ascending lexicographic order (oldest
-      // first). Sort newest-first so downstream "N most recent" slices keep the
-      // latest dumps instead of dropping them.
-      .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime())
-      .map((obj) => {
-        const filename = obj.key.split('/').pop() ?? '';
-        const timestamp = filename.replace(/\.dump$/, '');
-
-        return {
+  /**
+   * The dumps of a connection under `prefix` (`<slug>/` or `<slug>/<category>/`)
+   * in every readable storage connection, newest first; the category comes from
+   * each key. A storage that cannot be listed is logged and left out, so one
+   * unreachable bucket does not hide the dumps of the others.
+   */
+  async listConnectionDumps(connection: ConnectionEntity, prefix: string): Promise<StoredDump[]> {
+    const storages = await this.storageResolver.resolveActive();
+    const listings = await Promise.allSettled(
+      storages.map((storage) => storage.provider.list(prefix)),
+    );
+    const dumps: StoredDump[] = [];
+    listings.forEach((listing, index) => {
+      const storage = storages[index];
+      if (listing.status === 'rejected') {
+        this.logger.warn(
+          `Could not list dumps in storage "${storage.name}": ${sanitizeMessage(String(listing.reason))}`,
+        );
+        return;
+      }
+      for (const obj of listing.value) {
+        if (!obj.key.endsWith('.dump')) continue;
+        const [, category] = obj.key.split('/');
+        dumps.push({
           key: obj.key,
           size: obj.size,
           lastModified: obj.lastModified,
@@ -816,15 +893,34 @@ export class BackupService implements OnApplicationBootstrap {
           connectionSlug: connection.slug,
           connectionName: connection.name,
           dbType: connection.dbType,
-          category,
-          timestamp,
-        };
-      });
+          category: category as BackupCategory,
+          timestamp: (obj.key.split('/').pop() ?? '').replace(/\.dump$/, ''),
+          storageConnectionId: storage.storageConnectionId,
+          storageName: storage.name,
+          storageColor: storage.color,
+        });
+      }
+    });
+    // Listings come back oldest first per storage: newest first overall, so
+    // "N most recent" slices keep the latest dumps wherever they live.
+    return dumps.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
   }
 
-  async listDumpsFromR2(): Promise<R2Object[]> {
-    const objects = await this.r2Service.list();
-    return objects.filter((obj) => obj.key.endsWith('.dump'));
+  /** Every dump in every readable storage connection, each tagged with its storage. */
+  async listAllStoredDumps(): Promise<Array<StorageObject & { storageConnectionId: string; storageName: string }>> {
+    const storages = await this.storageResolver.resolveActive();
+    const listings = await Promise.all(
+      storages.map(async (storage) =>
+        (await storage.provider.list())
+          .filter((obj) => obj.key.endsWith('.dump'))
+          .map((obj) => ({
+            ...obj,
+            storageConnectionId: storage.storageConnectionId,
+            storageName: storage.name,
+          })),
+      ),
+    );
+    return listings.flat();
   }
 
   async getBackupById(
@@ -864,8 +960,35 @@ export class BackupService implements OnApplicationBootstrap {
         `El backup "${id}" no tiene un archivo disponible para descarga`,
       );
     }
-    const url = await this.r2Service.getSignedUrl(job.fileKey, 900);
+    const storage = await this.resolveForRequest(() =>
+      this.storageResolver.resolve(job.storageConnectionId),
+    );
+    const fileKey = job.fileKey;
+    const url = await this.resolveForRequest(() => storage.getSignedUrl(fileKey, 900));
     return { url, fileKey: job.fileKey };
+  }
+
+  /** A storage that cannot be resolved or used is the admin's to fix, not a server fault: a 400 with the reason. */
+  private async resolveForRequest<T>(resolve: () => Promise<T>): Promise<T> {
+    try {
+      return await resolve();
+    } catch (error) {
+      if (error instanceof StorageResolutionError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  /** Removes a cancelled job's partial dump from its own storage; a failure only leaves an orphan for reconcile. */
+  private async deleteDumpBestEffort(job: BackupJobEntity): Promise<void> {
+    if (!job.fileKey) return;
+    try {
+      const storage = await this.storageResolver.resolve(job.storageConnectionId);
+      await storage.delete(job.fileKey);
+    } catch {
+      // Best effort, as before.
+    }
   }
 
   private async captureSourceSnapshot(
@@ -1039,9 +1162,7 @@ export class BackupService implements OnApplicationBootstrap {
         completedAt,
       });
 
-      if (job.fileKey) {
-        await this.r2Service.delete(job.fileKey).catch(() => {});
-      }
+      await this.deleteDumpBestEffort(job);
 
       this.sseService.emit(job.id, {
         type: 'log',
@@ -1087,9 +1208,7 @@ export class BackupService implements OnApplicationBootstrap {
           status: current?.status ?? job.status,
         };
       }
-      if (job.fileKey) {
-        await this.r2Service.delete(job.fileKey).catch(() => {});
-      }
+      await this.deleteDumpBestEffort(job);
       this.sseService.emit(job.id, {
         type: 'failed',
         payload: { jobId: job.id, error: errorMessage },

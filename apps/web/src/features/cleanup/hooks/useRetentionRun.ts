@@ -83,7 +83,7 @@ export function useRetentionRun(
     });
     void queryClient.invalidateQueries({ queryKey: ["storage-overview"] });
     void queryClient.invalidateQueries({ queryKey: ["dumps"] });
-    void queryClient.invalidateQueries({ queryKey: ["r2-dumps"] });
+    void queryClient.invalidateQueries({ queryKey: ["stored-dumps"] });
   }, [queryClient, connectionSlug]);
 
   const statusKey = [...RETENTION_QUERY_KEY, connectionSlug, "run", jobId] as const;

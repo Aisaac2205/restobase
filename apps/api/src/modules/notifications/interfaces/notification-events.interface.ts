@@ -24,6 +24,19 @@ export interface BackupFailedNotification {
   errorMessage: string;
 }
 
+/** A backup that completed, but not on every copy of its storage. */
+export interface BackupDegradedNotification {
+  jobId: string;
+  connectionName: string;
+  environment: string;
+  category: string;
+  /** The copies that did not receive the dump, named by path. */
+  failedReplicas: { path: string; error?: string }[];
+  /** How many copies hold the dump, out of `totalReplicas`. */
+  savedReplicas: number;
+  totalReplicas: number;
+}
+
 export interface RestoreFailedNotification {
   jobId: string;
   connectionName: string;

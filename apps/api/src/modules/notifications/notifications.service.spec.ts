@@ -90,6 +90,34 @@ describe('NotificationsService', () => {
     );
   });
 
+  it('sends a backup with missing copies under the backup-failure rule', async () => {
+    const degraded = {
+      jobId: 'job-1',
+      connectionName: 'Main DB',
+      environment: 'prod',
+      category: 'daily',
+      failedReplicas: [{ path: '/mnt/nas', error: 'EACCES' }],
+      savedReplicas: 2,
+      totalReplicas: 3,
+    };
+
+    await service.notifyBackupDegraded(degraded);
+
+    expect(queue.add).toHaveBeenCalledWith(
+      SEND_EMAIL_JOB_NAME,
+      expect.objectContaining({
+        eventType: 'backup.degraded',
+        subject: 'Restobase — Backup missing copies: Main DB',
+      }),
+      expect.anything(),
+    );
+
+    queue.add.mockClear();
+    repository.getOrCreateSettings.mockResolvedValue(makeSettings({ onBackupFailed: false }));
+    await service.notifyBackupDegraded(degraded);
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
   it('does not enqueue when provider is unconfigured', async () => {
     emailProvider.isConfigured.mockReturnValue(false);
 

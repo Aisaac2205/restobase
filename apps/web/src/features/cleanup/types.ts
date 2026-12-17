@@ -24,6 +24,8 @@ export interface StorageOverview {
   totalSizeMb: number;
   byConnection: StorageConnectionUsage[];
   byCategory: StorageCategoryUsage[];
+  /** Storage connections that could not be listed, left out of every total. */
+  unreachableStorages?: string[];
 }
 
 export interface DbHygienePreview {
@@ -46,8 +48,10 @@ export interface OrphanDump {
 
 export interface ReconcilePreview {
   staleDbRows: StaleDbRow[];
-  orphanManifests: string[];
+  orphanManifests: { key: string; storageConnectionId: string; storageName: string }[];
   orphanDumps: OrphanDump[];
+  /** Storage connections that could not be listed: nothing in them is touched. */
+  unreachableStorages?: string[];
 }
 
 export interface ReconcileResult {

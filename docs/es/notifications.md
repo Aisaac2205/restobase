@@ -45,7 +45,7 @@ Reinicia el servicio API después de guardar las variables.
    - **Notificar a todos los administradores activos**: incluye automáticamente a todas las cuentas activas con rol `admin`.
    - **Destinatarios adicionales**: correos extra opcionales (por ejemplo, una lista de operaciones).
    - **Reglas de alerta**:
-     - **Fallo de respaldo** (activo por defecto): alerta cuando un respaldo programado o manual falla tras agotar sus reintentos.
+     - **Fallo de respaldo** (activo por defecto): alerta cuando un respaldo programado o manual falla tras agotar sus reintentos. La misma regla envía `backup.degraded` cuando un respaldo a almacenamiento Local se completa con copias faltantes, indicando la ruta que falló.
      - **Fallo de restauración** (activo por defecto): alerta cuando una restauración termina con error.
      - **Restauración completada** (inactivo por defecto): confirma cuando una restauración finaliza correctamente.
      - **Fallo en limpieza de retención** (activo por defecto): alerta cuando la poda automática de respaldos falla.

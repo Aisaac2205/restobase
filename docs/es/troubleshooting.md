@@ -24,9 +24,10 @@ Modos de falla comunes en instalación, configuración y operación, con diagnó
 | Restore falla: `403 Forbidden, restore to PROD blocked` | [§3.3](#33-restore-bloqueado-por-regla-prod) |
 | Cronjob no se dispara | [§3.4](#34-cronjob-no-se-dispara) |
 | Cronjob se dispara dos veces | [§3.5](#35-cronjob-se-dispara-dos-veces) |
+| Backup completado con advertencia: `X de N copias` | [§3.6](#36-backup-completado-con-advertencia) |
 | Railway: nginx devuelve 404 en `/` | [§4.1](#41-railway-nginx-404) |
 | Railway: web carga con strings de config vacíos | [§4.2](#42-vite-vars-no-quedaron-en-el-build) |
-| Railway: `EPROTO SSL alert 40` desde la API | [§4.3](#43-r2-ssl-alert-40) |
+| Conexión de almacenamiento R2: `EPROTO SSL alert 40` desde la API | [§4.3](#43-r2-ssl-alert-40) |
 | Docker: container del web en restart loop, `99-config.sh: not found` | [§4.4](#44-shebang-de-script-con-crlf) |
 | Producción: la API no arranca con `REDIS_HOST is required in production` | [§4.5](#45-falta-el-destino-de-redis-en-producción) |
 | Audit logs muestran todos `environment: dev` aunque sean operaciones PROD | [§5.1](#51-audit-environment-defaultea-a-dev) |
@@ -159,16 +160,16 @@ Después `SELECT pg_reload_conf();` o reiniciar Postgres.
 **Síntoma**: El job de backup queda en estado `running` indefinidamente. Sin error.
 
 **Causas posibles**:
-- La DB tiene tablas muy grandes y `pg_dump` está laburando genuinamente — chequear logs de la API por progreso, monitorear tamaño del bucket de R2.
+- La DB tiene tablas muy grandes y `pg_dump` está laburando genuinamente — chequear logs de la API por progreso, monitorear el tamaño del almacenamiento.
 - Caída de red entre Restobase y la DB origen droppeó la conexión silenciosamente (sin retry hoy).
-- Upload a R2 estancado (raro — `@aws-sdk/lib-storage` maneja multipart bien).
+- Upload a R2/S3 estancado (raro — `@aws-sdk/lib-storage` maneja multipart bien).
 
 **Diagnóstico**:
 ```bash
 # En el container/host de la API de Restobase:
 ps aux | grep pg_dump            # ¿el proceso de dump sigue vivo?
 docker stats restobase-api          # uso de CPU/memoria/red
-# Chequear bucket R2: ¿se están subiendo nuevas parts?
+# Chequear el bucket: ¿se están subiendo nuevas parts?
 ```
 
 **Fix hoy**: matar y reintentar. El estado del backup job hay que actualizarlo manualmente en la DB (`UPDATE backup_jobs SET status='failed' WHERE id='...'`) — no hay botón de cancelar en la UI.
@@ -216,6 +217,14 @@ FROM cronjobs WHERE name = '<nombre del job>';
 
 **Fix**: bajar el service de la API a 1 réplica hasta que se implemente la migración a BullMQ + Redis (también en [architecture-roadmap.md](architecture-roadmap.md)).
 
+### 3.6 Backup completado con advertencia
+
+**Síntoma**: Un backup a una conexión de almacenamiento **Local** queda completado pero muestra `X de N copias`, y llega una notificación `backup.degraded` que nombra la ruta que falló.
+
+**Causa**: Una de las rutas de la conexión no se pudo escribir: no está montada (o no es un volumen en ese contenedor), está llena o el contenedor no tiene permisos de escritura.
+
+**Fix**: Revisar la ruta nombrada en la notificación, montarla como volumen en todas las réplicas de la API ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) y validar con **Probar** en **Almacenamiento**.
+
 ---
 
 ## 4. Deployment (Railway)
@@ -241,11 +250,11 @@ FROM cronjobs WHERE name = '<nombre del job>';
 
 ### 4.3 R2 SSL alert 40
 
-**Síntoma**: Los logs de la API muestran `EPROTO ... SSL alert 40` al intentar subir a R2.
+**Síntoma**: Los logs de la API (o el botón **Probar** de una conexión R2) muestran `EPROTO ... SSL alert 40` al intentar subir a R2.
 
-**Causa**: `R2_ACCOUNT_ID` está mal, produciendo un hostname de endpoint inválido. A menudo se confunde con `R2_ACCESS_KEY_ID`.
+**Causa**: El account ID del endpoint de la conexión (`https://<account-id>.r2.cloudflarestorage.com`) está mal, produciendo un hostname inválido. A menudo se confunde con la access key.
 
-**Fix**: Verificar `R2_ACCOUNT_ID` en el Cloudflare Dashboard (arriba a la derecha en cualquier pantalla de cuenta, hex de 32 chars). Es **distinto** de `R2_ACCESS_KEY_ID` (que se genera al crear un R2 API Token).
+**Fix**: En **Almacenamiento**, editar la conexión y verificar el account ID del endpoint en el Cloudflare Dashboard (arriba a la derecha en cualquier pantalla de cuenta, hex de 32 chars). Es **distinto** de la access key (que se genera al crear un R2 API Token). Validar con **Probar**. En instalaciones que todavía usan las `R2_*` obsoletas, revisar `R2_ACCOUNT_ID`.
 
 ### 4.4 Shebang de script con CRLF
 

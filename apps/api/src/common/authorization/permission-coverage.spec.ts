@@ -33,6 +33,8 @@ const SRC_ROOT = join(__dirname, '..', '..');
 const PUBLIC: Record<string, string> = {
   HealthController: 'liveness probe hit by Kubernetes and Docker without a session',
   AuthController: 'Better Auth owns sign-in and its own admin routes behind this catch-all',
+  StorageDownloadController:
+    'a local dump link followed by the browser; an HMAC token for one dump, minted behind the dumps permission, is the authorization',
 };
 
 /** Controllers that need a session but no feature. Adding one is a security decision. */

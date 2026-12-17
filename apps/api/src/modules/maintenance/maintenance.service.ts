@@ -14,11 +14,13 @@ import { Job, Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
 import { BackupService } from '../backup/backup.service';
 import { BackupRepository } from '../backup/backup.repository';
-import { R2Service } from '../backup/r2.service';
+import { StorageProvider } from '../backup/storage-provider.interface';
+import { StorageObject } from '../backup/interfaces/storage-object.interface';
 import { SseEvent, SseService } from '../../shared/sse/sse.service';
 import { RestoreRepository } from '../restore/restore.repository';
 import { ConnectionsService } from '../connections/connections.service';
-import { EnrichedR2Object } from '../backup/interfaces/enriched-r2-object.interface';
+import { StoredDump } from '../backup/interfaces/stored-dump.interface';
+import { ListedStorage, StorageResolver } from '../storage/storage-resolver.service';
 import { ManualRetentionSettingEntity } from '../../database/entities/manual-retention-setting.entity';
 import { ConnectionRetentionPolicyEntity } from '../../database/entities/connection-retention-policy.entity';
 import { BackupCategory } from '../../database/enums/backup-category.enum';
@@ -43,6 +45,7 @@ import {
   StorageCategoryUsage,
   StorageConnectionUsage,
   StorageOverview,
+  StorageUsage,
 } from './interfaces/storage.interface';
 import {
   DbHygienePreview,
@@ -53,6 +56,7 @@ import {
   ReconcilePreview,
   ReconcileResult,
   StaleDbRow,
+  StoredObjectRef,
 } from './interfaces/reconcile.interface';
 import {
   RETENTION_JOB_NAME,
@@ -69,7 +73,7 @@ const BYTES_PER_MB = 1024 * 1024;
 
 interface DryRun {
   candidates: DryRunCandidate[];
-  items: EnrichedR2Object[];
+  items: StoredDump[];
   protectedCount: number;
   totalBytes: number;
 }
@@ -77,8 +81,30 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MANUAL_SWEEP_LOCK_ID = 778_716_811;
 /** How long a finished run job stays readable for status polling. */
 const RUN_JOB_RETENTION_SECONDS = 3600;
-/** Dumps deleted per round: bounds each R2 request and sets the progress granularity. */
+/** Dumps deleted per round: bounds each storage request and sets the progress granularity. */
 const PRUNE_CHUNK_SIZE = 500;
+
+/**
+ * Dumps a pending or running restore still has to read. `exact` holds
+ * `<storageConnectionId>:<key>`; `anyStorage` holds keys whose storage is not
+ * known (restores and backups from before storage connections), protected in
+ * every storage.
+ */
+interface InUseDumps {
+  exact: Set<string>;
+  anyStorage: Set<string>;
+}
+
+const storageRef = (storageConnectionId: string, key: string) => `${storageConnectionId}:${key}`;
+
+/** Every object of one storage connection, split into dumps and manifests. */
+interface StorageListing {
+  storage: ListedStorage;
+  dumps: StorageObject[];
+  dumpKeys: Set<string>;
+  manifestKeys: Set<string>;
+  modifiedAt: Map<string, Date>;
+}
 
 @Injectable()
 export class MaintenanceService {
@@ -87,7 +113,7 @@ export class MaintenanceService {
   constructor(
     private readonly backupService: BackupService,
     private readonly backupRepository: BackupRepository,
-    private readonly r2Service: R2Service,
+    private readonly storageResolver: StorageResolver,
     private readonly restoreRepository: RestoreRepository,
     private readonly connectionsService: ConnectionsService,
     @InjectRepository(ManualRetentionSettingEntity)
@@ -361,7 +387,7 @@ export class MaintenanceService {
   }
 
   /**
-   * Dry runs of every configured category of a connection. R2 is listed once
+   * Dry runs of every configured category of a connection. Storage is listed once
    * for the whole `<slug>/` prefix and the in-use and job lookups are shared,
    * instead of one listing and one set of queries per category.
    */
@@ -377,34 +403,19 @@ export class MaintenanceService {
       throw new BadRequestException(`Connection "${connectionSlug}" not found`);
     }
 
-    const objects = await this.r2Service.list(`${connection.slug}/`);
-    const dumpsByCategory = new Map<string, EnrichedR2Object[]>();
-    for (const obj of objects) {
-      if (!obj.key.endsWith('.dump')) continue;
-      const category = obj.key.split('/')[1];
-      const timestamp = (obj.key.split('/').pop() ?? '').replace(/\.dump$/, '');
-      const list = dumpsByCategory.get(category) ?? [];
-      list.push({
-        key: obj.key,
-        size: obj.size,
-        lastModified: obj.lastModified,
-        etag: obj.etag,
-        connectionId: connection.id,
-        connectionSlug: connection.slug,
-        connectionName: connection.name,
-        dbType: connection.dbType,
-        category: category as BackupCategory,
-        timestamp,
-      });
-      dumpsByCategory.set(category, list);
-    }
-    // Newest first, as `listEnrichedDumps` returns them (the floor keeps the newest).
-    for (const list of dumpsByCategory.values()) {
-      list.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+    // Every storage, listed once for the whole `<slug>/` prefix. The policy
+    // applies to the connection's dumps as one timeline, wherever they live.
+    const dumps = await this.backupService.listConnectionDumps(connection, `${connection.slug}/`);
+    const dumpsByCategory = new Map<string, StoredDump[]>();
+    for (const dump of dumps) {
+      // Newest first overall, so each category stays newest first (the floor keeps the newest).
+      const list = dumpsByCategory.get(dump.category) ?? [];
+      list.push(dump);
+      dumpsByCategory.set(dump.category, list);
     }
 
     const wanted = configured.flatMap((policy) => dumpsByCategory.get(policy.category) ?? []);
-    const inUse = await this.getInUseFileKeys();
+    const inUse = await this.getInUseDumps();
     const dbJobs =
       wanted.length > 0
         ? await this.backupRepository.findByFileKeys(wanted.map((d) => d.key))
@@ -546,10 +557,13 @@ export class MaintenanceService {
 
   // --- Storage overview ---------------------------------------------------
 
-  /** Aggregates R2 dump usage by connection and by category. Read-only. */
+  /**
+   * Aggregates dump usage by connection, category and storage connection,
+   * across every storage that can be listed. Read-only.
+   */
   async getStorageOverview(): Promise<StorageOverview> {
-    const objects = await this.r2Service.list();
-    const dumps = objects.filter((obj) => obj.key.endsWith('.dump'));
+    const { listings, unreachableStorages } = await this.listEveryStorage();
+    const dumps = listings.flatMap((listing) => listing.dumps);
 
     const connections = await this.connectionsService.findAll();
     const nameBySlug = new Map(connections.map((c) => [c.slug, c.name]));
@@ -597,12 +611,56 @@ export class MaintenanceService {
       }))
       .sort((a, b) => b.sizeMb - a.sizeMb);
 
+    const byStorage: StorageUsage[] = listings.map(({ storage, dumps: stored }) => ({
+      storageConnectionId: storage.storageConnectionId,
+      storageName: storage.name,
+      storageColor: storage.color,
+      count: stored.length,
+      sizeMb: this.bytesToMb(stored.reduce((sum, obj) => sum + obj.size, 0)),
+    }));
+
     return {
       totalDumps: dumps.length,
       totalSizeMb: this.bytesToMb(totalBytes),
       byConnection,
       byCategory,
+      byStorage,
+      unreachableStorages,
     };
+  }
+
+  /**
+   * Lists every readable storage connection in full. One that cannot be listed
+   * is logged and reported by name instead of failing the whole operation.
+   */
+  private async listEveryStorage(): Promise<{
+    listings: StorageListing[];
+    unreachableStorages: string[];
+  }> {
+    const storages = await this.storageResolver.resolveActive();
+    const results = await Promise.allSettled(storages.map((storage) => storage.provider.list()));
+    const listings: StorageListing[] = [];
+    const unreachableStorages: string[] = [];
+    results.forEach((result, index) => {
+      const storage = storages[index];
+      if (result.status === 'rejected') {
+        const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
+        this.logger.warn(`Could not list storage "${storage.name}": ${message}`);
+        unreachableStorages.push(storage.name);
+        return;
+      }
+      const dumps = result.value.filter((obj) => obj.key.endsWith('.dump'));
+      listings.push({
+        storage,
+        dumps,
+        dumpKeys: new Set(dumps.map((obj) => obj.key)),
+        manifestKeys: new Set(
+          result.value.filter((obj) => obj.key.endsWith('.manifest.json')).map((obj) => obj.key),
+        ),
+        modifiedAt: new Map(result.value.map((obj) => [obj.key, obj.lastModified])),
+      });
+    });
+    return { listings, unreachableStorages };
   }
 
   // --- DB hygiene (prune FAILED job rows) ---------------------------------
@@ -619,27 +677,27 @@ export class MaintenanceService {
     return { deleted };
   }
 
-  // --- Reconciliation (R2 <-> DB drift) -----------------------------------
+  // --- Reconciliation (storage <-> DB drift) ------------------------------
 
   /**
-   * Detects drift between R2 and the DB. Read-only.
-   * - staleDbRows: COMPLETED rows whose dump is gone from R2.
-   * - orphanManifests: manifests with no dump sibling.
+   * Detects drift between every storage connection and the DB. Read-only.
+   * - staleDbRows: COMPLETED rows whose dump is gone from the storage they are
+   *   pinned to. A row whose storage was not listed (unreachable, retired,
+   *   local, or unknown) is never judged stale.
+   * - orphanManifests: manifests with no dump sibling in the same storage.
    * - orphanDumps: dumps with no DB row (hasManifest = restorable vs junk).
+   * - unreachableStorages: storages left out because they could not be listed.
    */
   async reconcilePreview(): Promise<ReconcilePreview> {
-    // Snapshot DB rows BEFORE listing R2 so a backup that finishes mid-reconcile
-    // is never misclassified as a stale DB row (absent from an older R2 listing).
+    // Snapshot DB rows BEFORE listing storages so a backup that finishes
+    // mid-reconcile is never misclassified as a stale DB row (absent from an
+    // older listing).
     const snapshotAt = new Date();
     const { data: jobs } = await this.backupRepository.findAll();
-    const objects = await this.r2Service.list();
-
-    const dumpKeys = new Set(
-      objects.filter((o) => o.key.endsWith('.dump')).map((o) => o.key),
-    );
-    const manifestKeys = new Set(
-      objects.filter((o) => o.key.endsWith('.manifest.json')).map((o) => o.key),
-    );
+    const { listings, unreachableStorages } = await this.listEveryStorage();
+    const listed = new Map(listings.map((l) => [l.storage.storageConnectionId, l]));
+    const isSettled = (date: Date | undefined): boolean =>
+      date !== undefined && date.getTime() <= snapshotAt.getTime();
 
     const jobFileKeys = new Set(
       jobs
@@ -647,44 +705,49 @@ export class MaintenanceService {
         .filter((key): key is string => key !== null),
     );
 
-    const staleDbRows: StaleDbRow[] = jobs
-      .filter(
-        (j) =>
-          j.status === JobStatus.COMPLETED &&
-          j.fileKey !== null &&
-          (j.completedAt == null || j.completedAt.getTime() <= snapshotAt.getTime()) &&
-          !dumpKeys.has(j.fileKey),
-      )
-      .map((j) => ({ id: j.id, fileKey: j.fileKey as string }));
+    const staleDbRows: StaleDbRow[] = [];
+    for (const job of jobs) {
+      if (job.status !== JobStatus.COMPLETED || !job.fileKey || !job.storageConnectionId) continue;
+      if (job.completedAt != null && job.completedAt.getTime() > snapshotAt.getTime()) continue;
+      const listing = listed.get(job.storageConnectionId);
+      if (listing && !listing.dumpKeys.has(job.fileKey)) {
+        staleDbRows.push({
+          id: job.id,
+          fileKey: job.fileKey,
+          storageConnectionId: job.storageConnectionId,
+        });
+      }
+    }
 
-    const orphanDumps: OrphanDump[] = objects
-      .filter(
-        (o) =>
-          o.key.endsWith('.dump') &&
-          !jobFileKeys.has(o.key) &&
-          o.lastModified.getTime() <= snapshotAt.getTime(),
-      )
-      .map((o) => ({
-        key: o.key,
-        hasManifest: manifestKeys.has(o.key.replace(/\.dump$/, '.manifest.json')),
-      }));
+    const orphanDumps: OrphanDump[] = [];
+    const orphanManifests: StoredObjectRef[] = [];
+    for (const { storage, dumpKeys, manifestKeys, modifiedAt } of listings) {
+      const ref = (key: string): StoredObjectRef => ({
+        key,
+        storageConnectionId: storage.storageConnectionId,
+        storageName: storage.name,
+      });
+      for (const key of dumpKeys) {
+        if (jobFileKeys.has(key) || !isSettled(modifiedAt.get(key))) continue;
+        orphanDumps.push({
+          ...ref(key),
+          hasManifest: manifestKeys.has(key.replace(/\.dump$/, '.manifest.json')),
+        });
+      }
+      for (const key of manifestKeys) {
+        if (dumpKeys.has(key.replace(/\.manifest\.json$/, '.dump'))) continue;
+        if (isSettled(modifiedAt.get(key))) orphanManifests.push(ref(key));
+      }
+    }
 
-    const orphanManifests: string[] = objects
-      .filter(
-        (o) =>
-          o.key.endsWith('.manifest.json') &&
-          !dumpKeys.has(o.key.replace(/\.manifest\.json$/, '.dump')) &&
-          o.lastModified.getTime() <= snapshotAt.getTime(),
-      )
-      .map((o) => o.key);
-
-    return { staleDbRows, orphanManifests, orphanDumps };
+    return { staleDbRows, orphanManifests, orphanDumps, unreachableStorages };
   }
 
   /**
    * Cleans only the unambiguously-safe drift: stale DB rows, orphan manifests,
-   * and orphan dumps WITHOUT a manifest (failed uploads). Orphan dumps WITH a
-   * manifest are restorable and are kept intact. Partial failures are reported.
+   * and orphan dumps WITHOUT a manifest (failed uploads), each object in its own
+   * storage. Orphan dumps WITH a manifest are restorable and are kept intact.
+   * Storages that could not be listed are not touched. Partial failures are reported.
    */
   async reconcileRun(): Promise<ReconcileResult> {
     const preview = await this.reconcilePreview();
@@ -694,15 +757,21 @@ export class MaintenanceService {
       preview.staleDbRows.map((r) => r.id),
     );
 
-    let manifestsDeleted = 0;
-    for (const key of preview.orphanManifests) {
+    const deleteObject = async (ref: StoredObjectRef): Promise<boolean> => {
       try {
-        await this.r2Service.delete(key);
-        manifestsDeleted += 1;
+        const storage = await this.storageResolver.resolve(ref.storageConnectionId);
+        await storage.delete(ref.key);
+        return true;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key, message });
+        errors.push({ key: ref.key, message });
+        return false;
       }
+    };
+
+    let manifestsDeleted = 0;
+    for (const manifest of preview.orphanManifests) {
+      if (await deleteObject(manifest)) manifestsDeleted += 1;
     }
 
     let dumpsDeleted = 0;
@@ -712,13 +781,7 @@ export class MaintenanceService {
         untrackedKept += 1; // restorable — never auto-delete
         continue;
       }
-      try {
-        await this.r2Service.delete(dump.key);
-        dumpsDeleted += 1;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        errors.push({ key: dump.key, message });
-      }
+      if (await deleteObject(dump)) dumpsDeleted += 1;
     }
 
     return {
@@ -726,6 +789,7 @@ export class MaintenanceService {
       manifestsDeleted,
       dumpsDeleted,
       untrackedKept,
+      unreachableStorages: preview.unreachableStorages,
       errors,
     };
   }
@@ -760,11 +824,11 @@ export class MaintenanceService {
 
   /**
    * Deletes the dry-run `items` (already filtered for the protected floor and
-   * in-use dumps) from R2 and the control database, in chunks. `onChunk`
+   * in-use dumps) from storage and the control database, in chunks. `onChunk`
    * receives how many dumps each chunk handled.
    */
   private async deleteItems(
-    items: EnrichedR2Object[],
+    items: StoredDump[],
     onChunk?: (handled: number) => void,
   ): Promise<CleanupResult> {
     const errors: CleanupError[] = [];
@@ -784,31 +848,32 @@ export class MaintenanceService {
   }
 
   private async deleteChunk(
-    items: EnrichedR2Object[],
+    items: StoredDump[],
   ): Promise<{ deletedKeys: string[]; freedBytes: number; errors: CleanupError[] }> {
     const errors: CleanupError[] = [];
     const successfulKeys: string[] = [];
     let freedBytes = 0;
 
-    // Stage 1: physical deletion in R2 with DeleteObjects batches. Dumps go
-    // first; a manifest is only removed for a dump that is really gone, so a
-    // failed dump never loses its manifest.
-    const dumpResult = await this.r2Service.deleteMany(items.map((item) => item.key));
-    errors.push(...dumpResult.errors);
-    const deletedDumps = new Set(dumpResult.deleted);
-    const goneItems = items.filter((item) => deletedDumps.has(item.key));
+    // Each dump is deleted from the storage it was listed in.
+    const byStorage = new Map<string | null, StoredDump[]>();
+    for (const item of items) {
+      const id = item.storageConnectionId ?? null;
+      const group = byStorage.get(id) ?? [];
+      group.push(item);
+      byStorage.set(id, group);
+    }
 
-    const manifestKeyOf = (key: string) => key.replace(/\.dump$/, '.manifest.json');
-    const manifestResult =
-      goneItems.length > 0
-        ? await this.r2Service.deleteMany(goneItems.map((item) => manifestKeyOf(item.key)))
-        : { deleted: [] as string[], errors: [] as CleanupError[] };
-    errors.push(...manifestResult.errors);
-    const deletedManifests = new Set(manifestResult.deleted);
-
-    // Both remote files must be confirmed deleted before database record purge
-    for (const item of goneItems) {
-      if (deletedManifests.has(manifestKeyOf(item.key))) {
+    for (const [storageConnectionId, group] of byStorage) {
+      let storage: StorageProvider;
+      try {
+        storage = await this.storageResolver.resolve(storageConnectionId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(...group.map((item) => ({ key: item.key, message })));
+        continue;
+      }
+      const deleted = await this.deleteFromStorage(storage, group, errors);
+      for (const item of deleted) {
         successfulKeys.push(item.key);
         freedBytes += item.size;
       }
@@ -823,6 +888,34 @@ export class MaintenanceService {
   }
 
   /**
+   * Stage 1: physical deletion in one storage with DeleteObjects batches. Dumps
+   * go first; a manifest is only removed for a dump that is really gone, so a
+   * failed dump never loses its manifest. Returns the items whose dump and
+   * manifest are both confirmed deleted.
+   */
+  private async deleteFromStorage(
+    storage: StorageProvider,
+    items: StoredDump[],
+    errors: CleanupError[],
+  ): Promise<StoredDump[]> {
+    const dumpResult = await storage.deleteMany(items.map((item) => item.key));
+    errors.push(...dumpResult.errors);
+    const deletedDumps = new Set(dumpResult.deleted);
+    const goneItems = items.filter((item) => deletedDumps.has(item.key));
+
+    const manifestKeyOf = (key: string) => key.replace(/\.dump$/, '.manifest.json');
+    const manifestResult =
+      goneItems.length > 0
+        ? await storage.deleteMany(goneItems.map((item) => manifestKeyOf(item.key)))
+        : { deleted: [] as string[], errors: [] as CleanupError[] };
+    errors.push(...manifestResult.errors);
+    const deletedManifests = new Set(manifestResult.deleted);
+
+    // Both remote files must be confirmed deleted before database record purge
+    return goneItems.filter((item) => deletedManifests.has(manifestKeyOf(item.key)));
+  }
+
+  /**
    * Computes the non-destructive Dry Run simulation for retention evaluation.
    * Reports candidate dumps, exact sizes, protected floor items, and reasons without mutating storage or DB.
    */
@@ -831,12 +924,12 @@ export class MaintenanceService {
     category: BackupCategory,
     policy: RetentionPolicy,
   ): Promise<DryRun> {
-    const dumps = await this.backupService.listEnrichedDumps(connectionSlug, category);
+    const dumps = await this.backupService.listStoredDumps(connectionSlug, category);
     if (dumps.length === 0) {
       return { candidates: [], items: [], protectedCount: 0, totalBytes: 0 };
     }
 
-    const inUse = await this.getInUseFileKeys();
+    const inUse = await this.getInUseDumps();
     const dbJobs = await this.backupRepository.findByFileKeys(dumps.map((d) => d.key));
     const jobByFileKey = new Map(dbJobs.map((j) => [j.fileKey, j.id]));
 
@@ -848,9 +941,9 @@ export class MaintenanceService {
    * protected-floor and in-use rules, shared by every caller.
    */
   private evaluateDryRun(
-    dumps: EnrichedR2Object[],
+    dumps: StoredDump[],
     policy: RetentionPolicy,
-    inUse: Set<string>,
+    inUse: InUseDumps,
     jobByFileKey: Map<string | null, string>,
   ): DryRun {
     if (dumps.length === 0) {
@@ -865,7 +958,7 @@ export class MaintenanceService {
     const keepLastOnly = policy.maxAgeDays == null && policy.maxTotalSizeMb == null;
 
     const candidates: DryRunCandidate[] = [];
-    const toDeleteItems: EnrichedR2Object[] = [];
+    const toDeleteItems: StoredDump[] = [];
     let cumulative = 0;
     let freedBytes = 0;
     let actualProtected = 0;
@@ -888,7 +981,10 @@ export class MaintenanceService {
         return;
       }
 
-      if (inUse.has(dump.key)) {
+      if (
+        inUse.anyStorage.has(dump.key) ||
+        inUse.exact.has(storageRef(dump.storageConnectionId, dump.key))
+      ) {
         actualProtected++;
         candidates.push({
           fileKey: dump.key,
@@ -952,36 +1048,41 @@ export class MaintenanceService {
     connectionSlug: string,
     category: BackupCategory,
     policy: RetentionPolicy,
-  ): Promise<EnrichedR2Object[]> {
+  ): Promise<StoredDump[]> {
     const dryRun = await this.computeDryRun(connectionSlug, category, policy);
     return dryRun.items;
   }
 
   /**
-   * File keys that are the source of a PENDING or RUNNING restore, must never be
+   * Dumps that are the source of a PENDING or RUNNING restore, must never be
    * pruned. A queued restore reads its dump later: deleting it now would make
-   * the restore fail after the user confirmed it.
+   * the restore fail after the user confirmed it. A dump is identified by its
+   * storage and key; when the storage is unknown the key is protected everywhere.
    */
-  private async getInUseFileKeys(): Promise<Set<string>> {
+  private async getInUseDumps(): Promise<InUseDumps> {
     const [pending, running] = await Promise.all([
       this.restoreRepository.findByStatus(JobStatus.PENDING),
       this.restoreRepository.findByStatus(JobStatus.RUNNING),
     ]);
-    const keys = new Set<string>();
+    const inUse: InUseDumps = { exact: new Set(), anyStorage: new Set() };
+    const add = (key: string, storageConnectionId: string | null | undefined) => {
+      if (storageConnectionId) inUse.exact.add(storageRef(storageConnectionId, key));
+      else inUse.anyStorage.add(key);
+    };
     for (const job of [...pending, ...running]) {
-      if (job.r2Key) {
-        keys.add(job.r2Key);
+      if (job.storageKey) {
+        add(job.storageKey, job.storageConnectionId);
       } else if (job.sourceBackupId) {
         const backup = await this.backupRepository.findById(job.sourceBackupId);
-        if (backup?.fileKey) keys.add(backup.fileKey);
+        if (backup?.fileKey) add(backup.fileKey, backup.storageConnectionId);
       }
     }
-    return keys;
+    return inUse;
   }
 
   private toPreview(dryRun: {
     candidates: DryRunCandidate[];
-    items: EnrichedR2Object[];
+    items: StoredDump[];
     protectedCount: number;
     totalBytes: number;
   }): CleanupPreview {

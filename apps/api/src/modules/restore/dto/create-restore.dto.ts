@@ -2,6 +2,7 @@ import {
   IsUUID,
   IsBoolean,
   IsNotEmpty,
+  IsOptional,
   IsString,
   ValidateBy,
   ValidateIf,
@@ -14,21 +15,21 @@ const ExclusiveRestoreSource = () =>
       validate: (_value: unknown, args) => {
         const dto = args?.object as Partial<CreateRestoreDto> | undefined;
         const hasBackupId = dto?.sourceBackupId !== undefined && dto.sourceBackupId !== '';
-        const hasR2Key = dto?.r2Key !== undefined && dto.r2Key !== '';
-        return hasBackupId !== hasR2Key;
+        const hasStorageKey = dto?.storageKey !== undefined && dto.storageKey !== '';
+        return hasBackupId !== hasStorageKey;
       },
       defaultMessage: () =>
-        'Debe especificar exactamente uno de "sourceBackupId" o "r2Key", pero no ambos.',
+        'Debe especificar exactamente uno de "sourceBackupId" o "storageKey", pero no ambos.',
     },
   });
 
 // The source of a restore is strictly XOR: either a completed backup
-// (`sourceBackupId`) or an object-storage dump key (`r2Key`), never neither
+// (`sourceBackupId`) or a dump key in a storage connection (`storageKey`), never neither
 // and never both. Each field is still validated whenever present so sending
 // both cannot disable the other field's validators.
 export class CreateRestoreDto {
   @IsUUID()
-  @ValidateIf((o: CreateRestoreDto) => o.sourceBackupId !== undefined || o.r2Key === undefined)
+  @ValidateIf((o: CreateRestoreDto) => o.sourceBackupId !== undefined || o.storageKey === undefined)
   @ExclusiveRestoreSource()
   sourceBackupId?: string;
 
@@ -40,7 +41,14 @@ export class CreateRestoreDto {
 
   @IsString()
   @IsNotEmpty()
-  @ValidateIf((o: CreateRestoreDto) => o.r2Key !== undefined || o.sourceBackupId === undefined)
+  @ValidateIf((o: CreateRestoreDto) => o.storageKey !== undefined || o.sourceBackupId === undefined)
   @ExclusiveRestoreSource()
-  r2Key?: string;
+  storageKey?: string;
+
+  // The storage connection `storageKey` was listed in. Without it the key is read
+  // through the R2_* configuration. Ignored for `sourceBackupId`: a backup
+  // carries its own storage connection.
+  @IsOptional()
+  @IsUUID()
+  storageConnectionId?: string;
 }

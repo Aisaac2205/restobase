@@ -35,6 +35,12 @@ services:
       retries: 5
       start_period: 20s
     restart: unless-stopped
+    # Only for a Local storage connection: mount every path it lists, or the
+    # dumps are lost when the container is recreated. The connection lists the
+    # path inside the container (the right-hand side). See
+    # docs/en/deployment-self-host.md, "Local storage paths".
+    # volumes:
+    #   - /srv/restobase/dumps:/var/lib/restobase/dumps
 
   web:
     image: ghcr.io/aisaac2205/restobase-web:${RESTOBASE_VERSION:-latest}

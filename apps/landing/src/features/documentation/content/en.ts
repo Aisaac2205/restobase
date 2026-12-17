@@ -3,7 +3,7 @@ import { API_BASE_URL_TOKEN, type DocContent } from './types';
 export const en: DocContent = {
   pageTitle: 'Documentation | Restobase',
   pageDescription:
-    'Technical guide to registering databases, scheduling automated backups, configuring Cloudflare R2 storage, and restoring database dumps safely with Restobase.',
+    'Technical guide to registering databases, scheduling automated backups, configuring backup storage (Cloudflare R2, Amazon S3 or local paths), and restoring database dumps safely with Restobase.',
   breadcrumbLabel: 'Architecture & API Guide',
   tocLabel: 'Table of Contents',
   heroTitle: 'Documentation',
@@ -69,9 +69,9 @@ export const en: DocContent = {
               'Target database instances registered for backup and restore tasks',
             ],
             [
-              'Object storage',
-              'Cloudflare R2 / S3',
-              'Destination where dumps stream and persist via an S3-compatible API',
+              'Backup storage',
+              'Cloudflare R2 / S3 / Local',
+              'Storage connections where dumps persist: an S3-compatible bucket or one to three local paths',
             ],
           ],
         },
@@ -155,8 +155,6 @@ export const en: DocContent = {
       - CONTROL_DB_HOST=control-db
       - CONTROL_DB_PORT=5432
       - CONTROL_DB_NAME=restobase_control
-      - STORAGE_BACKEND=r2
-      - R2_BUCKET=prod-db-backups
     depends_on:
       control-db:
         condition: service_healthy
@@ -184,20 +182,25 @@ volumes:
     },
     {
       id: 'storage-configuration',
-      navLabel: 'Cloud Storage',
-      title: 'Configuring Cloudflare R2 Storage',
+      navLabel: 'Storage',
+      title: 'Configuring Backup Storage',
       blocks: [
         {
           type: 'paragraph',
-          text: 'Every backup streams directly to object storage through multipart transfers while the dump binary executes. This streaming pipeline avoids spooling temporary archives onto the local file system, allowing large databases to back up without filling local ephemeral disks.',
+          text: 'With an R2 or S3 storage connection, every backup streams directly to the bucket through multipart transfers while the dump binary executes. This streaming pipeline avoids spooling temporary archives onto the local file system, allowing large databases to back up without filling local ephemeral disks.',
         },
         {
           type: 'paragraph',
-          text: 'Cloudflare R2 provides full S3 protocol compatibility. You can configure the storage driver by specifying the endpoint address, bucket name, and access keys with read and write permissions.',
+          text: 'Storage is configured from the Storage page after the first sign-in, not through environment variables. An admin creates storage connections of three types: Cloudflare R2, Amazon S3 (or any S3-compatible server), or Local, with one to three paths that each receive a copy of every dump. One connection is the default, where new backups go, and credentials are stored encrypted with ENCRYPTION_KEY.',
+        },
+        {
+          type: 'callout',
+          tone: 'info',
+          text: 'The R2_* environment variables are deprecated and will be removed in the next major version. An install that still sets them gets an "R2 (legacy)" storage connection created from them at startup, after which they can be removed.',
         },
         {
           type: 'subheading',
-          text: 'Storage Capacity and Cloudflare R2 Free Tier',
+          text: 'Storage Capacity and the Cloudflare R2 Free Tier',
         },
         {
           type: 'paragraph',

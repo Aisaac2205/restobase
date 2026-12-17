@@ -67,16 +67,13 @@ BETTER_AUTH_ADMIN_PASSWORD=<password-fuerte>
 # acá no tiene efecto sobre tráfico real — queda inerte, no es load-bearing.
 CORS_ORIGIN=https://${{restobase-web.RAILWAY_PUBLIC_DOMAIN}}
 
-# Cloudflare R2 (storage de dumps)
-R2_ACCOUNT_ID=<32-char hex de Cloudflare Dashboard>
-R2_ACCESS_KEY_ID=<de un R2 API Token>
-R2_SECRET_ACCESS_KEY=<del mismo token, solo se muestra al crear>
-R2_BUCKET_NAME=restobase-dumps
+# Storage de dumps: sin variables. Se configura desde la UI (ver
+# "Orden de creación"). Las R2_* están obsoletas.
 ```
 
 > **Reference variables**: `${{Postgres.PGHOST}}` y `${{restobase-web.RAILWAY_PUBLIC_DOMAIN}}` son resueltas automáticamente por Railway al hostname/dominio real del recurso referenciado. Cambian solas si renombrás services.
 
-> **R2_ACCOUNT_ID ≠ R2_ACCESS_KEY_ID**: el primero es el Cloudflare Account ID (visible en el dashboard, arriba a la derecha). El segundo lo genera Cloudflare al crear un R2 API Token. Son strings hex de 32 chars distintos. Confundirlos produce `SSL alert 40` críptico, no un error claro.
+> **Storage**: las `R2_*` están obsoletas y se eliminan en la próxima versión major. Si ya las tenías seteadas, al arrancar la API crea con ellas la conexión `R2 (legacy)` (y loguea un aviso en cada arranque); una vez creada, podés borrarlas del service.
 
 ### Variables — `restobase-web`
 
@@ -106,6 +103,7 @@ API_UPSTREAM=${{restobase-api.RAILWAY_PRIVATE_DOMAIN}}:3000
 2. Crear service **restobase-api**, conectarlo al repo, configurar variables. No generarle dominio.
 3. Crear service **restobase-web**, conectarlo al repo, configurar variables (incluido `API_UPSTREAM` apuntando a `restobase-api.railway.internal:3000`), generar su dominio.
 4. Volver al `restobase-api` y setear `BETTER_AUTH_URL` y `CORS_ORIGIN` al dominio del web, que ya existe.
+5. Después del primer login, en **Almacenamiento** crear la conexión de almacenamiento (Cloudflare R2 o Amazon S3), apretar **Probar** y marcarla como predeterminada. En el formulario de R2 el endpoint es `https://<account-id>.r2.cloudflarestorage.com`, con el Cloudflare Account ID (no la access key del token: confundirlos produce un `SSL alert 40` críptico). Una conexión **Local** en Railway necesita un volume de Railway montado en esa ruta; si no, los dumps se pierden en cada redeploy, así que preferí R2/S3.
 
 
 > **Better Auth corre dentro de la API — no se necesita ningún servicio de auth externo.** La API gestiona todo el auth en `/api/auth/*`. Los usuarios y sesiones se almacenan en la misma instancia de PostgreSQL que el resto de los datos de Restobase.
@@ -118,7 +116,7 @@ API_UPSTREAM=${{restobase-api.RAILWAY_PRIVATE_DOMAIN}}:3000
 |---------|------------|-----|
 | nginx en web devuelve 404 en `/` | Target port en Railway ≠ puerto del Dockerfile | Settings → Networking → cambiar target port a `80` |
 | `/api/*` devuelve `502 Bad Gateway`, sin crash al arrancar | `API_UPSTREAM` no está seteada, o `restobase-api` todavía no existe en este environment | Setear `API_UPSTREAM=restobase-api.railway.internal:3000` en `restobase-web` y redeployar `restobase-web` una vez que `restobase-api` esté arriba. Antes esto tumbaba nginx al arrancar el container (`host not found in upstream`) y obligaba a sacar el proxy entero — ya no, porque el upstream ahora resuelve por request en vez de al cargar la config (ver `apps/web/templates/default.conf.template`) |
-| `EPROTO ... SSL alert 40` desde api | `R2_ACCOUNT_ID` mal seteado → endpoint inexistente | Confirmar account ID en Cloudflare Dashboard, no confundir con access key |
+| `EPROTO ... SSL alert 40` desde api | Account ID equivocado en el endpoint de la conexión R2 → endpoint inexistente | En **Almacenamiento**, editar la conexión y confirmar el account ID del endpoint en Cloudflare Dashboard (no confundir con la access key); validar con **Probar** |
 | SPA carga con strings vacíos en URLs | Variables `VITE_*` no llegaron al build | Confirmar que están como Service Variables (no Shared) y disparar redeploy |
 | `flag '--mount=type=cache,...' is missing the cacheKey prefix` | BuildKit de Railway exige `id=s/<service>-...` | Sacar los cache mounts — Railway tiene layer cache propio |
 

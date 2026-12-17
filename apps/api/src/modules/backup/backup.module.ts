@@ -6,6 +6,7 @@ import { BackupJobEntity } from '../../database/entities/backup-job.entity';
 import { BackupLeaseEntity } from '../../database/entities/backup-lease.entity';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { ConnectionsModule } from '../connections/connections.module';
+import { StorageModule } from '../storage/storage.module';
 import { QueueModule } from '../queue/queue.module';
 import { SseModule } from '../../shared/sse/sse.module';
 import { BackupController } from './backup.controller';
@@ -14,7 +15,6 @@ import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
 import { BackupProcessor } from './backup.processor';
 import { BACKUP_QUEUE_NAME } from './backup.constants';
-import { R2Service } from './r2.service';
 import { PgToolchain } from './strategies/pg-toolchain';
 import { PostgresBackupStrategy } from './strategies/postgres-backup.strategy';
 import { MySQLBackupStrategy } from './strategies/mysql-backup.strategy';
@@ -33,6 +33,7 @@ import { RestoreStrategy } from './interfaces/restore-strategy.interface';
       ConnectionEntity,
     ]),
     ConnectionsModule,
+    StorageModule,
     QueueModule,
     BullModule.registerQueue({
       name: BACKUP_QUEUE_NAME,
@@ -45,7 +46,6 @@ import { RestoreStrategy } from './interfaces/restore-strategy.interface';
     BackupRepository,
     BackupLeaseRepository,
     BackupProcessor,
-    R2Service,
     PgToolchain,
     PostgresBackupStrategy,
     MySQLBackupStrategy,
@@ -83,7 +83,6 @@ import { RestoreStrategy } from './interfaces/restore-strategy.interface';
     BackupRepository,
     BackupLeaseRepository,
     BackupProcessor,
-    R2Service,
     'BACKUP_STRATEGIES',
     'RESTORE_STRATEGIES',
   ],

@@ -54,5 +54,8 @@
   "error.binaryNotFound": "Herramienta no disponible",
   "error.authFailed": "Error de acceso",
   "error.connectionRefused": "Conexión rechazada",
-  "error.genericFailure": "Error en el respaldo"
+  "error.genericFailure": "Error en el respaldo",
+  "storage.legacy": "R2 (variables de entorno)",
+  "storage.partialCopies": "{{saved}} de {{total}} copias",
+  "storage.missingPaths": "No se guardó en: {{paths}}"
 }

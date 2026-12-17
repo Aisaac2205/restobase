@@ -1,9 +1,9 @@
 import { EventEmitter } from 'events';
-import { UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { BackupService } from '../backup/backup.service';
-import { R2Service } from '../backup/r2.service';
+import { StorageResolutionError, StorageResolver } from '../storage/storage-resolver.service';
 import {
   RestoreIncompatibleError,
   RestoreStrategy,
@@ -69,13 +69,14 @@ describe('RestoreService request-time compatibility', () => {
       updateStatus: jest.fn().mockResolvedValue(undefined),
     };
     const queue = { add: jest.fn().mockResolvedValue(undefined) };
-    const r2Service = {
+    const storage = {
       downloadJson: jest.fn().mockImplementation(async (key: string) => {
         if (manifest === 'missing') throw new Error('NoSuchKey');
         if (key !== manifestKey) throw new Error(`unexpected key ${key}`);
         return manifest;
       }),
     };
+    const storageResolver = { resolve: jest.fn().mockResolvedValue(storage) };
     const connectionsService = {
       findById: jest.fn().mockResolvedValue(target),
       findBySlug: jest.fn().mockRejectedValue(new Error('gone')),
@@ -88,7 +89,7 @@ describe('RestoreService request-time compatibility', () => {
         { provide: RestoreLeaseRepository, useValue: { release: jest.fn() } },
         { provide: RestoreExecutionOwnershipService, useValue: {} },
         { provide: RestoreStagingService, useValue: {} },
-        { provide: R2Service, useValue: r2Service },
+        { provide: StorageResolver, useValue: storageResolver },
         {
           provide: BackupService,
           useValue: {
@@ -97,6 +98,7 @@ describe('RestoreService request-time compatibility', () => {
               dbType: DbTypeEnum.POSTGRES,
               status: JobStatus.COMPLETED,
               fileKey,
+              storageConnectionId: 'st-backup',
             }),
           },
         },
@@ -118,7 +120,9 @@ describe('RestoreService request-time compatibility', () => {
       service: module.get(RestoreService),
       restoreRepository,
       queue,
-      r2Service,
+      storage,
+      storageResolver,
+      connectionsService,
       target,
     };
   }
@@ -198,12 +202,12 @@ describe('RestoreService request-time compatibility', () => {
   });
 
   it('admits the restore when the strategy has no request-time check', async () => {
-    const { service, r2Service } = await build({ execute: jest.fn() });
+    const { service, storage } = await build({ execute: jest.fn() });
 
     await expect(service.createRestore(request(false), testUser)).resolves.toMatchObject({
       jobId: 'admitted-job-1',
     });
-    expect(r2Service.downloadJson).not.toHaveBeenCalled();
+    expect(storage.downloadJson).not.toHaveBeenCalled();
   });
 
   it('does not block on an unexpected failure of the check: the worker repeats it', async () => {
@@ -215,6 +219,56 @@ describe('RestoreService request-time compatibility', () => {
 
     await expect(service.createRestore(request(false), testUser)).resolves.toMatchObject({
       jobId: 'admitted-job-1',
+    });
+  });
+
+  describe('the storage a restore reads from', () => {
+    const noCheck: RestoreStrategy = { execute: jest.fn() };
+    const byKey = (storageConnectionId?: string) => ({
+      targetConnectionId,
+      storageKey: fileKey,
+      storageConnectionId,
+      isDryRun: false,
+    });
+
+    it("reads a backup from the backup's own storage, whatever the request names", async () => {
+      const { service, storageResolver, restoreRepository } = await build(noCheck);
+
+      await service.createRestore({ ...request(false), storageConnectionId: 'st-other' }, testUser);
+
+      expect(storageResolver.resolve).toHaveBeenCalledWith('st-backup');
+      expect(restoreRepository.tryCreateWithLease).toHaveBeenCalledWith(
+        expect.objectContaining({ storageKey: null, storageConnectionId: 'st-backup' }),
+      );
+    });
+
+    it('reads a dump key from the storage it was listed in, or through R2_* when none is named', async () => {
+      const { service, storageResolver, connectionsService, restoreRepository } = await build(noCheck);
+      connectionsService.findBySlug.mockResolvedValue({ dbType: DbTypeEnum.POSTGRES });
+
+      await service.createRestore(byKey('st-listed'), testUser);
+      expect(storageResolver.resolve).toHaveBeenLastCalledWith('st-listed');
+      expect(restoreRepository.tryCreateWithLease).toHaveBeenLastCalledWith(
+        expect.objectContaining({ storageKey: fileKey, storageConnectionId: 'st-listed' }),
+      );
+
+      await service.createRestore(byKey(), testUser);
+      expect(storageResolver.resolve).toHaveBeenLastCalledWith(null);
+    });
+
+    it('refuses with 400 and the reason when the storage cannot be resolved, before any job exists', async () => {
+      const { service, storageResolver, restoreRepository } = await build(noCheck);
+      storageResolver.resolve.mockRejectedValue(
+        new StorageResolutionError('La conexión de almacenamiento "x" no existe.'),
+      );
+
+      const error = await service.createRestore(request(false), testUser).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).message).toBe(
+        'La conexión de almacenamiento "x" no existe.',
+      );
+      expect(restoreRepository.tryCreateWithLease).not.toHaveBeenCalled();
     });
   });
 });

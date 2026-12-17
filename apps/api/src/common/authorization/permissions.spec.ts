@@ -37,6 +37,7 @@ describe('permission map', () => {
       'restore',
       'cronjobs',
       'connections',
+      'storage',
       'cleanup',
       'audit',
       'users',

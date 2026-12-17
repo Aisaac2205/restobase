@@ -37,6 +37,8 @@ export const PERMISSIONS = {
   cronjobs: ['admin'],
   /** Database connections (`/connections`). */
   connections: ['admin'],
+  /** Storage connections: R2, S3 and local destinations for dumps (`/storage`). */
+  storage: ['admin'],
   /** Storage cleanup, reconciliation and retention (`/maintenance`). */
   cleanup: ['admin'],
   /** Audit trail (`/audit`). */

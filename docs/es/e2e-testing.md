@@ -43,7 +43,7 @@ Una ejecución correcta termina con `276 passed` y `1 skipped` (los números cre
 
 - Cobertura de caja blanca del código: eso lo hacen Jest y Vitest, documentada en [testing-coverage.md](testing-coverage.md).
 - Pruebas de carga o estrés con muchos usuarios concurrentes.
-- Latencia de red hacia Cloudflare R2 real: el stack usa MinIO, un almacenamiento local compatible con S3, por lo que los tiempos excluyen ese salto.
+- Latencia de red hacia un almacenamiento remoto real (R2/S3): el stack usa MinIO, un almacenamiento local compatible con S3, por lo que los tiempos excluyen ese salto.
 - Capturas visuales, auditorías de accesibilidad y navegadores distintos de Chromium.
 - Integración con CI: por ahora la suite se ejecuta en la máquina del desarrollador.
 
@@ -99,7 +99,7 @@ e2e/
 
 | Proyecto | Ejecuta | Notas |
 |----------|---------|-------|
-| `setup` | `tests/setup` | Espera al stack, inicia sesión como el admin sembrado y guarda la sesión en `e2e/.auth/admin.json`, salvo que la sesión guardada siga siendo válida. Se ejecuta primero, de forma automática. |
+| `setup` | `tests/setup` | Espera al stack, inicia sesión como el admin sembrado y guarda la sesión en `e2e/.auth/admin.json`, salvo que la sesión guardada siga siendo válida. Registra MinIO como conexión de almacenamiento S3 predeterminada `E2E MinIO` vía `POST /storage` (la API no recibe variables de almacenamiento). Se ejecuta primero, de forma automática. |
 | `api` | `tests/api` | Reutiliza la sesión guardada. |
 | `pipeline` | `tests/pipeline` | Reutiliza la sesión guardada. Da 120 s a cada test porque los jobs son asíncronos. Siembra bases de datos de origen desde el host (ver [Tests de backup y restore](#tests-de-backup-y-restore)). Forma parte de la ejecución por defecto. |
 | `ui-chromium` | `tests/ui` | Reutiliza la sesión guardada. Sus llamadas de autenticación usan un contador de límite propio (ver [Specs del navegador y el límite de intentos](#specs-del-navegador-y-el-límite-de-intentos)). |
@@ -186,7 +186,7 @@ Un backup que falla se intenta dos veces, con 5 segundos de diferencia. El job y
 
 ### Bases de datos de origen y limpieza
 
-Los tests alcanzan los servidores desde el host, por los puertos que publica Compose: PostgreSQL en `localhost:5435` como `test_user` (superusuario), MySQL en `localhost:3307` como `root` / `root_pass123` (`test_user` solo es dueño de `testdb` y un restore de MySQL crea bases de datos de staging) y MinIO en `localhost:9000` con las credenciales `R2_*` de `.env.e2e`. `E2E_PG_PORT`, `E2E_MYSQL_PORT` y `E2E_MINIO_PORT` las cambian (ver [Variables de entorno que leen las pruebas](#variables-de-entorno-que-leen-las-pruebas)).
+Los tests alcanzan los servidores desde el host, por los puertos que publica Compose: PostgreSQL en `localhost:5435` como `test_user` (superusuario), MySQL en `localhost:3307` como `root` / `root_pass123` (`test_user` solo es dueño de `testdb` y un restore de MySQL crea bases de datos de staging) y MinIO en `localhost:9000` con las credenciales `E2E_S3_*` de `.env.e2e`. `E2E_PG_PORT`, `E2E_MYSQL_PORT` y `E2E_MINIO_PORT` las cambian (ver [Variables de entorno que leen las pruebas](#variables-de-entorno-que-leen-las-pruebas)).
 
 Las bases de datos de prueba se llaman `e2e_...` y se descartan cuando el test termina, junto con las bases de staging que un restore de MySQL deja si lo matan a medias. Una ejecución terminada a la fuerza (no con `Ctrl+C`) se salta esa limpieza y deja sus bases de datos, conexiones y objetos hasta `pnpm docker:e2e:down`. La API no tiene un endpoint que borre jobs, así que las filas de jobs permanecen (como `completed` o `failed`) mientras viva el stack; por eso `read-contracts.api.spec.ts` verifica invariantes y no conteos.
 
@@ -304,7 +304,7 @@ Cómo leer las estadísticas:
 - Con menos de 20 muestras el p95 queda entre los dos valores más grandes, así que en la práctica es el máximo; se informa igual para que todas las tablas tengan la misma forma. Por defecto `small` y `medium` tienen 20 repeticiones, así que tienen un p95 real, y las 100 peticiones a la API dan también un p99 real; `large` tiene 10 y los casos de BullMQ 5.
 - **Duración** es `completedAt - startedAt` del job; **espera en cola** es `startedAt - createdAt`; **tiempo de pared** es lo que vio el test desde su petición hasta la consulta que encontró el job completado, así que puede ser hasta 250 ms mayor que la duración. **Throughput** son MiB por segundo sobre el tamaño del origen y sobre el del dump.
 - Un `*` tras un tamaño en `summary.md` (`complete` en falso en el CSV) marca un caso que se detuvo antes de su última repetición.
-- Los números pertenecen a esta máquina y al MinIO local: no dicen nada del salto de red hacia Cloudflare R2.
+- Los números pertenecen a esta máquina y al MinIO local: no dicen nada del salto de red hacia un almacenamiento remoto (R2/S3).
 
 Un ejemplo del formato (filas de la tabla "Backup duration (s)" de una ejecución de referencia; muestran la forma, no cifras con las que comparar tu máquina):
 
@@ -329,7 +329,7 @@ Con un solo worker de restore los restores son estrictamente secuenciales: de do
 
 - Ejecútala en una máquina tranquila: cierra las aplicaciones pesadas y no uses el stack ni corras otras suites mientras mide. Los recursos del host y de la VM de Docker se guardan en `results.json` para poder leer un resultado frente a la máquina que lo produjo.
 - La primera ejecución de cada caso es un calentamiento: se conserva en `results.json` y queda fuera de toda estadística.
-- El almacenamiento de objetos es MinIO en la misma VM de Docker, así que los tiempos de dump y restore excluyen el salto de red hacia Cloudflare R2.
+- El almacenamiento de objetos es MinIO en la misma VM de Docker, así que los tiempos de dump y restore excluyen el salto de red hacia un almacenamiento remoto (R2/S3).
 - La página de login se mide por debajo de 1024 px (1000 x 800) porque desde 1024 px la pantalla de inicio de sesión pinta un panel animado con WebGL que Chromium sin interfaz dibuja por software; ese caso ancho se mide aparte y se etiqueta `Login (WebGL panel)`. En la ejecución de referencia no difirió del caso angosto (LCP mediano de 386 ms frente a 416 ms).
 - Las filas de jobs se acumulan mientras viva el stack y los endpoints de la API responden más lento con más filas detrás (`summary.md` indica las filas que tenía cada respuesta). Para números comparables parte de un stack limpio: `pnpm docker:e2e:down` y luego `pnpm docker:e2e`.
 - El conjunto `xlarge` necesita unos GB libres en la VM de Docker para el origen, el dump y el destino del restore, y tarda unos 4 minutos para una repetición de ambos motores.
@@ -391,7 +391,7 @@ Una ejecución normal conserva artefactos solo de los tests fallidos. Cuando la 
 |-----|-------|-------|
 | Web + proxy de la API | `http://localhost:5173` | La API está bajo `/api`. |
 | API (directa) | `http://localhost:3000` | Es el único lugar donde existe `/health`: el health es interno a propósito y el proxy web no lo publica. Las specs que inician sesión la usan (ver [Iniciar sesión desde una spec](#iniciar-sesión-desde-una-spec)). |
-| MinIO (S3) | `http://localhost:9000` | Consola en `http://localhost:9001`. Ingresa con `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` de `.env.e2e`. |
+| MinIO (S3) | `http://localhost:9000` | Consola en `http://localhost:9001`. Ingresa con `E2E_S3_ACCESS_KEY` / `E2E_S3_SECRET_KEY` de `.env.e2e`. |
 | PostgreSQL de origen | `localhost:5435` | Base `testdb`, usuario `test_user`, contraseña `test_pass123`. Las specs del pipeline crean aquí sus propias bases `e2e_...`. |
 | MySQL de origen | `localhost:3307` | Base `testdb`, usuario `test_user`, contraseña `test_pass123`. Las specs del pipeline se conectan como `root` / `root_pass123` y crean sus propias bases `e2e_...`. |
 
@@ -412,7 +412,7 @@ Las pruebas cargan el `.env.e2e` de la raíz del repositorio, el mismo archivo q
 | `E2E_PG_PORT` | `5435` | Puerto del host del PostgreSQL de origen, para las specs del pipeline. Mantenlo igual al que publica Compose. |
 | `E2E_MYSQL_PORT` | `3307` | Puerto del host del MySQL de origen, para las specs del pipeline. |
 | `E2E_MINIO_PORT` | `9000` | Puerto del host de MinIO, para las specs del pipeline. |
-| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | de `.env.e2e` | Cuenta y bucket de MinIO; las specs del pipeline los usan para mirar los objetos almacenados. |
+| `E2E_S3_ACCESS_KEY`, `E2E_S3_SECRET_KEY`, `E2E_S3_BUCKET` | de `.env.e2e` | Cuenta root y bucket de MinIO (antes `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET_NAME`); `setup` los usa para registrar `E2E MinIO` y las specs del pipeline para mirar los objetos almacenados. |
 | `E2E_PERF_PRESET`, `E2E_PERF_ENGINES`, `E2E_PERF_SIZES`, `E2E_PERF_RUNS`, `E2E_PERF_QUEUE_SIZE`, `E2E_PERF_QUEUE_K`, `E2E_PERF_QUEUE_RESTORES`, `E2E_PERF_QUEUE_RUNS`, `E2E_PERF_UI_RUNS`, `E2E_PERF_API_REQUESTS` | ver [Ajustes](#ajustes) | Qué y cuánto mide la suite de rendimiento. |
 
 ---

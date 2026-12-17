@@ -3,6 +3,7 @@ import {
   Clock,
   Database,
   FileText,
+  HardDrive,
   LayoutDashboard,
   Link2,
   RotateCcw,
@@ -43,6 +44,7 @@ const SECTION_LIST = [
   { feature: "cronjobs", path: "/cronjobs", routeKey: "cronjobs", labelKey: "nav.cronjobs", icon: Clock, group: "operations" },
   { feature: "cleanup", path: "/cleanup", routeKey: "cleanup", labelKey: "nav.cleanup", icon: Trash2, group: "operations" },
   { feature: "connections", path: "/connections", routeKey: "connections", labelKey: "nav.connections", icon: Link2, group: "admin" },
+  { feature: "storage", path: "/storage", routeKey: "storage", labelKey: "nav.storage", icon: HardDrive, group: "admin" },
   { feature: "users", path: "/users", routeKey: "users", labelKey: "nav.users", icon: Users, group: "admin" },
   { feature: "audit", path: "/audit", routeKey: "audit", labelKey: "nav.audit", icon: FileText, group: "admin" },
 ] as const satisfies readonly AppSection[];

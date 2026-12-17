@@ -130,6 +130,60 @@ export function buildBackupFailedTemplate(params: {
   };
 }
 
+export function buildBackupDegradedTemplate(params: {
+  jobId: string;
+  connectionName: string;
+  environment: string;
+  category: string;
+  failedReplicas: { path: string; error?: string }[];
+  savedReplicas: number;
+  totalReplicas: number;
+  appUrl?: string;
+  occurredAt?: Date;
+}): RenderedEmail {
+  const occurredAt = params.occurredAt ?? new Date();
+  const heading = `Backup saved to ${params.savedReplicas} of ${params.totalReplicas} paths for ${params.connectionName}`;
+  const paragraphs = [
+    'The backup completed and can be restored, but some storage paths did not receive a copy. Check that the paths below are mounted and writable so the next backup is fully replicated.',
+  ];
+  const details: EmailDetailRow[] = [
+    { label: 'Connection', value: params.connectionName },
+    { label: 'Environment', value: params.environment },
+    { label: 'Category', value: params.category },
+    ...params.failedReplicas.map((replica) => ({
+      label: 'Failed path',
+      value: replica.error ? `${replica.path} (${replica.error})` : replica.path,
+      mono: true,
+    })),
+    { label: 'Job ID', value: params.jobId, mono: true },
+    { label: 'Timestamp', value: formatTimestamp(occurredAt), mono: true },
+  ];
+  const ctaUrl = buildUrl(params.appUrl, '/dumps');
+  const preferencesUrl = buildUrl(params.appUrl, '/settings?tab=notifications');
+  const failedPaths = params.failedReplicas.map((replica) => replica.path).join(', ');
+
+  return {
+    subject: `Restobase — Backup missing copies: ${params.connectionName}`,
+    html: renderEmailLayout({
+      previewText: `Backup for ${params.connectionName} was not saved to: ${failedPaths}`,
+      heading,
+      bodyParagraphs: paragraphs,
+      details,
+      ctaLabel: ctaUrl ? 'View backups' : undefined,
+      ctaUrl,
+      preferencesUrl,
+    }),
+    text: renderPlainText(
+      heading,
+      paragraphs,
+      details,
+      ctaUrl ? 'View backups' : undefined,
+      ctaUrl,
+      preferencesUrl,
+    ),
+  };
+}
+
 export function buildRestoreFailedTemplate(params: {
   jobId: string;
   connectionName: string;

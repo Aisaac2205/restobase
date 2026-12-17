@@ -28,7 +28,10 @@ export class RestoreProcessor extends WorkerHost {
   }
 
   async process(job: Job<RestoreJobPayload>): Promise<void> {
-    const { jobId, dto, user, leaseToken } = job.data;
+    const { jobId, user, leaseToken } = job.data;
+    // A restore queued before `r2Key` was renamed still carries the old field.
+    const legacy = job.data.dto as CreateRestoreDto & { r2Key?: string };
+    const dto: CreateRestoreDto = { ...legacy, storageKey: legacy.storageKey ?? legacy.r2Key };
     this.logger.log(`Processing restore job ${jobId} from queue "${RESTORE_QUEUE_NAME}"`);
 
     await this.restoreService.executeRestoreAsync(jobId, dto, user, leaseToken);

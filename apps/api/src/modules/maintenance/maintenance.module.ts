@@ -5,6 +5,7 @@ import { ManualRetentionSettingEntity } from '../../database/entities/manual-ret
 import { ConnectionRetentionPolicyEntity } from '../../database/entities/connection-retention-policy.entity';
 import { BackupModule } from '../backup/backup.module';
 import { RestoreModule } from '../restore/restore.module';
+import { StorageModule } from '../storage/storage.module';
 import { ConnectionsModule } from '../connections/connections.module';
 import { QueueModule } from '../queue/queue.module';
 import { MaintenanceController } from './maintenance.controller';
@@ -17,6 +18,7 @@ import { RETENTION_QUEUE_NAME } from './maintenance.constants';
     TypeOrmModule.forFeature([ManualRetentionSettingEntity, ConnectionRetentionPolicyEntity]),
     BackupModule,
     RestoreModule,
+    StorageModule,
     ConnectionsModule,
     QueueModule,
     BullModule.registerQueue({

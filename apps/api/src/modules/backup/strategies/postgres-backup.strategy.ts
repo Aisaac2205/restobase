@@ -6,9 +6,10 @@ import { createHash } from 'crypto';
 import { Transform } from 'stream';
 import {
   BackupExecutionResult,
+  BackupExecutionOptions,
   BackupStrategy,
 } from '../interfaces/backup-strategy.interface';
-import { R2Service } from '../r2.service';
+import type { StorageProvider } from '../storage-provider.interface';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
 import { sanitizeMessage } from '../../../common/sanitization/sanitize-message';
 import { assertSafeCliConnection, buildSubprocessEnv } from './cli-subprocess';
@@ -23,7 +24,6 @@ export class PostgresBackupStrategy implements BackupStrategy {
   private readonly toolchain: PgToolchain;
 
   constructor(
-    private readonly r2Service: R2Service,
     @Optional() configService?: ConfigService,
     @Optional() toolchain?: PgToolchain,
   ) {
@@ -36,10 +36,10 @@ export class PostgresBackupStrategy implements BackupStrategy {
   async execute(
     connection: ConnectionEntity,
     fileKey: string,
-    metadata?: Record<string, string>,
-    options?: { abortSignal?: AbortSignal },
+    metadata: Record<string, string> | undefined,
+    options: BackupExecutionOptions,
   ): Promise<BackupExecutionResult> {
-    if (options?.abortSignal?.aborted) {
+    if (options.abortSignal?.aborted) {
       throw new Error('Operación cancelada por el usuario');
     }
 
@@ -81,13 +81,13 @@ export class PostgresBackupStrategy implements BackupStrategy {
     pgDumpBinary: string,
     connection: ConnectionEntity,
     fileKey: string,
-    metadata?: Record<string, string>,
-    options?: { abortSignal?: AbortSignal },
+    metadata: Record<string, string> | undefined,
+    options: BackupExecutionOptions,
   ): Promise<BackupExecutionResult> {
     return new Promise((resolve, reject) => {
       let stderrBuffer = '';
       let settled = false;
-      let uploadPromise: Promise<void> | null = null;
+      let uploadPromise: ReturnType<StorageProvider['upload']> | null = null;
 
       const settle = (fn: typeof resolve | typeof reject, value: unknown) => {
         if (settled) return;
@@ -112,7 +112,7 @@ export class PostgresBackupStrategy implements BackupStrategy {
         }),
       });
 
-      if (options?.abortSignal) {
+      if (options.abortSignal) {
         if (options.abortSignal.aborted) {
           pgDump.kill();
           settle(reject, new Error('Operación cancelada por el usuario'));
@@ -155,9 +155,9 @@ export class PostgresBackupStrategy implements BackupStrategy {
 
       pgDump.stdout.pipe(counter);
 
-      uploadPromise = this.r2Service.upload(fileKey, counter, {
+      uploadPromise = options.storage.upload(fileKey, counter, {
         metadata,
-        abortSignal: options?.abortSignal,
+        abortSignal: options.abortSignal,
       });
 
       pgDump.on('close', (code: number | null) => {
@@ -170,14 +170,15 @@ export class PostgresBackupStrategy implements BackupStrategy {
 
         const sha256 = hash.digest('hex');
         uploadPromise!
-          .then(() =>
+          .then((replicas) =>
             settle(resolve, {
               fileSizeMb: totalBytes / (1024 * 1024),
               sha256,
               bytes: totalBytes,
+              replicas: replicas || undefined,
             }),
           )
-          .catch((err: Error) => settle(reject, new Error(`R2 upload failed: ${err.message}`)));
+          .catch((err: Error) => settle(reject, new Error(`Storage upload failed: ${err.message}`)));
       });
     });
   }

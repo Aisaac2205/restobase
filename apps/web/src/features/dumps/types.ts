@@ -1,17 +1,18 @@
 import type { Connection } from "../connections/types";
 import type { BackupCategory } from "@/types/backup.types";
+import type { StorageType } from "../storage/types";
+
+/** One copy of a dump on a storage that keeps several (a local path). */
+export interface StorageReplica {
+  index: number;
+  path: string;
+  success: boolean;
+  error?: string;
+}
 
 export type { Connection };
 
-export interface R2Object {
-  key: string;
-  size: number; // bytes
-  uploaded: string; // ISO date
-  etag?: string;
-  httpEtag?: string;
-}
-
-export interface EnrichedR2Object {
+export interface StoredDump {
   key: string;
   size: number;
   lastModified: string; // ISO date
@@ -22,12 +23,10 @@ export interface EnrichedR2Object {
   dbType: 'postgres' | 'mysql' | null;
   category: BackupCategory;
   timestamp: string;
-}
-
-export interface DumpsResponse {
-  objects: R2Object[];
-  truncated: boolean;
-  cursor?: string;
+  /** The storage connection the dump was found in (dump listings only). */
+  storageConnectionId?: string;
+  storageName?: string;
+  storageColor?: string;
 }
 
 export type JobStatus = "pending" | "running" | "completed" | "failed";
@@ -41,6 +40,13 @@ export interface BackupJob {
   dbType: "postgres" | "mysql" | null;
   status: JobStatus;
   fileKey: string | null;
+  /** The storage connection the dump was written to; null for `R2_*` era jobs. */
+  storageConnectionId?: string | null;
+  storageName?: string | null;
+  storageColor?: string | null;
+  storageType?: StorageType | null;
+  /** Where the dump landed on a storage with several copies; null otherwise. */
+  storageReplicas?: StorageReplica[] | null;
   fileSizeMb: number | null;
   startedAt: string | null;
   completedAt: string | null;

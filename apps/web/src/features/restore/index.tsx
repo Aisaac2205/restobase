@@ -24,7 +24,7 @@ import { PageHeader } from "@/shared/ui/page-header";
 
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
 import type { RestoreDto } from "./types";
-import type { EnrichedR2Object } from "@/features/dumps/types";
+import type { StoredDump } from "@/features/dumps/types";
 
 const DB_LABELS: Record<string, string> = {
   postgres: "PostgreSQL",
@@ -70,8 +70,8 @@ export default function Restore() {
   } = useRestoreHistory();
 
   const [currentDto, setCurrentDto] = useState<RestoreDto | null>(null);
-  const [selectedR2Dump, setSelectedR2Dump] =
-    useState<EnrichedR2Object | null>(null);
+  const [selectedStoredDump, setSelectedStoredDump] =
+    useState<StoredDump | null>(null);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const dryRunResultRef = useRef<HTMLDivElement | null>(null);
 
@@ -179,8 +179,8 @@ export default function Restore() {
                   sourceBackupId={sourceBackupIdFromNav}
                   dbType={dbTypeFromNav}
                   backupInfo={backupInfo}
-                  selectedR2Dump={selectedR2Dump}
-                  onR2DumpChange={setSelectedR2Dump}
+                  selectedStoredDump={selectedStoredDump}
+                  onStoredDumpChange={setSelectedStoredDump}
                   onDryRun={handleDryRun}
                   onRestore={handleDirectRestore}
                   isLoading={restoreLoading || state === "running"}

@@ -17,6 +17,7 @@ import {
 } from './notifications.constants';
 import { EmailProvider } from './interfaces/email-provider.interface';
 import {
+  BackupDegradedNotification,
   BackupFailedNotification,
   HighSeverityAuditNotification,
   NotificationProviderStatus,
@@ -30,6 +31,7 @@ import { NotificationsRepository } from './notifications.repository';
 import { UpdateNotificationSettingsDto } from './dto/update-notification-settings.dto';
 import { SendEmailJobPayload } from './notifications.processor';
 import {
+  buildBackupDegradedTemplate,
   buildBackupFailedTemplate,
   buildHighSeverityAuditTemplate,
   buildRestoreCompletedTemplate,
@@ -144,6 +146,16 @@ export class NotificationsService {
   async notifyBackupFailed(params: BackupFailedNotification): Promise<void> {
     await this.dispatchIfEnabled('backup.failed', (s) => s.onBackupFailed, () =>
       buildBackupFailedTemplate({
+        ...params,
+        appUrl: this.appUrl,
+      }),
+    );
+  }
+
+  /** Sent under the backup-failure rule: a missing copy is a backup problem to act on. */
+  async notifyBackupDegraded(params: BackupDegradedNotification): Promise<void> {
+    await this.dispatchIfEnabled('backup.degraded', (s) => s.onBackupFailed, () =>
+      buildBackupDegradedTemplate({
         ...params,
         appUrl: this.appUrl,
       }),

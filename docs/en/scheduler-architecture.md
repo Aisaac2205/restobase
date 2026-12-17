@@ -6,7 +6,7 @@
 
 ### What does the scheduler do?
 
-The cronjobs module lets you define automatic backups of production databases on a standard cron expression (`0 2 * * *`, `*/30 * * * *`, etc.). Each trigger invokes `BackupService.createBackup()` with a system user and uploads the dump to Cloudflare R2.
+The cronjobs module lets you define automatic backups of production databases on a standard cron expression (`0 2 * * *`, `*/30 * * * *`, etc.). Each trigger invokes `BackupService.createBackup()` with a system user and saves the dump to the default storage connection.
 
 ### Cronjob lifecycle
 

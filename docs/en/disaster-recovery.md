@@ -13,7 +13,7 @@ The following operational metrics define service recovery thresholds:
 | Component | RPO (Recovery Point Objective) | RTO (Recovery Time Objective) | Strategy |
 |---|---|---|---|
 | **Control Database (`restobase`)** | 1 hour (with WAL archiving) or 24 hours (with daily dump) | 30 minutes | Restore from offsite dump or replay WAL archives |
-| **Managed Databases (PostgreSQL / MySQL)** | Determined by the configured cronjob schedule in R2 | 15 to 45 minutes (depending on dump volume) | Download from R2, verify SHA-256 digest, and transactional restore |
+| **Managed Databases (PostgreSQL / MySQL)** | Determined by the configured cronjob schedule | 15 to 45 minutes (depending on dump volume) | Download from storage, verify SHA-256 digest, and transactional restore |
 | **API and Web Containers** | 0 minutes (stateless containers) | 10 minutes | Redeploy container images |
 
 ---
@@ -26,8 +26,8 @@ To reconstruct the platform from bare metal, operations teams must store the fol
    A 64-character hexadecimal string (32 bytes). Restobase uses this key with AES-256-GCM to encrypt and decrypt database credentials in the `connections` table. If this key is lost or altered, stored credentials cannot be decrypted, leaving managed connections unrecoverable.
 2. **`BETTER_AUTH_SECRET`**
    Secret key used to sign user authentication cookies and session tokens.
-3. **Cloudflare R2 Credentials**
-   `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`. These credentials provide read and write access to database dumps and manifests.
+3. **Storage Credentials**
+   The credentials of the storage connections (R2/S3) live encrypted in the control database, so `ENCRYPTION_KEY` and a backup of that database are enough to recover them. Still, keep the endpoint, the bucket and an access key (or the paths of a Local connection) separately, so you can reach dumps and manifests in a forensic scenario.
 4. **`DATABASE_URL`**
    Connection string for the dedicated PostgreSQL 16+ control database.
 
@@ -61,10 +61,6 @@ BETTER_AUTH_URL=https://api.restobase.example.com
 BETTER_AUTH_ADMIN_EMAIL=admin@restobase.example.com
 BETTER_AUTH_ADMIN_PASSWORD=temporary_initial_password
 CORS_ORIGIN=https://app.restobase.example.com
-R2_ACCOUNT_ID=cloudflare_account_id
-R2_ACCESS_KEY_ID=r2_access_key
-R2_SECRET_ACCESS_KEY=r2_secret_key
-R2_BUCKET_NAME=backup_bucket_name
 RESTORE_TIMEOUT_MS=1800000
 RESTORE_LOCK_WAIT_TIMEOUT_MS=30000
 ```
@@ -107,7 +103,7 @@ Send an HTTP request to the health check endpoint:
 curl -f http://localhost:3000/health
 ```
 
-The endpoint must return an HTTP 200 response with status confirmations for the database and Cloudflare R2.
+The endpoint must return an HTTP 200 response with status confirmations for the database and the default storage connection.
 
 ---
 
@@ -124,17 +120,17 @@ When a recent offsite dump of the `restobase` control database is available:
 3. Restart `restobase-api`.
 4. Log in to the web interface and confirm that connections and scheduled cronjobs appear properly.
 
-### Scenario B. Forensic Reconstruction Directly from Cloudflare R2
-If the control database is lost without any backup, raw database dumps remain preserved inside Cloudflare R2. Every backup generates two companion objects in the bucket:
+### Scenario B. Forensic Reconstruction Directly from Storage
+If the control database is lost without any backup, raw database dumps remain preserved in storage (an R2/S3 bucket or local paths). Every backup generates two companion files:
 
 * `path/to/backup.dump`: binary dump stream.
 * `path/to/backup.manifest.json`: version 2 metadata manifest containing verification details.
 
 To reconstruct operations:
 
-1. List bucket contents using the AWS CLI or Rclone:
+1. List bucket contents using the AWS CLI or Rclone with the connection's endpoint (for a Local connection, browse its paths directly):
    ```bash
-   aws s3 ls s3://backup_bucket_name/ --recursive --endpoint-url https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com
+   aws s3 ls s3://backup_bucket_name/ --recursive --endpoint-url https://<account-id>.r2.cloudflarestorage.com
    ```
 2. Download and inspect the newest `.manifest.json` file for each connection:
    ```json
@@ -152,8 +148,8 @@ To reconstruct operations:
      }
    }
    ```
-3. Re-register the database connection in Restobase using the matching database engine and database name found in the manifest.
-4. Navigate to the restore module, select the matching dump from R2, and restore it into a non-production target to validate data consistency.
+3. Re-register the storage connection (same bucket or paths) on the **Storage** page as the default, then re-register the database connection in Restobase using the matching database engine and database name found in the manifest.
+4. Navigate to the restore module, select the matching dump, and restore it into a non-production target to validate data consistency.
 
 ### Scenario C. Restoring a Failed Managed Database
 When a production or staging database experiences corruption or accidental loss:
@@ -172,4 +168,4 @@ Backup pipelines require periodic verification to ensure disaster preparedness. 
 
 * **Monthly:** Run the automated drill script `scripts/restore-drill.sh` against the local sandbox database containers (`db-test-pg` and `db-test-mysql`).
 * **Quarterly:** Conduct a dry-run cold bootstrap on an isolated machine using offsite backups and vaulted `ENCRYPTION_KEY` credentials.
-* **Bi-annually:** Audit Cloudflare R2 bucket access permissions and rotate active API tokens.
+* **Bi-annually:** Audit the permissions of the storage credentials and rotate their access keys.

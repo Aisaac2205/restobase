@@ -36,7 +36,7 @@ pnpm install
 
 ```bash
 cp .env.example .env
-# Editar con los valores reales (Better Auth, R2, DB_PASSWORD)
+# Editar con los valores reales (Better Auth, DB_PASSWORD)
 ```
 
 > El `.env` raíz alimenta tanto al compose como a las apps cuando corren con `pnpm dev`. Ver [environment-variables.md](environment-variables.md) para la referencia completa.
@@ -107,9 +107,11 @@ La api y el web de desarrollo usan sus propias imágenes locales (`restobase-api
 | Servicio | URL |
 |----------|-----|
 | Web | `http://localhost:5173` |
-| API | `http://localhost:3000` |
-| API (debug) | `localhost:9229` |
+| API | `http://localhost:5173/api` (a través del proxy del web) |
 | DB | `localhost:5432` |
+| Redis | `localhost:6379` |
+
+El puerto 3000 de la API no se publica al host: llame a la API a través del proxy del web, como lo hace el navegador. `/health` queda fuera del prefijo `/api`, así que revíselo desde dentro del contenedor: `docker compose exec api node -e "fetch('http://localhost:3000/health').then(r => r.text()).then(console.log)"`.
 
 ### Producción (sin hot reload)
 
@@ -128,7 +130,7 @@ Construye los targets de producción desde su copia del repositorio como `restob
 | Servicio | URL |
 |----------|-----|
 | Web | `http://localhost:5173` (puerto 80 del contenedor) |
-| API | `http://localhost:3000` |
+| API | `http://localhost:5173/api` (a través del proxy del web) |
 | DB | (no expuesto al host, solo red interna `db:5432`) |
 
 ### DBs de testing (PostgreSQL + MySQL)

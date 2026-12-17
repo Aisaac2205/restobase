@@ -6,7 +6,6 @@ const R2_ENV_KEYS = [
   'R2_ACCESS_KEY_ID',
   'R2_SECRET_ACCESS_KEY',
   'R2_BUCKET_NAME',
-  'R2_PUBLIC_BASE_URL',
   'R2_ENDPOINT',
 ] as const;
 
@@ -93,10 +92,9 @@ describe('r2 config', () => {
     ['unset', undefined],
     ['set', 'http://minio:9000'],
   ])(
-    'exposes the credentials, bucket and public base URL unchanged when R2_ENDPOINT is %s',
+    'exposes the credentials and bucket unchanged when R2_ENDPOINT is %s',
     async (_label, endpoint) => {
       process.env.R2_ACCOUNT_ID = 'acct123';
-      process.env.R2_PUBLIC_BASE_URL = 'https://dumps.example.com/';
       if (endpoint) process.env.R2_ENDPOINT = endpoint;
 
       const config = await r2Config();
@@ -105,7 +103,6 @@ describe('r2 config', () => {
         accessKey: 'test-access-key',
         secretKey: 'test-secret-key',
         bucket: 'test-bucket',
-        publicBaseUrl: 'https://dumps.example.com/',
       });
     },
   );

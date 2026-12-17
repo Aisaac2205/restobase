@@ -14,6 +14,7 @@ import {
   LazyRestore,
   LazyCronjobs,
   LazyConnections,
+  LazyStorage,
   LazyAudit,
   LazyAuditDetail,
   LazySettings,
@@ -72,6 +73,7 @@ export const routes: RouteObject[] = [
   { path: "/restore", element: screen(<LazyRestore />, "restore") },
   { path: "/cronjobs", element: screen(<LazyCronjobs />, "cronjobs") },
   { path: "/connections", element: screen(<LazyConnections />, "connections") },
+  { path: "/storage", element: screen(<LazyStorage />, "storage") },
   { path: "/users", element: screen(<LazyUsers />, "users") },
   { path: "/audit", element: screen(<LazyAudit />, "audit") },
   // An audit entry is part of the audit feature: whoever may not read the

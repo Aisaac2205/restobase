@@ -4,8 +4,8 @@ import type {
   BackupJob,
   Connection,
   DumpsFilters,
-  EnrichedR2Object,
   PaginatedDumps,
+  StoredDump,
 } from "../types";
 import type { BackupCategory } from "@/types/backup.types";
 
@@ -44,12 +44,12 @@ export const dumpsApi = {
   getBackupById: (id: string) =>
     apiClient.get<BackupJob>(`/backups/${id}`).then((r) => r.data),
 
-  getEnrichedR2Dumps: (params: {
+  getStoredDumps: (params: {
     connectionSlug: string;
     category: BackupCategory;
   }) =>
     apiClient
-      .get<EnrichedR2Object[]>("/backups/r2/enriched", { params })
+      .get<StoredDump[]>("/backups/stored/enriched", { params })
       .then((r) => r.data),
 
   getConnections: () =>

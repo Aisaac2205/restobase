@@ -1,9 +1,13 @@
 import { existsSync } from 'node:fs';
 import { expect, test as setup, type APIRequestContext } from '@playwright/test';
-import type { PlaywrightApi } from '../../support/api';
+import { newApiContext, type PlaywrightApi } from '../../support/api';
 import { AUTH_STATE_FILE } from '../../support/auth-state';
 import { adminCredentials, API_URL, BASE_URL } from '../../support/env';
 import { STACK_READY_TIMEOUT_MS, waitForStack } from '../../support/stack';
+import { ensureE2eStorage } from '../../support/storage-connection';
+
+// The storage step reuses the session the sign-in step saves.
+setup.describe.configure({ mode: 'serial' });
 
 // Better Auth allows 3 sign-in requests per 10 s per IP and the limit is
 // hard-coded (no env knob). This is therefore the only place that signs in
@@ -72,3 +76,15 @@ async function savedSessionIsValid(playwright: PlaywrightApi, adminEmail: string
     await saved?.dispose();
   }
 }
+
+// The api boots without storage variables (R2_* is deprecated), so backups have
+// nowhere to go until an admin adds a storage connection. This registers the
+// stack's MinIO bucket as the default one, through the API like the UI does.
+setup('register the MinIO bucket as the default storage connection', async ({ playwright }) => {
+  const api = await newApiContext(playwright, AUTH_STATE_FILE);
+  try {
+    await ensureE2eStorage(api);
+  } finally {
+    await api.dispose();
+  }
+});

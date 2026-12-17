@@ -50,11 +50,14 @@ GET    /backups/history                History of jobs enriched with the connect
 POST   /backups                        Creates a backup (connectionId in the body)
 POST   /backups/trigger/:connectionId  Manual trigger by connectionId (no body)
 PUT    /backups/settings/:connectionId Configures or updates that connection's cronjob
-GET    /backups/r2                     Lists raw objects in R2
+GET    /backups/stored                 Lists the dumps saved in storage
+GET    /backups/stored/enriched        Same, filtered by connection and category
 GET    /backups/:id                    Gets a backup job by ID
 ```
 
 Every endpoint requires a valid session (Better Auth).
+
+`GET /backups/r2` and `GET /backups/r2/enriched` still answer as deprecated aliases of `/backups/stored*` (with the `Deprecation: true` and `Link: <…>; rel="successor-version"` headers) and will be removed in the next minor version.
 
 ---
 
@@ -148,7 +151,8 @@ The test uses the engine's native client (`pg.Client` for Postgres, `mysql2/prom
      (creates dump)   (consumes dump)
               │              ▲
               ▼              │
-        Cloudflare R2 ───────┘
+          Storage ───────────┘
+       (R2/S3/Local)
 ```
 
 ---
@@ -184,4 +188,4 @@ If the connection was deleted (soft delete), `connectionName` returns `"(deleted
 - **Soft delete**: when `DELETE` is applied to a connection (to a PROD one only with step-up confirmation), it is not physically removed — it's marked `isActive: false`. Historical backups/restores referencing it remain queryable, but its dumps can no longer be restored through the app.
 - **Listing**: `GET /connections` only returns `isActive: true`. There is no endpoint to list soft-deleted ones.
 - **Audit**: every `POST`, `PATCH`, `DELETE` is recorded in `audit_logs` with `userId`, `userEmail`, `action`, `metadata` (the full body) and `environment`.
-- **Streams**: the dump is uploaded to R2 via multipart upload (`@aws-sdk/lib-storage`) directly from the process's stdout — no disk writes.
+- **Streams**: with R2/S3 the dump is uploaded via multipart upload (`@aws-sdk/lib-storage`) directly from the process's stdout — no disk writes. With a Local connection it is written to each of its paths.

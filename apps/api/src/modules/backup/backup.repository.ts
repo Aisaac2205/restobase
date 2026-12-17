@@ -14,6 +14,7 @@ import {
 import {
   BackupJobEntity,
   StorageKeyVersion,
+  StorageReplica,
 } from '../../database/entities/backup-job.entity';
 import { JobStatus } from '../../database/enums/job-status.enum';
 import { Environment } from '../../database/enums/environment.enum';
@@ -33,6 +34,8 @@ export interface InsertPendingBackupJobInput {
   triggeredBy: string;
   category: BackupCategory;
   storageKeyVersion: StorageKeyVersion;
+  /** The storage connection the dump will be written to; fixed for the job's life. */
+  storageConnectionId?: string | null;
 }
 
 export interface BackupHistorySummaryAggregate {
@@ -245,8 +248,8 @@ export class BackupRepository {
     for (let attempt = 0; attempt < MAX_COALESCE_ATTEMPTS; attempt++) {
       const inserted = await this.dataSource.query<BackupJobEntity[]>(
         `INSERT INTO backup_jobs
-           (id, "connectionId", environment, "dbType", status, "fileKey", "storageKeyVersion", category, "triggeredBy")
-         VALUES ($1::uuid, $2::uuid, $3, $4, 'pending', $5, $6, $7, $8)
+           (id, "connectionId", environment, "dbType", status, "fileKey", "storageKeyVersion", category, "triggeredBy", "storageConnectionId")
+         VALUES ($1::uuid, $2::uuid, $3, $4, 'pending', $5, $6, $7, $8, $9::uuid)
          ON CONFLICT ("connectionId", category) WHERE status = 'pending' DO NOTHING
          RETURNING *`,
         [
@@ -258,6 +261,7 @@ export class BackupRepository {
           data.storageKeyVersion,
           data.category,
           data.triggeredBy,
+          data.storageConnectionId ?? null,
         ],
       );
 
@@ -518,11 +522,18 @@ export class BackupRepository {
     id: string,
     connectionId: string,
     leaseToken: string,
-    data: { fileSizeMb: number; sha256: string; bytes: number; completedAt: Date },
+    data: {
+      fileSizeMb: number;
+      sha256: string;
+      bytes: number;
+      completedAt: Date;
+      storageReplicas?: StorageReplica[];
+    },
   ): Promise<boolean> {
     const result = await this.dataSource.query<BackupJobMutationResult>(
       `UPDATE backup_jobs
-       SET status = $2, "fileSizeMb" = $3, "sha256" = $4, "bytes" = $5, "completedAt" = $6
+       SET status = $2, "fileSizeMb" = $3, "sha256" = $4, "bytes" = $5, "completedAt" = $6,
+           "storageReplicas" = $10::jsonb
        WHERE id = $1::uuid
          AND status = ANY($7::backup_jobs_status_enum[])
          AND EXISTS (
@@ -542,6 +553,7 @@ export class BackupRepository {
         [JobStatus.PENDING, JobStatus.RUNNING],
         connectionId,
         leaseToken,
+        data.storageReplicas ? JSON.stringify(data.storageReplicas) : null,
       ],
     );
 

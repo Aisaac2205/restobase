@@ -6,7 +6,7 @@ import { PostgresBackupStrategy } from './postgres-backup.strategy';
 import { PgClientResolver } from './pg-client-resolver';
 import { PgToolchain } from './pg-toolchain';
 import { ConnectionEntity } from '../../../database/entities/connection.entity';
-import { R2Service } from '../r2.service';
+import type { StorageProvider } from '../storage-provider.interface';
 import { ConfigService } from '@nestjs/config';
 
 jest.mock('child_process');
@@ -33,7 +33,9 @@ const installed = (majors: number[]) =>
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 describe('PostgresBackupStrategy', () => {
-  let mockR2Service: jest.Mocked<Partial<R2Service>>;
+  let mockR2Service: jest.Mocked<Partial<StorageProvider>>;
+  // The provider of the job's storage connection, handed in by BackupService.
+  const withStorage = (extra = {}) => ({ storage: mockR2Service as StorageProvider, ...extra });
   let readServerMajor: jest.Mock;
   let toolchain: PgToolchain;
 
@@ -52,7 +54,7 @@ describe('PostgresBackupStrategy', () => {
       resolver: () => installed(majors),
       readServerMajor,
     } as unknown as PgToolchain;
-    return new PostgresBackupStrategy(mockR2Service as R2Service, undefined, toolchain);
+    return new PostgresBackupStrategy(undefined, toolchain);
   };
 
   const mockProcess = () => {
@@ -72,7 +74,7 @@ describe('PostgresBackupStrategy', () => {
   });
 
   it('uses default timeout of 1,800,000 ms when ConfigService is not provided', () => {
-    const strategy = new PostgresBackupStrategy(mockR2Service as R2Service);
+    const strategy = new PostgresBackupStrategy();
     expect((strategy as unknown as { timeoutMs: number }).timeoutMs).toBe(1_800_000);
   });
 
@@ -81,19 +83,16 @@ describe('PostgresBackupStrategy', () => {
       get: jest.fn().mockReturnValue(3_600_000),
     } as unknown as ConfigService;
 
-    const strategy = new PostgresBackupStrategy(
-      mockR2Service as R2Service,
-      mockConfigService,
-    );
+    const strategy = new PostgresBackupStrategy(mockConfigService);
     expect((strategy as unknown as { timeoutMs: number }).timeoutMs).toBe(3_600_000);
   });
 
-  it('spawns the pg_dump of the source server major with custom format flags and uploads to R2', async () => {
+  it('spawns the pg_dump of the source server major with custom format flags and uploads to storage', async () => {
     const strategy = buildStrategy();
     const mockProc = mockProcess();
     spawn.mockReturnValueOnce(mockProc);
 
-    const executePromise = strategy.execute(mockConnection, 'backups/test.dump');
+    const executePromise = strategy.execute(mockConnection, 'backups/test.dump', undefined, withStorage());
     await flush();
 
     // Simulate completion
@@ -125,6 +124,24 @@ describe('PostgresBackupStrategy', () => {
     expect(result).toHaveProperty('sha256');
     expect(result).toHaveProperty('fileSizeMb');
     expect(result).toHaveProperty('bytes');
+    expect(result.replicas).toBeUndefined();
+  });
+
+  it('passes on where the dump landed when the storage keeps several copies', async () => {
+    const replicas = [
+      { index: 0, path: '/mnt/a', success: true },
+      { index: 1, path: '/mnt/b', success: false, error: 'ENOSPC' },
+    ];
+    (mockR2Service.upload as jest.Mock).mockResolvedValueOnce(replicas);
+    const strategy = buildStrategy();
+    const mockProc = mockProcess();
+    spawn.mockReturnValueOnce(mockProc);
+
+    const executePromise = strategy.execute(mockConnection, 'backups/test.dump', undefined, withStorage());
+    await flush();
+    mockProc.emit('close', 0);
+
+    expect((await executePromise).replicas).toEqual(replicas);
   });
 
   it.each([14, 15, 16, 17, 18])('dumps a PostgreSQL %p source with pg_dump %p', async (major) => {
@@ -133,7 +150,7 @@ describe('PostgresBackupStrategy', () => {
     const mockProc = mockProcess();
     spawn.mockReturnValueOnce(mockProc);
 
-    const executePromise = strategy.execute(mockConnection, 'backups/test.dump');
+    const executePromise = strategy.execute(mockConnection, 'backups/test.dump', undefined, withStorage());
     await flush();
     mockProc.emit('close', 0);
     await executePromise;
@@ -146,7 +163,7 @@ describe('PostgresBackupStrategy', () => {
     const strategy = buildStrategy();
 
     const failure = await strategy
-      .execute(mockConnection, 'backups/test.dump')
+      .execute(mockConnection, 'backups/test.dump', undefined, withStorage())
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(UnrecoverableError);
@@ -160,7 +177,7 @@ describe('PostgresBackupStrategy', () => {
     const strategy = buildStrategy();
 
     const failure = await strategy
-      .execute(mockConnection, 'backups/test.dump')
+      .execute(mockConnection, 'backups/test.dump', undefined, withStorage())
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(UnrecoverableError);
@@ -173,7 +190,7 @@ describe('PostgresBackupStrategy', () => {
   it('refuses to dump when no client is installed', async () => {
     const strategy = buildStrategy([]);
 
-    await expect(strategy.execute(mockConnection, 'backups/test.dump')).rejects.toThrow(
+    await expect(strategy.execute(mockConnection, 'backups/test.dump', undefined, withStorage())).rejects.toThrow(
       'No hay clientes de PostgreSQL',
     );
     expect(spawn).not.toHaveBeenCalled();
@@ -183,7 +200,7 @@ describe('PostgresBackupStrategy', () => {
     readServerMajor.mockRejectedValue(new Error('connect ECONNREFUSED'));
     const strategy = buildStrategy();
 
-    await expect(strategy.execute(mockConnection, 'backups/test.dump')).rejects.toThrow(
+    await expect(strategy.execute(mockConnection, 'backups/test.dump', undefined, withStorage())).rejects.toThrow(
       /No se pudo determinar la versión de PostgreSQL del servidor de origen: .*ECONNREFUSED/,
     );
     expect(spawn).not.toHaveBeenCalled();
@@ -195,9 +212,12 @@ describe('PostgresBackupStrategy', () => {
     controller.abort();
 
     await expect(
-      strategy.execute(mockConnection, 'backups/test.dump', undefined, {
-        abortSignal: controller.signal,
-      }),
+      strategy.execute(
+        mockConnection,
+        'backups/test.dump',
+        undefined,
+        withStorage({ abortSignal: controller.signal }),
+      ),
     ).rejects.toThrow('Operación cancelada por el usuario');
     expect(readServerMajor).not.toHaveBeenCalled();
     expect(spawn).not.toHaveBeenCalled();

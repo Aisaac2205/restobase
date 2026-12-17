@@ -28,6 +28,7 @@ vi.mock("../shared/lib/lazy-routes", async () => {
     LazyRestore: screenOf("Restore"),
     LazyCronjobs: screenOf("Cronjobs"),
     LazyConnections: screenOf("Connections"),
+    LazyStorage: screenOf("Storage"),
     LazyAudit: screenOf("Audit"),
     LazyAuditDetail: screenOf("Audit detail"),
     LazySettings: screenOf("Settings"),
@@ -60,6 +61,7 @@ const SCREEN_AT: Record<string, string> = {
   "/restore": "Restore screen",
   "/cronjobs": "Cronjobs screen",
   "/connections": "Connections screen",
+  "/storage": "Storage screen",
   "/users": "Users screen",
   "/audit": "Audit screen",
 };
@@ -123,6 +125,7 @@ describe("route table", () => {
         "Cronjobs",
         "Limpieza",
         "Conexiones",
+        "Almacenamiento",
         "Usuarios",
         "Auditoría",
       ]);

@@ -30,11 +30,13 @@ The root `docker-compose.yml` runs the API, the Web, PostgreSQL and Redis from t
 
 ```bash
 cp .env.example .env
-# Fill in .env: the secrets and passwords, REDIS_HOST=redis, the R2 storage,
+# Fill in .env: the secrets and passwords, REDIS_HOST=redis,
 # and RESTOBASE_VERSION (a release such as 1.57.0; pinning one is recommended).
 docker compose pull
 docker compose up -d
 ```
+
+Backup storage does not go in `.env`: after the first login, an admin creates the storage connection (Cloudflare R2, Amazon S3 or Local) on the **Storage** page and marks it as the default.
 
 The Web answers on `http://localhost:5173` and proxies `/api` to the API, which stays on the internal network. See [environment-variables.md](environment-variables.md#docker-compose-env-at-the-root) for every value.
 
@@ -63,7 +65,7 @@ docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB
 docker compose up -d
 ```
 
-The restore loses what changed after the upgrade (connections, backup history, audit entries). Backup files already in R2 stay there.
+The restore loses what changed after the upgrade (connections, backup history, audit entries). Backup files already in storage stay there.
 
 ### Building the images yourself
 
@@ -146,13 +148,11 @@ Full reference in [environment-variables.md](environment-variables.md). The tabl
 | `REDIS_PASSWORD` | yes in production | Password to authenticate with Redis via requirepass |
 | `REDIS_URL` | optional | Full Redis URL (`redis://...` or `rediss://...`). Takes precedence when provided |
 | `REDIS_TLS` | no (default `false`) | Enables TLS when connecting to an external managed Redis cluster |
-| `R2_ACCOUNT_ID` | yes in production | Cloudflare account identifier (32-character hexadecimal) |
-| `R2_ACCESS_KEY_ID` | yes in production | Generated from Cloudflare R2 API Tokens |
-| `R2_SECRET_ACCESS_KEY` | yes in production | Generated from Cloudflare R2 API Tokens |
-| `R2_BUCKET_NAME` | yes in production | Cloudflare R2 bucket designated for backups |
 | `BACKUP_TIMEOUT_MS` | no (default `1800000`) | Maximum timeout in milliseconds for database dump execution (30 minutes) |
 | `RESTORE_TIMEOUT_MS` | no (default `1800000`) | Time limit in milliseconds for a whole restore, counted from when it starts running: the download from object storage and the `pg_restore` / `mysql` CLI together. A restore that goes past it fails and the queue moves on. The final swap of a MySQL restore is never cut in half: it finishes or rolls back, and a swap that finishes late still counts as a completed restore. Raise it if your restores legitimately take longer |
 | `RESTORE_LOCK_WAIT_TIMEOUT_MS` | no (default `30000`) | Milliseconds a restore waits for each lock another session holds on the target's tables before failing and leaving the target unchanged: a PostgreSQL restore cancels the `pg_restore` statement that has waited this long, which rolls the restore back, and a MySQL restore applies it to each step of the final swap. It applies per lock attempt, and the target application's queries on those tables wait meanwhile |
+
+> **Storage**: no variables required. Storage connections (R2, S3 or Local) are created from the **Storage** page after the first login, and their credentials are stored encrypted in the control database with `ENCRYPTION_KEY`. The `R2_*` variables are deprecated: if they are still set, the API uses them at boot to create the `R2 (legacy)` storage connection and logs a warning; they will be removed in the next major version (see [environment-variables.md](environment-variables.md)).
 
 > **Redis network**: keep Redis on a private network (the Docker network, or Railway private networking). If it must cross a public network, connect with a `rediss://` `REDIS_URL` or set `REDIS_TLS=true`.
 
@@ -208,7 +208,7 @@ Honest baseline numbers. **Validate against your own workload** — they are sta
 | Redis (BullMQ) | 50m | 200m | 64 MiB | 256 MiB |
 
 **Scaling drivers**:
-- API memory grows with **dump size during streaming**. `pg_dump` of a 50GB DB does not load it all into memory (streaming), but parts of the multipart R2 upload do buffer. If you back up large DBs (>20GB), bump API memory to 1 GiB.
+- API memory grows with **dump size during streaming**. `pg_dump` of a 50GB DB does not load it all into memory (streaming), but parts of the multipart R2/S3 upload do buffer. If you back up large DBs (>20GB), bump API memory to 1 GiB.
 - API CPU spikes during dump compression and restore. Brief spikes are fine; sustained pressure means you're undersized.
 - Web is essentially free (nginx serving static files). If you have thousands of concurrent users, that's another conversation, but for an internal DevOps tool, the defaults are generous.
 
@@ -218,12 +218,34 @@ Honest baseline numbers. **Validate against your own workload** — they are sta
 
 | Container | Persistent volume needed? | Why |
 |-----------|---------------------------|-----|
-| API | **No** | Stateless. Dumps stream to R2, nothing on local disk. |
+| API | **Only with Local storage** | With an R2 or S3 storage connection the API is stateless: dumps stream to the bucket. With a **Local** storage connection, every path it lists must be a mounted volume (see below). |
 | Web | **No** | Stateless. Just serves static files. |
 | Control DB | **Yes** | This is the source of truth (back it up too, see [devops-runbook.md §5](devops-runbook.md#5-backup-of-the-control-database-itself)). |
 | Redis | **Yes** | AOF persistence for BullMQ queues and job state. |
 
 For the control DB, use the volume strategy of your platform: PVC on K8s, EBS on EC2, local SSD with daily snapshots on VPS, etc. **Minimum 20 GiB** for the control DB volume; grows slowly (audit logs are the main driver).
+
+### Local storage paths
+
+A **Local** storage connection writes each dump to 1–3 absolute paths, a full copy on each. A backup completes when at least one path received the whole dump; a missing copy is shown in the backups table and notified, naming the path. A restore reads the copies in order and moves to the next one when a copy is missing or fails its SHA-256 check.
+
+Inside a container, a path that is not a mounted volume is lost when the container is recreated. Mount every path the connection lists, on **every** API replica, at the same location:
+
+```yaml
+services:
+  api:
+    volumes:
+      - /srv/restobase/dumps:/var/lib/restobase/dumps   # path 1: local disk
+      - /mnt/nas/restobase:/mnt/nas/restobase           # path 2: a NAS already mounted on the host
+```
+
+The storage connection then lists `/var/lib/restobase/dumps` and `/mnt/nas/restobase`, the paths **inside** the container. To use a NAS, mount it on the host first (NFS, or SMB with `cifs-utils`) and pass that mount in as a volume; the container must be able to write to it (with NFS, mind UID/GID mapping and `root_squash`). The Restobase host must run **Ubuntu 22.04 or newer** (Docker Engine supports Ubuntu 22.04/24.04 and later); the destination NAS can be an older machine, since nothing from Restobase runs there. The storage screen's **Test** button writes, reads back and deletes a marker file in each path.
+
+Dumps on local paths are downloaded through a link signed with a key derived from `ENCRYPTION_KEY`, valid for 15 minutes and one dump (`GET /api/downloads/dump`). Rotating `ENCRYPTION_KEY` invalidates links already issued.
+
+### Self-hosted S3 server
+
+If you want S3-compatible storage on your own infrastructure, use **Garage**, **SeaweedFS** or **RustFS** and register it as an **Amazon S3** connection with its endpoint (`http` is allowed, with a warning in the UI). **Do not use MinIO**: its community edition has been archived and its images are no longer published on Docker Hub. (The e2e stack uses a community build of MinIO only as a test stand-in.)
 
 ---
 
@@ -243,7 +265,7 @@ Recommended: put both behind the same hostname (`restobase.example.com` for Web,
 
 The API needs outbound network access to:
 
-- **Cloudflare R2** — `*.r2.cloudflarestorage.com` (HTTPS, port 443)
+- **The endpoints of the storage connections you configure** — R2 (`*.r2.cloudflarestorage.com`), the regional S3 endpoint or your own S3 server (HTTPS, port 443, or your server's port)
 - **Every managed/on-prem DB** you register as a connection (TCP, varies — typically 5432/3306)
 
 Better Auth runs inside the API process and connects to the same PostgreSQL instance — no additional egress is needed for auth. The Web container has **no outbound network needs** — it just serves static files.
@@ -254,7 +276,7 @@ Better Auth runs inside the API process and connects to the same PostgreSQL inst
 
 > ⚠️ **The API is single-replica only, today.**
 
-The cronjob scheduler runs in-process (`@nestjs/schedule`). If you deploy the API with `replicas: 2` (or more), **every replica fires every scheduled backup**, producing duplicate dumps and wasted R2 storage.
+The cronjob scheduler runs in-process (`@nestjs/schedule`). If you deploy the API with `replicas: 2` (or more), **every replica fires every scheduled backup**, producing duplicate dumps and wasted storage.
 
 | Service | Max replicas | Min replicas | Why |
 |---------|-------------|--------------|-----|

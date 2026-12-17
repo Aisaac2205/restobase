@@ -3,7 +3,7 @@ import { API_BASE_URL_TOKEN, type DocContent } from './types';
 export const es: DocContent = {
   pageTitle: 'Documentación | Restobase',
   pageDescription:
-    'Guía práctica para registrar bases de datos, programar copias de seguridad automáticas, configurar almacenamiento en Cloudflare R2 y restaurar volcados con seguridad en Restobase.',
+    'Guía práctica para registrar bases de datos, programar copias de seguridad automáticas, configurar el almacenamiento de respaldos (Cloudflare R2, Amazon S3 o rutas locales) y restaurar volcados con seguridad en Restobase.',
   breadcrumbLabel: 'Guía de Arquitectura y APIs',
   tocLabel: 'Tabla de contenidos',
   heroTitle: 'Documentación',
@@ -69,9 +69,9 @@ export const es: DocContent = {
               'Instancias registradas para operaciones de volcado y restauración',
             ],
             [
-              'Almacenamiento de objetos',
-              'Cloudflare R2 / S3',
-              'Destino donde se transmiten y resguardan los volcados mediante API compatible con S3',
+              'Almacenamiento de respaldos',
+              'Cloudflare R2 / S3 / Local',
+              'Conexiones de almacenamiento donde se resguardan los volcados: un bucket compatible con S3 o de una a tres rutas locales',
             ],
           ],
         },
@@ -155,8 +155,6 @@ export const es: DocContent = {
       - CONTROL_DB_HOST=control-db
       - CONTROL_DB_PORT=5432
       - CONTROL_DB_NAME=restobase_control
-      - STORAGE_BACKEND=r2
-      - R2_BUCKET=prod-db-backups
     depends_on:
       control-db:
         condition: service_healthy
@@ -184,16 +182,21 @@ volumes:
     },
     {
       id: 'storage-configuration',
-      navLabel: 'Almacenamiento en la nube',
-      title: 'Configuración del almacenamiento en Cloudflare R2',
+      navLabel: 'Almacenamiento',
+      title: 'Configuración del almacenamiento de respaldos',
       blocks: [
         {
           type: 'paragraph',
-          text: 'Cada respaldo se transfiere directamente hacia el almacenamiento de objetos mediante flujos multipartes a medida que el proceso de volcado genera los datos. Esta técnica de streaming evita almacenar archivos temporales en el disco local del servidor, posibilitando respaldar bases de datos de gran tamaño sin saturar el almacenamiento efímero.',
+          text: 'Con una conexión de almacenamiento R2 o S3, cada respaldo se transfiere directamente hacia el bucket mediante flujos multipartes a medida que el proceso de volcado genera los datos. Esta técnica de streaming evita almacenar archivos temporales en el disco local del servidor, posibilitando respaldar bases de datos de gran tamaño sin saturar el almacenamiento efímero.',
         },
         {
           type: 'paragraph',
-          text: 'La compatibilidad de Cloudflare R2 con el protocolo S3 permite configurar el backend suministrando el punto de enlace correspondiente, el identificador del bucket y un par de credenciales de acceso con permisos de lectura y escritura.',
+          text: 'El almacenamiento se configura desde la página Almacenamiento después del primer inicio de sesión, no con variables de entorno. Un administrador crea conexiones de tres tipos: Cloudflare R2, Amazon S3 (o cualquier servidor compatible con S3) o Local, con una a tres rutas que reciben cada una copia de cada volcado. Una conexión es la predeterminada, a la que van los respaldos nuevos, y las credenciales se guardan cifradas con ENCRYPTION_KEY.',
+        },
+        {
+          type: 'callout',
+          tone: 'info',
+          text: 'Las variables de entorno R2_* están obsoletas y se eliminan en la próxima versión mayor. Una instalación que todavía las define obtiene al arrancar una conexión de almacenamiento "R2 (legacy)" creada a partir de ellas; después se pueden quitar.',
         },
         {
           type: 'subheading',

@@ -133,6 +133,11 @@ export class RestoreStagingService {
     }
   }
 
+  /** Empties the staged dump so another copy can be written over a rejected one. */
+  async resetDump(staging: RestoreStaging): Promise<void> {
+    await staging.dumpFileHandle?.close();
+    staging.dumpFileHandle = await open(staging.dumpFilePath, 'w', FILE_MODE);
+  }
 
   async cleanup(staging: RestoreStaging): Promise<void> {
     if (staging.dumpFileHandle) {

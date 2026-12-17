@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Readable } from 'stream';
 import { BackupService } from '../backup/backup.service';
-import { R2Service } from '../backup/r2.service';
+import { StorageResolver } from '../storage/storage-resolver.service';
 import { RestoreStrategy } from '../backup/interfaces/restore-strategy.interface';
 import { RestoreRollbackError } from '../backup/strategies/mysql-schema-objects';
 import { ConnectionsService } from '../connections/connections.service';
@@ -75,7 +75,7 @@ describe('RestoreService finalizer', () => {
             }),
           },
         },
-        { provide: R2Service, useValue: { download: async () => Readable.from('dump'), downloadJson: async () => null } },
+        { provide: StorageResolver, useValue: { resolve: async () => ({ download: async () => Readable.from('dump'), downloadJson: async () => null }) } },
         {
           provide: BackupService,
           useValue: {
@@ -166,7 +166,7 @@ describe('RestoreService finalizer', () => {
             }),
           },
         },
-        { provide: R2Service, useValue: { download: async () => Readable.from('dump'), downloadJson: async () => null } },
+        { provide: StorageResolver, useValue: { resolve: async () => ({ download: async () => Readable.from('dump'), downloadJson: async () => null }) } },
         {
           provide: BackupService,
           useValue: {
@@ -210,6 +210,108 @@ describe('RestoreService finalizer', () => {
     );
   });
 
+  describe('a dump kept in several copies', () => {
+    const goodSha = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    const badSha = 'f'.repeat(64);
+
+    async function restoreWithCopies(digests: string[]) {
+      const restoreRepository = {
+        failPendingIfLeaseInactive: jest.fn().mockResolvedValue(undefined),
+        startIfLeaseActive: jest.fn().mockResolvedValue(true),
+        updateStatus: jest.fn().mockResolvedValue(undefined),
+      };
+      const target = { dbType: DbTypeEnum.POSTGRES, environment: Environment.DEV };
+      const download = jest.fn(async () => Readable.from('dump'));
+      const writeDump = jest.fn();
+      for (const sha256 of digests) writeDump.mockResolvedValueOnce({ sha256, bytes: 1024 });
+      const resetDump = jest.fn().mockResolvedValue(undefined);
+
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          RestoreService,
+          { provide: RestoreRepository, useValue: restoreRepository },
+          { provide: RestoreLeaseRepository, useValue: { release: async () => undefined } },
+          {
+            provide: RestoreExecutionOwnershipService,
+            useValue: {
+              findActiveTarget: async () => target,
+              hasActiveLease: async () => true,
+              release: async () => undefined,
+              tryAcquire: async () => ({ targetConnectionId }),
+            },
+          },
+          {
+            provide: RestoreStagingService,
+            useValue: {
+              cleanup: async () => undefined,
+              create: async () => ({ directoryPath: 'staging', dumpFileHandle: null, dumpFilePath: 'staging/dump', metadataPath: 'staging/metadata' }),
+              writeDump,
+              resetDump,
+            },
+          },
+          { provide: StorageResolver, useValue: { resolve: async () => ({ download, downloadJson: async () => null }) } },
+          {
+            provide: BackupService,
+            useValue: {
+              getBackupById: async () => ({
+                dbType: DbTypeEnum.POSTGRES,
+                fileKey: 'source/manual/dump.dump',
+                status: JobStatus.COMPLETED,
+                sha256: goodSha,
+                storageReplicas: [
+                  { index: 0, path: '/mnt/a', success: true },
+                  { index: 1, path: '/mnt/b', success: false, error: 'ENOSPC' },
+                  { index: 2, path: '/mnt/c', success: true },
+                ],
+              }),
+            },
+          },
+          { provide: ConnectionsService, useValue: { findById: async () => target } },
+          { provide: ServerFingerprintService, useValue: { assertNotProduction: async () => undefined } },
+          { provide: SseService, useValue: { complete: () => undefined, emit: () => undefined } },
+          {
+            provide: 'RESTORE_STRATEGIES',
+            useValue: new Map<DbTypeEnum, RestoreStrategy>([
+              [DbTypeEnum.POSTGRES, { execute: async () => undefined }],
+            ]),
+          },
+        ],
+      }).compile();
+
+      await module.get(RestoreService).executeRestoreAsync(
+        jobId,
+        { isDryRun: false, sourceBackupId: 'backup-1', targetConnectionId },
+        { email: 'admin@example.test', id: 'admin', name: 'Admin', role: 'admin' },
+        leaseToken,
+      );
+      const readCopies = download.mock.calls.map((call) => (call as unknown[])[1] as { replica?: number });
+      return { restoreRepository, resetDump, readCopies };
+    }
+
+    it('falls back to the next recorded copy when one does not match its SHA-256', async () => {
+      const { restoreRepository, resetDump, readCopies } = await restoreWithCopies([badSha, goodSha]);
+
+      // Only the copies the backup reached are read, in order.
+      expect(readCopies.map((options) => options.replica)).toEqual([0, 2]);
+      expect(resetDump).toHaveBeenCalledTimes(1);
+      expect(restoreRepository.updateStatus).toHaveBeenCalledWith(
+        jobId,
+        JobStatus.COMPLETED,
+        expect.anything(),
+      );
+    });
+
+    it('fails when no copy matches', async () => {
+      const { restoreRepository, readCopies } = await restoreWithCopies([badSha, badSha]);
+
+      expect(readCopies).toHaveLength(2);
+      expect(restoreRepository.updateStatus).toHaveBeenCalledWith(
+        jobId,
+        JobStatus.FAILED,
+        expect.objectContaining({ errorMessage: expect.stringContaining('digest criptográfico') }),
+      );
+    });
+  });
 });
 
 describe('RestoreService engine compatibility by sourceBackupId', () => {
@@ -296,7 +398,7 @@ describe('RestoreService engine compatibility by sourceBackupId', () => {
             writeDump: jest.fn(),
           },
         },
-        { provide: R2Service, useValue: { download: jest.fn().mockResolvedValue(Readable.from('dump')) } },
+        { provide: StorageResolver, useValue: { resolve: async () => ({ download: jest.fn().mockResolvedValue(Readable.from('dump')) }) } },
         { provide: BackupService, useValue: backupService },
         { provide: ConnectionsService, useValue: connectionsService },
         { provide: ServerFingerprintService, useValue: { assertNotProduction: async () => undefined } },
@@ -320,9 +422,9 @@ describe('RestoreService engine compatibility by sourceBackupId', () => {
     // Without a source, getBackupById(undefined) used to be resolved by TypeORM as
     // a query without a where clause, i.e. the first backup row of the table.
     const noSource: Array<[string, Record<string, unknown>]> = [
-      ['neither sourceBackupId nor r2Key', {}],
-      ['undefined values', { sourceBackupId: undefined, r2Key: undefined }],
-      ['empty strings', { sourceBackupId: '', r2Key: '' }],
+      ['neither sourceBackupId nor storageKey', {}],
+      ['undefined values', { sourceBackupId: undefined, storageKey: undefined }],
+      ['empty strings', { sourceBackupId: '', storageKey: '' }],
     ];
 
     for (const isDryRun of [true, false]) {
@@ -544,9 +646,11 @@ describe('RestoreService executeRestoreAsync lease renewal heartbeat', () => {
           },
         },
         {
-          provide: R2Service,
+          provide: StorageResolver,
           useValue: {
-            download: jest.fn().mockResolvedValue(Readable.from('dump content')),
+            resolve: async () => ({
+              download: jest.fn().mockResolvedValue(Readable.from('dump content')),
+            }),
           },
         },
         {
@@ -731,11 +835,13 @@ describe('RestoreService queue and cancelRestore', () => {
           },
         },
         {
-          provide: R2Service,
+          provide: StorageResolver,
           useValue: {
-            download: jest.fn().mockResolvedValue(Readable.from('dump content')),
-            downloadJson: jest.fn().mockResolvedValue(null),
-            getObjectSize: jest.fn().mockResolvedValue(1024),
+            resolve: async () => ({
+              download: jest.fn().mockResolvedValue(Readable.from('dump content')),
+              downloadJson: jest.fn().mockResolvedValue(null),
+              getObjectSize: jest.fn().mockResolvedValue(1024),
+            }),
           },
         },
         { provide: BackupService, useValue: mockBackupService },
@@ -932,7 +1038,7 @@ describe('RestoreService deadline of the whole restore', () => {
         { provide: RestoreLeaseRepository, useValue: leaseRepository },
         { provide: RestoreExecutionOwnershipService, useValue: ownership },
         { provide: RestoreStagingService, useValue: staging },
-        { provide: R2Service, useValue: r2 },
+        { provide: StorageResolver, useValue: { resolve: async () => r2 } },
         {
           provide: BackupService,
           useValue: {
@@ -1327,7 +1433,7 @@ describe('RestoreService deadline of the whole restore', () => {
     );
   });
 
-  it('rejects r2Key restores when neither backup_jobs nor manifest provides SHA-256 (SEC-09)', async () => {
+  it('rejects storageKey restores when neither backup_jobs nor manifest provides SHA-256 (SEC-09)', async () => {
     const t = await build({ backup: { sha256: undefined } });
     t.r2.downloadJson.mockResolvedValue(null);
 

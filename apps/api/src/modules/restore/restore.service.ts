@@ -25,7 +25,8 @@ import {
 } from './restore-execution-ownership.service';
 import { RestoreStaging, RestoreStagingService } from './restore-staging.service';
 import { RESTORE_QUEUE_NAME } from './restore.constants';
-import { R2Service } from '../backup/r2.service';
+import { StorageProvider } from '../backup/storage-provider.interface';
+import { StorageResolutionError, StorageResolver } from '../storage/storage-resolver.service';
 import { BackupService } from '../backup/backup.service';
 import { ConnectionsService } from '../connections/connections.service';
 import { ServerFingerprintService } from '../connections/server-fingerprint.service';
@@ -38,6 +39,7 @@ import { BackupCategory } from '../../database/enums/backup-category.enum';
 import { DryRunResult, DryRunSnapshot, DryRunDiff, DryRunConnectionInfo } from './interfaces/dry-run-result.interface';
 import { DumpManifest } from '../backup/interfaces/dump-manifest.interface';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
+import type { StorageReplica } from '../../database/entities/backup-job.entity';
 import { SseService } from '../../shared/sse/sse.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
@@ -51,6 +53,15 @@ import { createConnection as createMysqlConnection, RowDataPacket } from 'mysql2
 const SNAPSHOT_TIMEOUT_MS = 10_000;
 const DEFAULT_RESTORE_TIMEOUT_MS = 1_800_000;
 const CANCELLED_MESSAGE = 'Operación cancelada por el usuario';
+const DIGEST_MISMATCH_MESSAGE =
+  'El dump descargado no coincide con el digest criptográfico registrado (SHA-256). Posible corrupción o manipulación del archivo.';
+
+/** The dump a restore reads and the storage connection it lives in (null: R2_*). */
+interface RestoreSource {
+  fileKey: string;
+  storageConnectionId: string | null;
+}
+
 const LEASE_LOST_MESSAGE = 'Se perdió el lease exclusivo de restauración durante la ejecución.';
 
 /** Why the signal of a restore fired; the message of the job is chosen from it. */
@@ -92,7 +103,7 @@ export class RestoreService implements OnApplicationBootstrap {
     private readonly restoreLeaseRepository: RestoreLeaseRepository,
     private readonly restoreExecutionOwnershipService: RestoreExecutionOwnershipService,
     private readonly restoreStagingService: RestoreStagingService,
-    private readonly r2Service: R2Service,
+    private readonly storageResolver: StorageResolver,
     private readonly backupService: BackupService,
     private readonly connectionsService: ConnectionsService,
     private readonly serverFingerprintService: ServerFingerprintService,
@@ -175,17 +186,24 @@ export class RestoreService implements OnApplicationBootstrap {
     // The label says it is not PROD; the server says whether the database is.
     await this.serverFingerprintService.assertNotProduction(targetConnection);
 
-    const isR2Restore = !!dto.r2Key;
-    const fileKey = await this.resolveSourceFileKey(dto, targetConnection);
+    const isKeyRestore = !!dto.storageKey;
+    const { fileKey, storageConnectionId } = await this.resolveSource(dto, targetConnection);
+    const storage = await this.storageResolver
+      .resolve(storageConnectionId)
+      .catch((error: unknown) => {
+        if (error instanceof StorageResolutionError) throw new BadRequestException(error.message);
+        throw error;
+      });
 
-    await this.assertRestoreCompatible(fileKey, targetConnection);
+    await this.assertRestoreCompatible(fileKey, storage, targetConnection);
 
     if (dto.isDryRun) {
-      const result = await this.dryRun(fileKey, targetConnection);
+      const result = await this.dryRun(fileKey, storage, targetConnection);
 
       const dryJob = await this.restoreRepository.create({
-        sourceBackupId: isR2Restore ? null : dto.sourceBackupId!,
-        r2Key: isR2Restore ? dto.r2Key! : null,
+        sourceBackupId: isKeyRestore ? null : dto.sourceBackupId!,
+        storageKey: isKeyRestore ? dto.storageKey! : null,
+        storageConnectionId,
         targetConnectionId: targetConnection.id,
         targetEnvironment,
         status: JobStatus.COMPLETED,
@@ -209,8 +227,9 @@ export class RestoreService implements OnApplicationBootstrap {
     const leaseToken = randomUUID();
     const admittedJobId = await this.restoreRepository.tryCreateWithLease({
       id: jobId,
-      sourceBackupId: isR2Restore ? null : dto.sourceBackupId!,
-      r2Key: isR2Restore ? dto.r2Key! : null,
+      sourceBackupId: isKeyRestore ? null : dto.sourceBackupId!,
+      storageKey: isKeyRestore ? dto.storageKey! : null,
+      storageConnectionId,
       targetConnectionId: targetConnection.id,
       targetEnvironment,
       triggeredBy: user.id,
@@ -365,7 +384,10 @@ export class RestoreService implements OnApplicationBootstrap {
         dto.targetConnectionId,
       );
       resolvedTarget = initialTarget;
-      const fileKey = await this.resolveSourceFileKey(dto, initialTarget);
+      const source = await this.resolveSource(dto, initialTarget);
+      const { fileKey } = source;
+      // Read from where the dump lives, never from the current default.
+      const storage = await this.storageResolver.resolve(source.storageConnectionId);
 
       if (signal.aborted) {
         throw new Error(CANCELLED_MESSAGE);
@@ -385,8 +407,8 @@ export class RestoreService implements OnApplicationBootstrap {
         }
       }
 
-      if (!expectedBytes && typeof this.r2Service.getObjectSize === 'function') {
-        expectedBytes = (await this.r2Service.getObjectSize(fileKey, { abortSignal: signal })) ?? null;
+      if (!expectedBytes && typeof storage.getObjectSize === 'function') {
+        expectedBytes = (await storage.getObjectSize(fileKey, { abortSignal: signal })) ?? null;
       }
 
       let maxDumpBytes: number | undefined = expectedBytes
@@ -413,12 +435,7 @@ export class RestoreService implements OnApplicationBootstrap {
       });
 
       staging = await this.restoreStagingService.create(jobId, dto.targetConnectionId);
-      const dumpStats = await this.restoreStagingService.writeDump(
-        staging,
-        await this.r2Service.download(fileKey, { abortSignal: signal }),
-        maxDumpBytes !== undefined ? { signal, maxBytes: maxDumpBytes } : { signal },
-      );
-      await this.verifyDumpIntegrity(dto, fileKey, dumpStats.sha256, signal);
+      await this.stageVerifiedDump(jobId, dto, fileKey, storage, staging, signal, maxDumpBytes);
 
       this.sseService.emit(jobId, {
         type: 'progress',
@@ -444,8 +461,11 @@ export class RestoreService implements OnApplicationBootstrap {
         throw new ConflictException('El lease de restauración ya no pertenece a este trabajo.');
       }
 
-      const liveFileKey = await this.resolveSourceFileKey(dto, targetConnection);
-      if (liveFileKey !== fileKey) {
+      const liveSource = await this.resolveSource(dto, targetConnection);
+      if (
+        liveSource.fileKey !== fileKey ||
+        liveSource.storageConnectionId !== source.storageConnectionId
+      ) {
         throw new ConflictException('La fuente de restauración cambió antes de ejecutar.');
       }
 
@@ -633,11 +653,12 @@ export class RestoreService implements OnApplicationBootstrap {
 
   private async dryRun(
     fileKey: string,
+    storage: StorageProvider,
     targetConnection: ConnectionEntity,
   ): Promise<DryRunResult> {
-    // 1. Try to load manifest from R2
+    // 1. Try to load the manifest from the dump's storage
     const source: DryRunSnapshot | null =
-      (await this.loadManifest(fileKey))?.source ?? null;
+      (await this.loadManifest(fileKey, storage))?.source ?? null;
     if (!source) {
       this.logger.warn(
         `No manifest found for ${fileKey.replace(/\.dump$/, '.manifest.json')} — dry run will be target-only`,
@@ -686,9 +707,12 @@ export class RestoreService implements OnApplicationBootstrap {
     };
   }
 
-  private async loadManifest(fileKey: string): Promise<DumpManifest | null> {
+  private async loadManifest(
+    fileKey: string,
+    storage: StorageProvider,
+  ): Promise<DumpManifest | null> {
     try {
-      return await this.r2Service.downloadJson<DumpManifest>(
+      return await storage.downloadJson<DumpManifest>(
         fileKey.replace(/\.dump$/, '.manifest.json'),
       );
     } catch {
@@ -705,6 +729,7 @@ export class RestoreService implements OnApplicationBootstrap {
    */
   private async assertRestoreCompatible(
     fileKey: string,
+    storage: StorageProvider,
     targetConnection: ConnectionEntity,
   ): Promise<void> {
     const strategy = this.restoreStrategies.get(targetConnection.dbType);
@@ -712,7 +737,7 @@ export class RestoreService implements OnApplicationBootstrap {
       return;
     }
 
-    const manifest = await this.loadManifest(fileKey);
+    const manifest = await this.loadManifest(fileKey, storage);
     try {
       await strategy.assertCompatible(targetConnection, {
         serverVersion: manifest?.source?.serverVersion,
@@ -727,20 +752,20 @@ export class RestoreService implements OnApplicationBootstrap {
     }
   }
 
-  private async resolveSourceFileKey(
+  private async resolveSource(
     dto: CreateRestoreDto,
     targetConnection: ConnectionEntity,
-  ): Promise<string> {
-    if (dto.r2Key) {
-      await this.assertR2KeyMatchesTarget(dto.r2Key, targetConnection);
-      return dto.r2Key;
+  ): Promise<RestoreSource> {
+    if (dto.storageKey) {
+      await this.assertStorageKeyMatchesTarget(dto.storageKey, targetConnection);
+      return { fileKey: dto.storageKey, storageConnectionId: dto.storageConnectionId ?? null };
     }
 
     // Defense in depth behind CreateRestoreDto: a lookup by an undefined id
     // would be a query without a where clause and resolve an arbitrary backup.
     if (!dto.sourceBackupId) {
       throw new BadRequestException(
-        'Debe indicar sourceBackupId o r2Key como origen de la restauración.',
+        'Debe indicar sourceBackupId o storageKey como origen de la restauración.',
       );
     }
 
@@ -755,7 +780,8 @@ export class RestoreService implements OnApplicationBootstrap {
       );
     }
 
-    return backup.fileKey;
+    // The backup's own storage, not whatever the request might name.
+    return { fileKey: backup.fileKey, storageConnectionId: backup.storageConnectionId ?? null };
   }
 
   private async captureTargetPostgres(
@@ -865,16 +891,16 @@ export class RestoreService implements OnApplicationBootstrap {
   }
 
   /**
-   * Guarantees the requested r2Key is a well-formed dump path belonging to a
+   * Guarantees the requested storageKey is a well-formed dump path belonging to a
    * known source connection whose dbType matches the target. Without this
-   * gate, an authenticated user could submit any string as `r2Key` and trigger
+   * gate, an authenticated user could submit any string as `storageKey` and trigger
    * a destructive restore (TRUNCATE / --clean) against an unrelated target.
    */
-  private async assertR2KeyMatchesTarget(
-    r2Key: string,
+  private async assertStorageKeyMatchesTarget(
+    storageKey: string,
     targetConnection: ConnectionEntity,
   ): Promise<void> {
-    const segments = r2Key.split('/');
+    const segments = storageKey.split('/');
     const looksLikeDumpPath =
       segments.length === 3 &&
       segments[0].length > 0 &&
@@ -884,7 +910,7 @@ export class RestoreService implements OnApplicationBootstrap {
 
     if (!looksLikeDumpPath) {
       throw new ForbiddenException(
-        `Clave R2 inválida. Se esperaba el formato "{slug}/{categoría}/{timestamp}.dump".`,
+        `Clave de almacenamiento inválida. Se esperaba el formato "{slug}/{categoría}/{timestamp}.dump".`,
       );
     }
 
@@ -893,7 +919,7 @@ export class RestoreService implements OnApplicationBootstrap {
     const validCategories = Object.values(BackupCategory) as string[];
     if (!validCategories.includes(category)) {
       throw new ForbiddenException(
-        `Categoría de backup "${category}" no reconocida en la clave R2.`,
+        `Categoría de backup "${category}" no reconocida en la clave de almacenamiento.`,
       );
     }
 
@@ -914,37 +940,87 @@ export class RestoreService implements OnApplicationBootstrap {
     }
   }
 
-  private async verifyDumpIntegrity(
+  /**
+   * Writes the dump into staging and checks it against its recorded SHA-256. On
+   * a storage with several copies, a copy that is missing, unreadable or does
+   * not match is skipped for the next one the backup recorded; the restore fails
+   * only when no copy is good. A cancel or a deadline always stops it.
+   */
+  private async stageVerifiedDump(
+    jobId: string,
     dto: CreateRestoreDto,
     fileKey: string,
-    actualSha256: string,
+    storage: StorageProvider,
+    staging: RestoreStaging,
     signal: AbortSignal,
+    maxBytes?: number,
   ): Promise<void> {
-    let expectedSha256: string | null = null;
+    const backup = dto.sourceBackupId
+      ? await Promise.resolve()
+          .then(() => this.backupService.getBackupById(dto.sourceBackupId!))
+          .catch(() => null)
+      : null;
+    const copies = (backup?.storageReplicas ?? []).filter((replica) => replica.success);
+    const attempts: (StorageReplica | undefined)[] = copies.length > 0 ? copies : [undefined];
+    const recordedSha256 = dto.sourceBackupId
+      ? (backup?.sha256 ?? null)
+      : await this.findRecordedDigestByKey(fileKey);
+    const expectedSha256 = await this.expectedDigest(recordedSha256, fileKey, storage, signal);
+    const writeOptions = maxBytes !== undefined ? { signal, maxBytes } : { signal };
 
-    if (dto.sourceBackupId) {
+    let lastError: unknown;
+    for (const [attempt, copy] of attempts.entries()) {
+      if (attempt > 0) await this.restoreStagingService.resetDump(staging);
       try {
-        const backup = await this.backupService.getBackupById(dto.sourceBackupId);
-        if (backup?.sha256) {
-          expectedSha256 = backup.sha256;
-        }
-      } catch {
-        expectedSha256 = null;
+        const download = await storage.download(fileKey, { abortSignal: signal, replica: copy?.index });
+        const stats = await this.restoreStagingService.writeDump(staging, download, writeOptions);
+        if (this.isDigestEqual(expectedSha256, stats.sha256)) return;
+        lastError = new BadRequestException(DIGEST_MISMATCH_MESSAGE);
+      } catch (error) {
+        if (signal.aborted || !copy) throw error;
+        lastError = error;
       }
-    } else if (typeof this.backupService.getBackupByFileKey === 'function') {
-      try {
-        const backup = await this.backupService.getBackupByFileKey(fileKey);
-        if (backup?.sha256) {
-          expectedSha256 = backup.sha256;
-        }
-      } catch {
-        expectedSha256 = null;
+      if (copy && attempt < attempts.length - 1) {
+        this.logger.warn(`Restore job ${jobId}: the copy in ${copy.path} is unusable, trying the next one`);
+        this.sseService.emit(jobId, {
+          type: 'log',
+          payload: {
+            message: `La copia en ${copy.path} no es válida o no se pudo leer; se intenta con la siguiente.`,
+            timestamp: new Date(),
+          },
+        });
       }
     }
+    throw lastError;
+  }
+
+  private async findRecordedDigestByKey(fileKey: string): Promise<string | null> {
+    if (typeof this.backupService.getBackupByFileKey !== 'function') return null;
+    try {
+      const backup = await this.backupService.getBackupByFileKey(fileKey);
+      return backup?.sha256 ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The recorded SHA-256 of the dump: from its backup job, else from its manifest.
+   * A restore without a verifiable digest is rejected.
+   */
+  private async expectedDigest(
+    recorded: string | null,
+    fileKey: string,
+    storage: StorageProvider,
+    signal: AbortSignal,
+  ): Promise<string> {
+    let expectedSha256 = recorded;
 
     if (!expectedSha256) {
       const manifestKey = fileKey.replace(/\.dump$/, '.manifest.json');
-      const manifest = await this.r2Service
+      // A missing manifest only means there is nothing to compare with. A
+      // deadline or a cancel is not that: it must stop the restore, not skip the check.
+      const manifest = await storage
         .downloadJson<DumpManifest>(manifestKey, { abortSignal: signal })
         .catch((error: unknown) => {
           if (signal.aborted) throw error;
@@ -961,13 +1037,7 @@ export class RestoreService implements OnApplicationBootstrap {
         'No se encontró un digest criptográfico (SHA-256) verificable para el dump seleccionado. Se rechaza la restauración por seguridad.',
       );
     }
-
-    const isValid = this.isDigestEqual(expectedSha256, actualSha256);
-    if (!isValid) {
-      throw new BadRequestException(
-        'El dump descargado no coincide con el digest criptográfico registrado (SHA-256). Posible corrupción o manipulación del archivo.',
-      );
-    }
+    return expectedSha256;
   }
 
   private isDigestEqual(expected: string, actual: string): boolean {

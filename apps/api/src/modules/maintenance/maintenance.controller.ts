@@ -85,7 +85,7 @@ export class MaintenanceController {
     return result;
   }
 
-  // --- Reconciliation (R2 <-> DB drift) ---
+  // --- Reconciliation (storage <-> DB drift) ---
 
   @Get('reconcile/preview')
   reconcilePreview() {
@@ -103,6 +103,7 @@ export class MaintenanceController {
         manifestsDeleted: result.manifestsDeleted,
         dumpsDeleted: result.dumpsDeleted,
         untrackedKept: result.untrackedKept,
+        unreachableStorages: result.unreachableStorages,
         errors: result.errors.length,
       },
     });

@@ -30,7 +30,7 @@
   "action.backToHome": "Back to home",
   "action.cancelJob": "Cancel restore",
   "action.cancelling": "Cancelling...",
-  "section.r2Dump": "Cloudflare R2 backup",
+  "section.storedDump": "Stored backup",
   "section.selectedDump": "Selected backup",
   "section.targetConnection": "Target connection",
   "section.options": "Options",

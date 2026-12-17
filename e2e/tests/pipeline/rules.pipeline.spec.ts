@@ -123,7 +123,7 @@ test.describe('restore requests', () => {
   }
 
   // Regression guard for D12 (fixed): a body with neither `sourceBackupId` nor
-  // `r2Key` used to pass validation, and the lookup of "backup undefined"
+  // `storageKey` used to pass validation, and the lookup of "backup undefined"
   // returned a row of the table instead of nothing (TypeORM drops an undefined
   // condition), so the answer was a 403 or a 202 for a restore from a backup the
   // caller never named. The request is now rejected with a 400.
@@ -169,20 +169,20 @@ test.describe('backup requests', () => {
   test('lists the dumps of a connection only with its slug and a category', async ({ createConnection, adminApi }) => {
     const { connection } = await createConnection({ environment: 'prod' });
 
-    await expectErrorEnvelope(await adminApi.get('backups/r2/enriched'), 400);
-    await expectErrorEnvelope(await adminApi.get(`backups/r2/enriched?connectionSlug=${connection.slug}`), 400);
+    await expectErrorEnvelope(await adminApi.get('backups/stored/enriched'), 400);
+    await expectErrorEnvelope(await adminApi.get(`backups/stored/enriched?connectionSlug=${connection.slug}`), 400);
     await expectErrorEnvelope(
-      await adminApi.get(`backups/r2/enriched?connectionSlug=${connection.slug}&category=yearly`),
+      await adminApi.get(`backups/stored/enriched?connectionSlug=${connection.slug}&category=yearly`),
       400,
     );
     await expectErrorEnvelope(
-      await adminApi.get('backups/r2/enriched?connectionSlug=no-such-connection&category=manual'),
+      await adminApi.get('backups/stored/enriched?connectionSlug=no-such-connection&category=manual'),
       404,
     );
     // A connection that never ran a backup has no dumps: an empty list, not an error.
     expect(
       await expectSuccessEnvelope(
-        await adminApi.get(`backups/r2/enriched?connectionSlug=${connection.slug}&category=manual`),
+        await adminApi.get(`backups/stored/enriched?connectionSlug=${connection.slug}&category=manual`),
       ),
     ).toEqual([]);
   });

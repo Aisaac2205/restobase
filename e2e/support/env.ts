@@ -46,8 +46,11 @@ export const POSTGRES_HOST_PORT = Number(process.env.E2E_PG_PORT || 5435);
 /** Source MySQL, as the test runner (the host) reaches it. */
 export const MYSQL_HOST_PORT = Number(process.env.E2E_MYSQL_PORT || 3307);
 
-/** MinIO S3 endpoint on the host: the stand-in for Cloudflare R2. */
+/** MinIO S3 endpoint on the host: the S3 store backups go to in this stack. */
 export const MINIO_URL = `http://localhost:${process.env.E2E_MINIO_PORT || 9000}`;
+
+/** The same MinIO as the api reaches it, by service name inside the compose network. */
+export const MINIO_STACK_URL = 'http://minio:9000';
 
 export interface Credentials {
   email: string;
@@ -61,15 +64,16 @@ export interface StorageSettings {
 }
 
 /**
- * The object-store account the API uses (the MinIO root user doubles as its
- * credentials), so the tests can look at what the API stored. Resolved lazily
- * for the same reason as {@link adminCredentials}.
+ * The MinIO account and bucket (the root user doubles as the credentials the
+ * suite gives the API's storage connection), so the tests can register the
+ * bucket and look at what the API stored. Resolved lazily for the same reason
+ * as {@link adminCredentials}.
  */
 export function storageSettings(): StorageSettings {
   return {
-    accessKeyId: requiredVar('R2_ACCESS_KEY_ID'),
-    secretAccessKey: requiredVar('R2_SECRET_ACCESS_KEY'),
-    bucket: requiredVar('R2_BUCKET_NAME'),
+    accessKeyId: requiredVar('E2E_S3_ACCESS_KEY'),
+    secretAccessKey: requiredVar('E2E_S3_SECRET_KEY'),
+    bucket: requiredVar('E2E_S3_BUCKET'),
   };
 }
 

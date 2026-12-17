@@ -3,12 +3,12 @@ import { EventEmitter } from 'events';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { UnrecoverableError } from 'bullmq';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { BackupService } from './backup.service';
 import { isJobStreamClosed } from './backup-stream';
 import { BackupRepository } from './backup.repository';
 import { BackupLeaseRepository } from './backup-lease.repository';
-import { R2Service } from './r2.service';
+import { StorageResolutionError, StorageResolver } from '../storage/storage-resolver.service';
 import { ConnectionsService } from '../connections/connections.service';
 import { SseService } from '../../shared/sse/sse.service';
 import { BACKUP_QUEUE_NAME } from './backup.constants';
@@ -61,6 +61,7 @@ describe('BackupService', () => {
   let mockConnectionsService: {
     findById: jest.Mock;
     findByIds: jest.Mock;
+    findBySlug: jest.Mock;
   };
   let mockSseService: {
     register: jest.Mock;
@@ -74,6 +75,12 @@ describe('BackupService', () => {
   };
   let mockStrategy: {
     execute: jest.Mock;
+  };
+  let mockStorageResolver: {
+    resolve: jest.Mock;
+    resolveDefault: jest.Mock;
+    resolveActive: jest.Mock;
+    labelsFor: jest.Mock;
   };
 
   const mockUser = {
@@ -120,6 +127,7 @@ describe('BackupService', () => {
     mockConnectionsService = {
       findById: jest.fn().mockResolvedValue(mockConnection),
       findByIds: jest.fn().mockResolvedValue(new Map()),
+      findBySlug: jest.fn().mockResolvedValue(mockConnection),
     };
     mockSseService = {
       register: jest.fn(),
@@ -138,6 +146,16 @@ describe('BackupService', () => {
       }),
     };
 
+    // Every job resolves to the same mock storage, so storage assertions stay on mockR2Service.
+    mockStorageResolver = {
+      resolve: jest.fn().mockResolvedValue(mockR2Service),
+      resolveDefault: jest
+        .fn()
+        .mockResolvedValue({ storageConnectionId: 'st-default', provider: mockR2Service }),
+      resolveActive: jest.fn().mockResolvedValue([]),
+      labelsFor: jest.fn().mockResolvedValue(new Map()),
+    };
+
     const strategiesMap = new Map();
     strategiesMap.set(DbTypeEnum.POSTGRES, mockStrategy);
 
@@ -146,7 +164,7 @@ describe('BackupService', () => {
         BackupService,
         { provide: BackupRepository, useValue: mockBackupRepository },
         { provide: BackupLeaseRepository, useValue: mockBackupLeaseRepository },
-        { provide: R2Service, useValue: mockR2Service },
+        { provide: StorageResolver, useValue: mockStorageResolver },
         { provide: ConnectionsService, useValue: mockConnectionsService },
         { provide: SseService, useValue: mockSseService },
         { provide: getQueueToken(BACKUP_QUEUE_NAME), useValue: mockQueue },
@@ -321,6 +339,174 @@ describe('BackupService', () => {
     );
   });
 
+  describe('storage connection pinning', () => {
+    const pinnedJob = {
+      id: 'job-pinned',
+      connectionId: 'conn-1',
+      status: JobStatus.PENDING,
+      fileKey: 'prod-db/manual/pinned.dump',
+      category: BackupCategory.MANUAL,
+      triggeredBy: mockUser.id,
+      storageConnectionId: 'st-old',
+    };
+    let pinned: { upload: jest.Mock; delete: jest.Mock; getSignedUrl: jest.Mock };
+
+    beforeEach(() => {
+      pinned = {
+        upload: jest.fn().mockResolvedValue(undefined),
+        delete: jest.fn().mockResolvedValue(undefined),
+        getSignedUrl: jest.fn().mockResolvedValue('https://signed.example/dump'),
+      };
+      mockStorageResolver.resolve.mockResolvedValue(pinned);
+    });
+
+    it('pins a new job to the default storage connection', async () => {
+      mockBackupRepository.insertPendingOrFindExisting.mockResolvedValue({
+        created: true,
+        job: { id: 'job-123', status: JobStatus.PENDING, fileKey: 'prod-db/manual/a.dump' },
+      });
+
+      await service.createBackup({ connectionId: 'conn-1' }, mockUser, BackupCategory.MANUAL);
+
+      expect(mockBackupRepository.insertPendingOrFindExisting).toHaveBeenCalledWith(
+        expect.objectContaining({ storageConnectionId: 'st-default' }),
+      );
+    });
+
+    it('refuses a backup with the reason when there is no default storage', async () => {
+      mockStorageResolver.resolveDefault.mockRejectedValue(
+        new StorageResolutionError('No hay almacenamiento predeterminado configurado.'),
+      );
+
+      await expect(
+        service.createBackup({ connectionId: 'conn-1' }, mockUser, BackupCategory.MANUAL),
+      ).rejects.toThrow(new BadRequestException('No hay almacenamiento predeterminado configurado.'));
+      expect(mockBackupRepository.insertPendingOrFindExisting).not.toHaveBeenCalled();
+    });
+
+    it('writes the dump and its manifest to the storage the job was pinned to', async () => {
+      mockBackupRepository.findById.mockResolvedValue(pinnedJob);
+
+      const outcome = await service.executeQueuedBackup('job-pinned');
+
+      expect(outcome.kind).toBe('finished');
+      expect(mockStorageResolver.resolve).toHaveBeenCalledWith('st-old');
+      expect(mockStrategy.execute).toHaveBeenCalledWith(
+        expect.anything(),
+        'prod-db/manual/pinned.dump',
+        expect.anything(),
+        expect.objectContaining({ storage: pinned }),
+      );
+      expect(pinned.upload).toHaveBeenCalledWith(
+        'prod-db/manual/pinned.manifest.json',
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(mockR2Service.upload).not.toHaveBeenCalled();
+    });
+
+    it('fails the job with the reason when its storage cannot be resolved', async () => {
+      mockBackupRepository.findById.mockResolvedValue(pinnedJob);
+      mockStorageResolver.resolve.mockRejectedValue(
+        new StorageResolutionError('La conexión de almacenamiento "st-old" no existe.'),
+      );
+
+      await service.executeQueuedBackup('job-pinned').catch(() => undefined);
+
+      expect(mockStrategy.execute).not.toHaveBeenCalled();
+      expect(mockBackupRepository.failIfLeaseHeld).toHaveBeenCalledWith(
+        'job-pinned',
+        'conn-1',
+        expect.any(String),
+        expect.stringContaining('no existe'),
+        expect.any(Date),
+      );
+    });
+
+    it('signs the download URL with the storage of the backup', async () => {
+      mockBackupRepository.findById.mockResolvedValue({
+        ...pinnedJob,
+        status: JobStatus.COMPLETED,
+      });
+
+      const result = await service.getDownloadUrl('job-pinned');
+
+      expect(mockStorageResolver.resolve).toHaveBeenCalledWith('st-old');
+      expect(pinned.getSignedUrl).toHaveBeenCalledWith('prod-db/manual/pinned.dump', 900);
+      expect(result.url).toBe('https://signed.example/dump');
+    });
+
+    it('answers 400, not 500, when the storage cannot sign a download (local)', async () => {
+      mockBackupRepository.findById.mockResolvedValue({ ...pinnedJob, status: JobStatus.COMPLETED });
+      pinned.getSignedUrl.mockRejectedValueOnce(new StorageResolutionError('no disponible'));
+
+      await expect(service.getDownloadUrl('job-pinned')).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('listStoredDumps', () => {
+    const object = (key: string, day: number) => ({
+      key,
+      size: 10,
+      lastModified: new Date(`2026-11-0${day}T00:00:00Z`),
+      etag: 'e',
+    });
+    const storage = (id: string, list: jest.Mock) => ({
+      storageConnectionId: id,
+      name: `Storage ${id}`,
+      color: '#84cc16',
+      provider: { list },
+    });
+
+    it('lists every storage, tags each dump with its storage and sorts them newest first', async () => {
+      const r2List = jest.fn().mockResolvedValue([
+        object('prod-db/daily/old.dump', 1),
+        object('prod-db/daily/old.manifest.json', 1),
+      ]);
+      const s3List = jest.fn().mockResolvedValue([object('prod-db/daily/new.dump', 2)]);
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        storage('st-r2', r2List),
+        storage('st-s3', s3List),
+      ]);
+
+      const dumps = await service.listStoredDumps('prod-db', BackupCategory.DAILY);
+
+      expect(r2List).toHaveBeenCalledWith('prod-db/daily/');
+      expect(dumps.map((d) => [d.key, d.storageConnectionId, d.storageName])).toEqual([
+        ['prod-db/daily/new.dump', 'st-s3', 'Storage st-s3'],
+        ['prod-db/daily/old.dump', 'st-r2', 'Storage st-r2'],
+      ]);
+    });
+
+    it('leaves out a storage that cannot be listed instead of failing the whole listing', async () => {
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        storage('st-down', jest.fn().mockRejectedValue(new Error('ECONNREFUSED'))),
+        storage('st-up', jest.fn().mockResolvedValue([object('prod-db/daily/a.dump', 1)])),
+      ]);
+
+      const dumps = await service.listStoredDumps('prod-db', BackupCategory.DAILY);
+
+      expect(dumps.map((d) => d.storageConnectionId)).toEqual(['st-up']);
+    });
+
+    it('lists every dump of every storage for GET /backups/r2, tagged with its storage', async () => {
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        storage('st-r2', jest.fn().mockResolvedValue([
+          object('prod-db/daily/a.dump', 1),
+          object('prod-db/daily/a.manifest.json', 1),
+        ])),
+        storage('st-s3', jest.fn().mockResolvedValue([object('billing/manual/b.dump', 2)])),
+      ]);
+
+      const dumps = await service.listAllStoredDumps();
+
+      expect(dumps.map((d) => [d.key, d.storageConnectionId])).toEqual([
+        ['prod-db/daily/a.dump', 'st-r2'],
+        ['billing/manual/b.dump', 'st-s3'],
+      ]);
+    });
+  });
+
   describe('sweepOrphans', () => {
     it('leaves a RUNNING job alone when its lease is still live', async () => {
       mockBackupRepository.findAllUnfinished.mockResolvedValue([
@@ -414,6 +600,70 @@ describe('BackupService', () => {
         expect.any(String),
         expect.any(Date),
       );
+    });
+  });
+
+  describe('storage replicas', () => {
+    const replicaJob: Partial<BackupJobEntity> = {
+      id: 'job-123',
+      connectionId: 'conn-1',
+      status: JobStatus.PENDING,
+      fileKey: 'prod-db/manual/test.dump',
+      category: BackupCategory.MANUAL,
+      triggeredBy: 'user-1',
+    };
+    let notifyBackupDegraded: jest.Mock;
+
+    beforeEach(() => {
+      notifyBackupDegraded = jest.fn().mockResolvedValue(undefined);
+      Object.assign(service, { notificationsService: { notifyBackupDegraded } });
+      mockBackupRepository.findById.mockResolvedValue(replicaJob);
+    });
+
+    const runWithReplicas = (replicas: { index: number; path: string; success: boolean; error?: string }[]) => {
+      mockStrategy.execute.mockResolvedValue({ fileSizeMb: 1, sha256: 'abc', bytes: 1024, replicas });
+      return service.executeQueuedBackup('job-123');
+    };
+
+    it('completes, records the copies and warns by path when one is missing', async () => {
+      const replicas = [
+        { index: 0, path: '/mnt/a', success: true },
+        { index: 1, path: '/mnt/b', success: false, error: 'ENOSPC' },
+      ];
+
+      const outcome = await runWithReplicas(replicas);
+
+      expect(outcome.kind).toBe('finished');
+      expect(mockBackupRepository.completeIfLeaseHeld).toHaveBeenCalledWith(
+        'job-123',
+        'conn-1',
+        expect.any(String),
+        expect.objectContaining({ storageReplicas: replicas }),
+      );
+      expect(notifyBackupDegraded).toHaveBeenCalledWith(
+        expect.objectContaining({
+          jobId: 'job-123',
+          failedReplicas: [{ path: '/mnt/b', error: 'ENOSPC' }],
+          savedReplicas: 1,
+          totalReplicas: 2,
+        }),
+      );
+      expect(mockSseService.emit).toHaveBeenCalledWith(
+        'job-123',
+        expect.objectContaining({
+          type: 'log',
+          payload: expect.objectContaining({ message: expect.stringContaining('/mnt/b') }),
+        }),
+      );
+    });
+
+    it('does not warn when every copy received the dump', async () => {
+      await runWithReplicas([
+        { index: 0, path: '/mnt/a', success: true },
+        { index: 1, path: '/mnt/b', success: true },
+      ]);
+
+      expect(notifyBackupDegraded).not.toHaveBeenCalled();
     });
   });
 
@@ -1206,6 +1456,25 @@ describe('BackupService', () => {
       const history = await service.getHistory();
 
       expect(history.data.map((item) => item.connectionName)).toEqual([null, 'Prod DB']);
+    });
+
+    it('getHistory labels each job with the storage it was written to', async () => {
+      mockBackupRepository.findAll.mockResolvedValue({
+        data: [
+          { ...orphanJob, id: 'job-local', storageConnectionId: 'st-local' },
+          { ...orphanJob, id: 'job-legacy', storageConnectionId: null },
+        ],
+        total: 2,
+      });
+      mockStorageResolver.labelsFor.mockResolvedValue(
+        new Map([['st-local', { name: 'NAS', color: '#84cc16', storageType: 'local' }]]),
+      );
+
+      const history = await service.getHistory();
+
+      expect(mockStorageResolver.labelsFor).toHaveBeenCalledWith(['st-local']);
+      expect(history.data[0]).toMatchObject({ storageName: 'NAS', storageColor: '#84cc16', storageType: 'local' });
+      expect(history.data[1]).toMatchObject({ storageName: null, storageColor: null, storageType: null });
     });
 
     it('getBackupById returns null when the connection no longer exists', async () => {

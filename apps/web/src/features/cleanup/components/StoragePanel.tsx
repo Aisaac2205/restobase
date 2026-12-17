@@ -14,6 +14,7 @@ import { StackFieldLabel, stackedTableClasses as stacked } from "@/shared/ui/dat
 import { cn } from "@/shared/lib/cn";
 import { Stagger, StaggerItem } from "@/shared/ui/motion/Stagger";
 import { useStorageOverview } from "../hooks/useMaintenance";
+import { UnreachableStoragesNote } from "./UnreachableStoragesNote";
 import { useConnections } from "@/features/connections/hooks/useConnections";
 import { EngineName } from "@/shared/components/EngineIcon";
 
@@ -99,6 +100,8 @@ export function StoragePanel() {
           })}
         </div>
       )}
+
+      <UnreachableStoragesNote names={data?.unreachableStorages} />
 
       {/* ── KPI Stat Cards ── */}
       <Stagger className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

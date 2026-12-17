@@ -164,7 +164,7 @@ export class ConnectionsService {
   }
 
   // Slug is server-managed and immutable per architecture decision: the
-  // first segment of every R2 backup key is the slug, so changing it would
+  // first segment of every stored backup key is the slug, so changing it would
   // orphan historical dumps. Generated once at creation; never recomputed
   // on update even if the name changes.
   private async generateUniqueSlug(name: string): Promise<string> {
