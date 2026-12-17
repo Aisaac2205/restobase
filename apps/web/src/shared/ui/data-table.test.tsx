@@ -71,6 +71,20 @@ describe('DataTable', () => {
 
     expect(screen.getByText('Page 1 of 10')).toBeInTheDocument();
   });
+
+  it('dims the table body and marks it busy while showing placeholder data', () => {
+    const { rerender } = render(
+      <DataTable columns={columns} data={data} isPlaceholderData />,
+    );
+
+    const tbody = screen.getByRole('table').querySelector('tbody');
+    expect(tbody).toHaveAttribute('aria-busy', 'true');
+    expect(tbody).toHaveClass('opacity-60');
+
+    rerender(<DataTable columns={columns} data={data} isPlaceholderData={false} />);
+    expect(tbody).not.toHaveAttribute('aria-busy');
+    expect(tbody).not.toHaveClass('opacity-60');
+  });
 });
 
 describe('DataTable scroll region', () => {

@@ -41,7 +41,7 @@ test.describe('restore', () => {
         status: 'completed',
         isDryRun: false,
         sourceBackupId: backup.id,
-        r2Key: null,
+        storageKey: null,
         targetConnectionId: connection.id,
         targetEnvironment: environment,
         errorMessage: null,
@@ -62,9 +62,9 @@ test.describe('restore', () => {
     const { backup, fingerprint } = await backedUp('mysql');
     const { database, connection } = await restoreTarget('mysql', 'dev');
 
-    const restore = await jobs.restore({ r2Key: backup.fileKey!, targetConnectionId: connection.id });
+    const restore = await jobs.restore({ storageKey: backup.fileKey!, targetConnectionId: connection.id });
 
-    expect(restore).toMatchObject({ status: 'completed', r2Key: backup.fileKey, sourceBackupId: null });
+    expect(restore).toMatchObject({ status: 'completed', storageKey: backup.fileKey, sourceBackupId: null });
     expect(await database.engine.inspect(database.name)).toEqual(fingerprint);
   });
 });
@@ -136,7 +136,7 @@ test.describe('dry run', () => {
     const { connection } = await restoreTarget('mysql', 'dev');
 
     const { dryRunResult } = await jobs.startRestore({
-      r2Key: backup.fileKey!,
+      storageKey: backup.fileKey!,
       targetConnectionId: connection.id,
       isDryRun: true,
     });

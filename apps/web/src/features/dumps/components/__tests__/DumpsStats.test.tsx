@@ -1,27 +1,18 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { DumpsStats } from "../DumpsStats";
-import type { BackupJob } from "../../types";
+import type { BackupHistorySummary } from "../../types";
 
-const dump: BackupJob = {
-  id: "job-1",
-  connectionId: "conn-1",
-  connectionName: "Orders DB",
-  environment: "prod",
-  dbType: "postgres",
-  status: "completed",
-  fileKey: "orders/2026-10-01.sql.gz",
-  fileSizeMb: 120,
-  startedAt: "2026-10-01T02:00:00Z",
-  completedAt: "2026-10-01T02:03:00Z",
-  errorMessage: null,
-  triggeredBy: "cron",
-  createdAt: "2026-10-01T02:00:00Z",
+const summary: BackupHistorySummary = {
+  total: 137,
+  totalSizeMb: 2048,
+  lastBackupAt: "2026-10-01T02:03:00Z",
+  topConnection: { id: "conn-1", name: "Orders DB", count: 80 },
 };
 
 describe("DumpsStats", () => {
   it("lays the cards out two by two on a phone and in one row from lg, like the dashboard KPIs", () => {
-    const { container } = render(<DumpsStats dumps={[dump, { ...dump, id: "job-2" }]} total={2} />);
+    const { container } = render(<DumpsStats summary={summary} />);
 
     const grid = container.firstElementChild as HTMLElement;
     expect(grid).toHaveClass("grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4", { exact: true });
@@ -32,42 +23,45 @@ describe("DumpsStats", () => {
   });
 
   it("clamps the most backed up connection name, free text of any length, to two lines on a phone", () => {
-    render(<DumpsStats dumps={[dump]} total={1} />);
+    render(<DumpsStats summary={summary} />);
 
     expect(screen.getByText("Orders DB")).toHaveClass("max-sm:line-clamp-2", "sm:truncate");
-    // Short figures wrap instead.
-    expect(screen.getByText("1")).not.toHaveClass("max-sm:line-clamp-2");
+    expect(screen.getByText("137")).not.toHaveClass("max-sm:line-clamp-2");
   });
-});
 
-describe("DumpsStats total", () => {
-  it("shows the total across all pages, not the size of the loaded page", () => {
-    render(<DumpsStats dumps={[dump]} total={137} />);
+  it("shows summary totals across all pages and formats total space", () => {
+    render(<DumpsStats summary={summary} />);
 
     expect(screen.getByText("137")).toBeInTheDocument();
+    expect(screen.getByText("2.00 GB")).toBeInTheDocument();
   });
-});
 
-describe("DumpsStats most backed up connection", () => {
-  it("says the connection was deleted when the API returns no name for it", () => {
-    render(<DumpsStats dumps={[{ ...dump, connectionName: null }]} total={1} />);
+  it("says the connection was deleted when topConnection has no name", () => {
+    render(
+      <DumpsStats
+        summary={{
+          ...summary,
+          topConnection: { id: "gone-1", name: null, count: 5 },
+        }}
+      />,
+    );
 
     expect(screen.getByText("Conexión eliminada")).toBeInTheDocument();
   });
 
-  it("counts two deleted connections apart, by id", () => {
+  it("shows N/A when there are no completed backups", () => {
     render(
       <DumpsStats
-        dumps={[
-          { ...dump, id: "job-1", connectionId: "gone-1", connectionName: null },
-          { ...dump, id: "job-2", connectionId: "gone-2", connectionName: null },
-          { ...dump, id: "job-3", connectionId: "conn-1" },
-          { ...dump, id: "job-4", connectionId: "conn-1" },
-        ]}
-        total={4}
+        summary={{
+          total: 3,
+          totalSizeMb: 0,
+          lastBackupAt: null,
+          topConnection: null,
+        }}
       />,
     );
 
-    expect(screen.getByText("Orders DB")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getAllByText("N/A")).toHaveLength(2);
   });
 });

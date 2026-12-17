@@ -33,6 +33,7 @@
   "sessions.revoke": "Revoke",
   "sessions.revoked": "Session revoked",
   "sessions.revokeError": "Could not revoke session",
+  "sessions.loadError": "Couldn't load active sessions.",
   "sessions.empty": "No active sessions found.",
   "sessions.unknownDevice": "Unknown browser or device",
   "notifications.providerTitle": "Email delivery",

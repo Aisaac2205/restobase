@@ -9,8 +9,10 @@ vi.mock("@/shared/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "u1", email: "ada@example.com", name: "Ada Lovelace", role: "admin" } }),
 }));
 
+const mockSetRole = vi.fn();
+
 vi.mock("@/shared/lib/auth-client", () => ({
-  authClient: { admin: {} },
+  authClient: { admin: { setRole: (...args: unknown[]) => mockSetRole(...args) } },
 }));
 
 const grace: User = {
@@ -84,11 +86,13 @@ describe("UserActions phone menu", () => {
     expect(document.body.style.pointerEvents).not.toBe("none");
   });
 
-  it("keeps the desktop rules on the own account: name and password editable, delete disabled", async () => {
+  it("keeps the desktop rules on the own account: name editable, password and delete disabled", async () => {
     const { menu } = await openPhoneMenu(ada);
 
     expect(within(menu).getByRole("menuitem", { name: "Editar nombre" })).not.toHaveAttribute("aria-disabled");
-    expect(within(menu).getByRole("menuitem", { name: "Cambiar contraseña" })).not.toHaveAttribute("aria-disabled");
+    expect(
+      within(menu).getByRole("menuitem", { name: "Usa Configuración para cambiar tu contraseña" }),
+    ).toHaveAttribute("aria-disabled", "true");
     expect(
       within(menu).getByRole("menuitem", { name: "No puedes eliminar tu propia cuenta" }),
     ).toHaveAttribute("aria-disabled", "true");
@@ -103,5 +107,24 @@ describe("UserActions desktop row", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Editar usuario" });
     expect(within(dialog).getByLabelText("Nombre")).toHaveValue("Grace Hopper");
+  });
+
+  it("asks for the admin's current password before changing a user's role", async () => {
+    mockSetRole.mockReset();
+    mockSetRole.mockResolvedValue({ data: {}, error: null });
+    const events = renderActions(grace);
+
+    await events.click(screen.getByRole("button", { name: "Cambiar rol de Grace Hopper a admin" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Cambiar rol" });
+    await events.type(within(dialog).getByLabelText("Tu contraseña actual"), "admin-secret-pass");
+    await events.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() =>
+      expect(mockSetRole).toHaveBeenCalledWith(
+        { userId: "u2", role: "admin" },
+        { body: { currentPassword: "admin-secret-pass" } },
+      ),
+    );
   });
 });

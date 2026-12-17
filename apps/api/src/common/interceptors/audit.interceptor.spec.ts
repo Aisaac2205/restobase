@@ -193,6 +193,20 @@ describe('AuditInterceptor', () => {
     });
   });
 
+  it('prefers Express req.ip over a spoofed x-real-ip header', async () => {
+    const request = buildRequest({
+      method: 'POST',
+      path: '/connections',
+      ip: '198.51.100.42',
+      headers: { 'x-real-ip': '203.0.113.99' },
+    });
+
+    const okHandler: CallHandler = { handle: () => of({ ok: true }) };
+    await firstValueFrom(interceptor.intercept(buildContext(request), okHandler));
+
+    expect(saved[0].ipAddress).toBe('198.51.100.42');
+  });
+
   it('fails closed (503) on high/critical operations when audit_logs write fails, withholding the response', async () => {
     const failingRepo = {
       save: jest.fn().mockRejectedValue(new Error('audit_logs write failed')),
