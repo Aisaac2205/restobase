@@ -86,7 +86,7 @@ export default function DumpsFilters({
           filterKey="connectionId"
           label={t("filter.connection")}
           options={connectionOptions}
-          placeholder={t("filter.allEnvs")}
+          placeholder={t("filter.allConnections")}
         />
         <Filters.Select
           filterKey="environment"

@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Filters } from "@/shared/ui/filters";
 import type { UserRole } from "../types";
 
@@ -11,12 +12,6 @@ interface UsersFiltersProps {
   filters: UserFiltersState;
   onChange: (filters: UserFiltersState) => void;
 }
-
-const ROLE_OPTIONS = [
-  { value: "", label: "Todos los roles" },
-  { value: "admin", label: "Administradores" },
-  { value: "user", label: "Usuarios" },
-];
 
 function filtersToRecord(f: UserFiltersState): Record<string, string> {
   const r: Record<string, string> = {};
@@ -33,6 +28,17 @@ function recordToFilters(r: Record<string, string>): UserFiltersState {
 }
 
 export function UsersFilters({ filters, onChange }: UsersFiltersProps) {
+  const { t } = useTranslation("users");
+
+  const roleOptions = useMemo(
+    () => [
+      { value: "", label: t("filter.allRoles") },
+      { value: "admin", label: t("filter.admins") },
+      { value: "user", label: t("filter.users") },
+    ],
+    [t],
+  );
+
   const handleFiltersChange = useCallback(
     (next: Record<string, string>) => {
       onChange(recordToFilters(next));
@@ -52,14 +58,14 @@ export function UsersFilters({ filters, onChange }: UsersFiltersProps) {
       <Filters.Popover>
         <Filters.Search
           filterKey="search"
-          label="Buscar"
-          placeholder="Nombre..."
+          label={t("filter.search")}
+          placeholder={t("filter.searchPlaceholder")}
         />
         <Filters.Select
           filterKey="role"
-          label="Rol"
-          options={ROLE_OPTIONS}
-          placeholder="Todos los roles"
+          label={t("filter.role")}
+          options={roleOptions}
+          placeholder={t("filter.allRoles")}
         />
       </Filters.Popover>
     </Filters.Root>

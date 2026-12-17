@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/shared/lib/auth-client";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -25,6 +25,7 @@ function filtersKey(filters: UseUsersFilters) {
 export function useUsers(filters: UseUsersFilters = {}) {
   return useQuery<UsersResult>({
     queryKey: filtersKey(filters),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const query: Parameters<typeof authClient.admin.listUsers>[0]["query"] = {
         limit: 100,
@@ -55,13 +56,19 @@ export function useCreateUser() {
   const { t } = useTranslation("users");
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: {
+    mutationFn: async ({
+      currentPassword,
+      ...body
+    }: {
       email: string;
       password: string;
       name: string;
       role: UserRole;
+      currentPassword: string;
     }) => {
-      const { error } = await authClient.admin.createUser(body);
+      const { error } = await authClient.admin.createUser(body, {
+        body: { currentPassword },
+      });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
@@ -79,11 +86,16 @@ export function useToggleRole() {
     mutationFn: async ({
       userId,
       role,
+      currentPassword,
     }: {
       userId: string;
       role: UserRole;
+      currentPassword: string;
     }) => {
-      const { error } = await authClient.admin.setRole({ userId, role });
+      const { error } = await authClient.admin.setRole(
+        { userId, role },
+        { body: { currentPassword } },
+      );
       if (error) throw new Error(error.message);
     },
     onSuccess: (_data, variables) => {
@@ -139,14 +151,19 @@ export function useChangePassword() {
     mutationFn: async ({
       userId,
       newPassword,
+      currentPassword,
     }: {
       userId: string;
       newPassword: string;
+      currentPassword: string;
     }) => {
-      const { error } = await authClient.admin.setUserPassword({
-        userId,
-        newPassword,
-      });
+      const { error } = await authClient.admin.setUserPassword(
+        {
+          userId,
+          newPassword,
+        },
+        { body: { currentPassword } },
+      );
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {

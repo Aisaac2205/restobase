@@ -39,7 +39,7 @@ export interface BackupJob extends JobBase {
 /** `GET /restores/:id`, `GET /jobs/restores/:id`: a row of `restore_jobs`. */
 export interface RestoreJob extends JobBase {
   sourceBackupId: string | null;
-  r2Key: string | null;
+  storageKey: string | null;
   targetConnectionId: string;
   targetEnvironment: 'prod' | 'dev' | 'qa';
   isDryRun: boolean;
@@ -72,10 +72,10 @@ export interface DryRunResult {
 }
 
 export interface RestoreRequest {
-  /** A completed backup job. Use this or `r2Key`. */
+  /** A completed backup job. Use this or `storageKey`. */
   sourceBackupId?: string;
   /** The object key of a dump. Use this or `sourceBackupId`. */
-  r2Key?: string;
+  storageKey?: string;
   targetConnectionId: string;
   isDryRun?: boolean;
 }

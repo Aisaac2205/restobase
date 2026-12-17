@@ -79,6 +79,43 @@ describe('MySQLRestoreStrategy', () => {
     expect(drops().some((s) => s.includes('_pre_restore_'))).toBe(true);
   });
 
+  it('invokes mysql restore with --binary-mode, --local-infile=0, --database and a minimal env', async () => {
+    process.env.ENCRYPTION_KEY = 'control-plane-secret';
+    try {
+      await run();
+    } finally {
+      delete process.env.ENCRYPTION_KEY;
+    }
+
+    const restoreCall = spawnMock.mock.calls.find(
+      (call) => !(call[1] as string[]).includes('-e'),
+    );
+    expect(restoreCall).toBeDefined();
+    const restoreArgs = restoreCall![1] as string[];
+    const restoreEnv = restoreCall![2].env as Record<string, string | undefined>;
+
+    expect(restoreArgs).toContain('--binary-mode');
+    expect(restoreArgs).toContain('--local-infile=0');
+    expect(restoreArgs).toContain('--database');
+    expect(restoreEnv.MYSQL_PWD).toBe('secret');
+    expect(restoreEnv.ENCRYPTION_KEY).toBeUndefined();
+
+    const sqlCall = spawnMock.mock.calls.find((call) => (call[1] as string[]).includes('-e'));
+    expect(sqlCall![1]).toContain('--local-infile=0');
+    expect(sqlCall![1]).toContain('--database');
+  });
+
+  it('rejects option-like database names before spawning mysql', async () => {
+    await expect(
+      new MySQLRestoreStrategy().execute(
+        { ...connection, database: '--local-infile=1' } as ConnectionEntity,
+        '/tmp/dump.sql',
+        jest.fn(),
+      ),
+    ).rejects.toThrow();
+    expect(spawnMock).not.toHaveBeenCalled();
+  });
+
   it('refuses a dump that produced no base tables and leaves the target untouched', async () => {
     listBaseTablesMock.mockResolvedValue([]);
 

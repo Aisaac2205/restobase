@@ -9,11 +9,13 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DbTypeEnum } from '../../../database/enums/db-type.enum';
+import { SafeCliArg, SafeDatabaseName, SafeHost } from './create-connection.dto';
 
 export class TestRawConnectionDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
+  @SafeHost()
   host!: string;
 
   @IsInt()
@@ -25,10 +27,12 @@ export class TestRawConnectionDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
+  @SafeDatabaseName()
   database!: string;
 
   @IsString()
   @IsNotEmpty()
+  @SafeCliArg()
   username!: string;
 
   @IsString()

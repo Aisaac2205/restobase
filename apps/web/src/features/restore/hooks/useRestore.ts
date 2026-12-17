@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { restoreApi } from "../api/restore-api";
 import type {
   RestoreState,
@@ -102,9 +103,7 @@ export function useRestore(): UseRestoreReturn {
 
       setRawState("dry-run");
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : t("toast.dryRunError");
-      setRequestError(message);
+      setRequestError(apiErrorMessage(err, t("toast.dryRunError")));
     } finally {
       setIsLoading(false);
     }
@@ -124,9 +123,7 @@ export function useRestore(): UseRestoreReturn {
       });
       setRawState("running");
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : t("toast.restoreError");
-      setRequestError(message);
+      setRequestError(apiErrorMessage(err, t("toast.restoreError")));
     } finally {
       setIsLoading(false);
     }

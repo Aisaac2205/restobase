@@ -16,7 +16,7 @@ describe('encryptedNullable transformer', () => {
     const stored = encryptedNullable.to('super-secret') as string;
 
     expect(stored).not.toBe('super-secret');
-    expect(stored.split(':')).toHaveLength(3); // iv:authTag:ciphertext
+    expect(stored.split(':')).toHaveLength(4); // v2:iv:authTag:ciphertext
     expect(encryptedNullable.from(stored)).toBe('super-secret');
   });
 

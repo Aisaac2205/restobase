@@ -1,7 +1,6 @@
 {
   "header.title": "Dashboard",
   "header.subtitle": "Monitoreo de respaldos y restauraciones",
-  "header.updated": "Actualizado",
   "header.loading": "Cargando dashboard",
   "header.liveUpdate": "Dashboard actualizado (ciclo {{cycle}})",
   "kpi.successRate": "Tasa de éxito",

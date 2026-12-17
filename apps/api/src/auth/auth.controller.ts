@@ -12,17 +12,14 @@ import { auth } from './auth.config';
 export class AuthController {
   private readonly handler = toNodeHandler(auth);
 
-  @All('api/auth/*')
+  @All('api/auth/{*path}')
   async handleAuth(@Req() req: Request, @Res() res: Response): Promise<void> {
-    // Behind nginx in production, X-Real-IP is already populated with the
-    // validated single-hop client IP. In local development or direct TCP calls
-    // without nginx, Express's req.ip / socket peer address fills the gap so
-    // Better Auth's audit hook never loses client attribution.
-    if (!req.headers['x-real-ip']) {
-      const peerIp = req.ip ?? req.socket?.remoteAddress;
-      if (peerIp) {
-        req.headers['x-real-ip'] = peerIp;
-      }
+    // Express resolves req.ip using `trust proxy = 1` (single-hop nginx
+    // X-Forwarded-For in production, or direct socket peer locally). Overwrite
+    // x-real-ip unconditionally so a direct caller cannot spoof audit attribution.
+    const peerIp = req.ip ?? req.socket?.remoteAddress;
+    if (peerIp) {
+      req.headers['x-real-ip'] = peerIp;
     }
 
     await this.handler(req, res);

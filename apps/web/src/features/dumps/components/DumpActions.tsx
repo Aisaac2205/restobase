@@ -16,6 +16,7 @@ import {
 import { resolveApiUrl } from "@/shared/lib/api-url";
 import { dumpsApi } from "../api/dumps-api";
 import { markBackupCancelled, unmarkBackupCancelled } from "../hooks/useBackupStreams";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import type { BackupJob } from "../types";
 
 interface DumpActionsProps {
@@ -42,7 +43,7 @@ export function DumpActions({ job }: DumpActionsProps) {
       setConfirmCancelOpen(false);
     } catch (err) {
       unmarkBackupCancelled(job.id);
-      const message = err instanceof Error ? err.message : t("dumps:toast.cancelError");
+      const message = apiErrorMessage(err, t("dumps:toast.cancelError"));
       toast.error(t("dumps:toast.cancelError"), { description: message });
     } finally {
       setCancelling(false);
