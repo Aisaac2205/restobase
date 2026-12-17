@@ -123,7 +123,7 @@ test.describe('restore requests', () => {
   }
 
   // Regression guard for D12 (fixed): a body with neither `sourceBackupId` nor
-  // `r2Key` used to pass validation, and the lookup of "backup undefined"
+  // `storageKey` used to pass validation, and the lookup of "backup undefined"
   // returned a row of the table instead of nothing (TypeORM drops an undefined
   // condition), so the answer was a 403 or a 202 for a restore from a backup the
   // caller never named. The request is now rejected with a 400.

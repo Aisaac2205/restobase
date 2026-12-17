@@ -103,6 +103,7 @@ interface StorageListing {
   dumps: StorageObject[];
   dumpKeys: Set<string>;
   manifestKeys: Set<string>;
+  modifiedAt: Map<string, Date>;
 }
 
 @Injectable()
@@ -656,6 +657,7 @@ export class MaintenanceService {
         manifestKeys: new Set(
           result.value.filter((obj) => obj.key.endsWith('.manifest.json')).map((obj) => obj.key),
         ),
+        modifiedAt: new Map(result.value.map((obj) => [obj.key, obj.lastModified])),
       });
     });
     return { listings, unreachableStorages };
@@ -687,10 +689,16 @@ export class MaintenanceService {
    * - unreachableStorages: storages left out because they could not be listed.
    */
   async reconcilePreview(): Promise<ReconcilePreview> {
+    // Snapshot DB rows BEFORE listing storages so a backup that finishes
+    // mid-reconcile is never misclassified as a stale DB row (absent from an
+    // older listing).
+    const snapshotAt = new Date();
+    const { data: jobs } = await this.backupRepository.findAll();
     const { listings, unreachableStorages } = await this.listEveryStorage();
     const listed = new Map(listings.map((l) => [l.storage.storageConnectionId, l]));
+    const isSettled = (date: Date | undefined): boolean =>
+      date !== undefined && date.getTime() <= snapshotAt.getTime();
 
-    const { data: jobs } = await this.backupRepository.findAll();
     const jobFileKeys = new Set(
       jobs
         .map((j) => j.fileKey)
@@ -700,6 +708,7 @@ export class MaintenanceService {
     const staleDbRows: StaleDbRow[] = [];
     for (const job of jobs) {
       if (job.status !== JobStatus.COMPLETED || !job.fileKey || !job.storageConnectionId) continue;
+      if (job.completedAt != null && job.completedAt.getTime() > snapshotAt.getTime()) continue;
       const listing = listed.get(job.storageConnectionId);
       if (listing && !listing.dumpKeys.has(job.fileKey)) {
         staleDbRows.push({
@@ -712,21 +721,22 @@ export class MaintenanceService {
 
     const orphanDumps: OrphanDump[] = [];
     const orphanManifests: StoredObjectRef[] = [];
-    for (const { storage, dumpKeys, manifestKeys } of listings) {
+    for (const { storage, dumpKeys, manifestKeys, modifiedAt } of listings) {
       const ref = (key: string): StoredObjectRef => ({
         key,
         storageConnectionId: storage.storageConnectionId,
         storageName: storage.name,
       });
       for (const key of dumpKeys) {
-        if (jobFileKeys.has(key)) continue;
+        if (jobFileKeys.has(key) || !isSettled(modifiedAt.get(key))) continue;
         orphanDumps.push({
           ...ref(key),
           hasManifest: manifestKeys.has(key.replace(/\.dump$/, '.manifest.json')),
         });
       }
       for (const key of manifestKeys) {
-        if (!dumpKeys.has(key.replace(/\.manifest\.json$/, '.dump'))) orphanManifests.push(ref(key));
+        if (dumpKeys.has(key.replace(/\.manifest\.json$/, '.dump'))) continue;
+        if (isSettled(modifiedAt.get(key))) orphanManifests.push(ref(key));
       }
     }
 

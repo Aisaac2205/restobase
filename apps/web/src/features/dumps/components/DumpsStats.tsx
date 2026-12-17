@@ -2,47 +2,36 @@ import { StatCard } from "@/shared/ui/stat-card";
 import { Stagger, StaggerItem } from "@/shared/ui/motion/Stagger";
 import { Database, HardDrive, Calendar, Server } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/shared/lib/format";
-import type { BackupJob } from "../types";
-import { formatSizeMb } from "@/shared/lib/format";
+import { cn } from "@/shared/lib/cn";
+import { formatDate, formatSizeMb } from "@/shared/lib/format";
+import type { BackupHistorySummary } from "../types";
 
 interface DumpsStatsProps {
-  dumps: BackupJob[];
-  total: number;
+  summary?: BackupHistorySummary;
+  isPlaceholderData?: boolean;
 }
 
-export function DumpsStats({ dumps, total }: DumpsStatsProps) {
-  const { t } = useTranslation(['dumps', 'common'])
-  const completed = dumps.filter((d) => d.status === "completed");
-  const totalSize = completed.reduce(
-    (acc, d) => acc + (d.fileSizeMb ?? 0),
-    0,
-  );
-  const lastBackup =
-    completed.length > 0
-      ? completed.reduce((latest, d) =>
-          new Date(d.completedAt!) > new Date(latest.completedAt!) ? d : latest,
-        )
-      : null;
+export function DumpsStats({ summary, isPlaceholderData }: DumpsStatsProps) {
+  const { t } = useTranslation(["dumps", "common"]);
 
-  // Counted by id: two deleted connections have no name and must not add up as one.
-  const connCounts = new Map<string, { name: string | null; count: number }>();
-  completed.forEach((d) => {
-    const entry = connCounts.get(d.connectionId);
-    connCounts.set(d.connectionId, { name: d.connectionName, count: (entry?.count ?? 0) + 1 });
-  });
-  const topConn = [...connCounts.values()].sort((a, b) => b.count - a.count)[0];
-
-  const lastBackupLabel = lastBackup?.completedAt
-    ? formatDate(lastBackup.completedAt, { day: '2-digit', month: 'short' })
+  const total = summary?.total ?? 0;
+  const totalSizeMb = summary?.totalSizeMb ?? 0;
+  const lastBackupLabel = summary?.lastBackupAt
+    ? formatDate(summary.lastBackupAt, { day: "2-digit", month: "short" })
     : "N/A";
+  const topConn = summary?.topConnection ?? null;
 
   return (
-    <Stagger className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    <Stagger
+      className={cn(
+        "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4",
+        isPlaceholderData && "opacity-60 transition-opacity",
+      )}
+    >
       <StaggerItem className="h-full">
         <StatCard
           variant="outlined"
-          label={t('label.totalBackups')}
+          label={t("label.totalBackups")}
           value={total}
           icon={<Database className="h-4 w-4" />}
         />
@@ -50,15 +39,15 @@ export function DumpsStats({ dumps, total }: DumpsStatsProps) {
       <StaggerItem className="h-full">
         <StatCard
           variant="outlined"
-          label={t('label.totalSpace')}
-          value={formatSizeMb(totalSize)}
+          label={t("label.totalSpace")}
+          value={formatSizeMb(totalSizeMb)}
           icon={<HardDrive className="h-4 w-4" />}
         />
       </StaggerItem>
       <StaggerItem className="h-full">
         <StatCard
           variant="outlined"
-          label={t('label.lastBackup')}
+          label={t("label.lastBackup")}
           value={lastBackupLabel}
           icon={<Calendar className="h-4 w-4" />}
         />
@@ -66,8 +55,8 @@ export function DumpsStats({ dumps, total }: DumpsStatsProps) {
       <StaggerItem className="h-full">
         <StatCard
           variant="outlined"
-          label={t('label.mostBacked')}
-          value={topConn ? (topConn.name ?? t('common:connection.deleted')) : "N/A"}
+          label={t("label.mostBacked")}
+          value={topConn ? (topConn.name ?? t("common:connection.deleted")) : "N/A"}
           truncate
           icon={<Server className="h-4 w-4" />}
         />

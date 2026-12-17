@@ -90,7 +90,7 @@ export class RestoreStagingService {
   async writeDump(
     staging: RestoreStaging,
     source: Readable,
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; maxBytes?: number },
   ): Promise<StagedDumpStats> {
     const handle = staging.dumpFileHandle;
     if (!handle) {
@@ -98,10 +98,19 @@ export class RestoreStagingService {
     }
 
     const hash = createHash('sha256');
+    const maxBytes = options?.maxBytes;
     let totalBytes = 0;
     const hasher = new Transform({
       transform(chunk: Buffer, _enc, cb) {
         totalBytes += chunk.length;
+        if (maxBytes !== undefined && totalBytes > maxBytes) {
+          cb(
+            new Error(
+              `El dump descargado excede el tamaño máximo permitido (${maxBytes} bytes).`,
+            ),
+          );
+          return;
+        }
         hash.update(chunk);
         cb(null, chunk);
       },

@@ -56,7 +56,7 @@ export default function LoginPage() {
   // Override viewport chrome (`theme-color`, html/body background) and suspend
   // dark mode while mounted, then restore the user's app theme on exit.
   useEffect(() => {
-    if (shouldRedirect) return;
+    if (isPending || shouldRedirect) return;
     acquireViewportColor("login", LOGIN_THEME_COLOR);
     suspendThemeFor("login");
 
@@ -64,7 +64,11 @@ export default function LoginPage() {
       releaseViewportColor("login");
       resumeThemeFor("login");
     };
-  }, [shouldRedirect]);
+  }, [isPending, shouldRedirect]);
+
+  if (isPending) {
+    return <div className="min-h-screen bg-background" aria-busy="true" />;
+  }
 
   // A session this browser still holds is normally a reason to skip the form.
   // Not when the API rejected it and it could not be ended: the app would
@@ -177,7 +181,7 @@ export default function LoginPage() {
                     onClick={() => setShowPassword((v) => !v)}
                     className="absolute inset-y-0 right-3.5 flex items-center text-[#999] transition-colors hover:text-black"
                     tabIndex={-1}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? t("action.hidePassword") : t("action.showPassword")}
                   >
                     {showPassword ? (
                       <EyeOff className="h-5 w-5" />

@@ -69,14 +69,14 @@ describe('RestoreService request-time compatibility', () => {
       updateStatus: jest.fn().mockResolvedValue(undefined),
     };
     const queue = { add: jest.fn().mockResolvedValue(undefined) };
-    const r2Service = {
+    const storage = {
       downloadJson: jest.fn().mockImplementation(async (key: string) => {
         if (manifest === 'missing') throw new Error('NoSuchKey');
         if (key !== manifestKey) throw new Error(`unexpected key ${key}`);
         return manifest;
       }),
     };
-    const storageResolver = { resolve: jest.fn().mockResolvedValue(r2Service) };
+    const storageResolver = { resolve: jest.fn().mockResolvedValue(storage) };
     const connectionsService = {
       findById: jest.fn().mockResolvedValue(target),
       findBySlug: jest.fn().mockRejectedValue(new Error('gone')),
@@ -120,7 +120,7 @@ describe('RestoreService request-time compatibility', () => {
       service: module.get(RestoreService),
       restoreRepository,
       queue,
-      r2Service,
+      storage,
       storageResolver,
       connectionsService,
       target,
@@ -202,12 +202,12 @@ describe('RestoreService request-time compatibility', () => {
   });
 
   it('admits the restore when the strategy has no request-time check', async () => {
-    const { service, r2Service } = await build({ execute: jest.fn() });
+    const { service, storage } = await build({ execute: jest.fn() });
 
     await expect(service.createRestore(request(false), testUser)).resolves.toMatchObject({
       jobId: 'admitted-job-1',
     });
-    expect(r2Service.downloadJson).not.toHaveBeenCalled();
+    expect(storage.downloadJson).not.toHaveBeenCalled();
   });
 
   it('does not block on an unexpected failure of the check: the worker repeats it', async () => {

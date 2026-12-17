@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft } from "lucide-react";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 import { Badge } from "@/shared/ui/badge";
 import { Separator } from "@/shared/ui/separator";
 import { formatDateTimeShort, formatEnvironment } from "@/shared/lib/format";
@@ -109,7 +110,9 @@ export default function AuditDetailPage() {
 
       {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{error.message}</AlertDescription>
+          <AlertDescription>
+            {apiErrorMessage(error, t("error.generic", { ns: "common" }))}
+          </AlertDescription>
         </Alert>
       ) : null}
 

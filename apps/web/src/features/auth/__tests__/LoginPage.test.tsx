@@ -236,5 +236,30 @@ describe("LoginPage", () => {
         document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
       ).toBe(SIDEBAR_THEME_COLOR.dark);
     });
+
+    it("keeps dark theme intact and hides the white login form while the session is pending", () => {
+      const { result } = renderHook(() => useTheme());
+      act(() => result.current.setTheme("dark"));
+      vi.mocked(authClient.useSession).mockReturnValue({
+        data: null,
+        isPending: true,
+      } as unknown as ReturnType<typeof authClient.useSession>);
+
+      renderLoginPage();
+
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+      expect(
+        document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
+      ).not.toBe(LOGIN_THEME_COLOR);
+      expect(screen.queryByLabelText("Correo electrónico")).not.toBeInTheDocument();
+    });
+
+    it("localizes the password visibility toggle aria-label in Spanish", () => {
+      renderLoginPage();
+
+      expect(
+        screen.getByRole("button", { name: "Mostrar contraseña" }),
+      ).toBeInTheDocument();
+    });
   });
 });

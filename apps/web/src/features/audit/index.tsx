@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
+import { apiErrorMessage } from "@/shared/lib/api-error";
 
 import { GlobalLoadingOverlay } from "@/shared/ui/TetrominoLoader";
 import { useAudit } from "./hooks/useAudit";
@@ -17,6 +18,7 @@ export default function Audit() {
     page,
     pageSize,
     isLoading,
+    isPlaceholderData,
     error,
     filters,
     setPage,
@@ -46,7 +48,7 @@ export default function Audit() {
       {error && (
         <Alert variant="destructive">
           <AlertDescription>
-            {error.message}
+            {apiErrorMessage(error, t("error.generic", { ns: "common" }))}
           </AlertDescription>
         </Alert>
       )}
@@ -61,6 +63,7 @@ export default function Audit() {
         <AuditTable
           logs={logs}
           isLoading={isLoading}
+          isPlaceholderData={isPlaceholderData}
           total={total}
           page={page}
           pageSize={pageSize}
@@ -69,7 +72,7 @@ export default function Audit() {
       </div>
     </div>
 
-    <GlobalLoadingOverlay open={isLoading} label={t('loading', { defaultValue: 'Cargando auditoría...' })} />
+    <GlobalLoadingOverlay open={isLoading} label={t('loading')} />
   </>
   );
 }
