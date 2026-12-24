@@ -17,6 +17,9 @@ import type { S3StorageConfig } from './legacy-r2-config';
 /** S3 DeleteObjects accepts at most 1000 keys per request. */
 const S3_DELETE_BATCH_SIZE = 1000;
 
+/** Below the 5 s the container healthcheck waits for `/health`. */
+const HEALTH_TIMEOUT_MS = 3_000;
+
 /**
  * An S3-compatible bucket: Cloudflare R2, Amazon S3 or a self-hosted store.
  * They differ only in endpoint, region and path-style addressing, all of which
@@ -91,6 +94,7 @@ export class S3StorageProvider implements StorageProvider {
           Bucket: this.bucket,
           MaxKeys: 1,
         }),
+        { abortSignal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) },
       );
       const latencyMs = Date.now() - start;
       const result = { status: 'up' as const, latencyMs };

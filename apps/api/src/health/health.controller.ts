@@ -27,17 +27,23 @@ export class HealthController {
 
   @Get()
   @HealthCheck()
-  check(): Promise<HealthCheckResult> {
-    return this.health.check([
-      () => this.db.pingCheck('database'),
-      async (): Promise<HealthIndicatorResult> => ({ storage: await this.defaultStorage() }),
-    ]);
+  async check(): Promise<HealthCheckResult> {
+    const result = await this.health.check([() => this.db.pingCheck('database')]);
+    const storage = await this.defaultStorage();
+    // Added here instead of as an indicator: Terminus answers 503 as soon as one
+    // indicator is `down`, whatever else it reports.
+    return {
+      ...result,
+      info: { ...result.info, storage },
+      details: { ...result.details, storage },
+    };
   }
 
   /**
    * The default storage connection, where new backups go. Reported, never
    * fatal: an unreachable bucket (or no default at all) degrades backups but
-   * must not make the orchestrator restart the API.
+   * must not make the orchestrator restart the API. A new installation has no
+   * default until an admin adds one from the web app, which waits for the API.
    */
   private async defaultStorage(): Promise<HealthIndicatorResult[string]> {
     let resolved: ListedStorage;
