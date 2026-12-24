@@ -411,6 +411,34 @@ integration('restore lease PostgreSQL integration', () => {
     expect(await firstDataSource.query('SELECT "restoreJobId" FROM restore_leases')).toHaveLength(0);
   });
 
+  it('loads the live target with the password it was registered with', async () => {
+    const connections = new ConnectionsRepository(
+      firstDataSource.getRepository(ConnectionEntity),
+      firstDataSource,
+    );
+    await connections.create({
+      id: target,
+      name: 'Target',
+      slug: 'target-one',
+      environment: Environment.DEV,
+      dbType: DbTypeEnum.POSTGRES,
+      host: 'localhost',
+      port: 5432,
+      database: 'target',
+      username: 'user',
+      password: 'secret',
+    });
+    const ownership = await firstOwnershipService.tryAcquire(target);
+    if (!ownership) throw new Error('ownership was not acquired');
+
+    try {
+      const liveTarget = await firstOwnershipService.findActiveTarget(ownership);
+      expect(liveTarget?.password).toBe('secret');
+    } finally {
+      await firstOwnershipService.release(ownership);
+    }
+  });
+
   it('rejects a missing or inactive target during the live preflight session', async () => {
     const ownership = await firstOwnershipService.tryAcquire(target);
     expect(ownership).not.toBeNull();

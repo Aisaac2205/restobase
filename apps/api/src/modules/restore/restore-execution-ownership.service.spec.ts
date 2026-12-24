@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource, QueryRunner } from 'typeorm';
+import { buildConnectionAad, encrypt } from '../../common/utils/encryption';
 import {
   RestoreExecutionOwnership,
   RestoreExecutionOwnershipService,
@@ -88,6 +89,51 @@ describe('RestoreExecutionOwnershipService', () => {
       );
 
       expect(hasLease).toBe(false);
+    });
+  });
+
+  describe('findActiveTarget', () => {
+    const previousKey = process.env.ENCRYPTION_KEY;
+    beforeAll(() => {
+      process.env.ENCRYPTION_KEY = 'a'.repeat(64);
+    });
+    afterAll(() => {
+      if (previousKey === undefined) delete process.env.ENCRYPTION_KEY;
+      else process.env.ENCRYPTION_KEY = previousKey;
+    });
+
+    const stored = {
+      id: 'target-1',
+      environment: 'dev',
+      dbType: 'postgres',
+      host: 'db.internal',
+      port: 5432,
+      database: 'target',
+      username: 'user',
+    };
+    const findTarget = (row: object | null) => {
+      const findOne = jest.fn().mockResolvedValue(row);
+      (queryRunner.manager.getRepository as jest.Mock).mockReturnValue({ findOne });
+      return service.findActiveTarget({ queryRunner, targetConnectionId: 'target-1' });
+    };
+
+    it('returns the target with its password decrypted, ready to connect', async () => {
+      const password = encrypt('secret', buildConnectionAad(stored));
+
+      await expect(findTarget({ ...stored, password })).resolves.toMatchObject({
+        id: 'target-1',
+        password: 'secret',
+      });
+    });
+
+    it('rejects a password that was encrypted for another connection', async () => {
+      const password = encrypt('secret', buildConnectionAad({ ...stored, id: 'target-2' }));
+
+      await expect(findTarget({ ...stored, password })).rejects.toThrow();
+    });
+
+    it('returns null when the target is missing or inactive', async () => {
+      await expect(findTarget(null)).resolves.toBeNull();
     });
   });
 
