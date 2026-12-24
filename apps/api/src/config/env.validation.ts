@@ -13,16 +13,6 @@ export const envValidationSchema = Joi.object({
   // Explicit audited break-glass override required to boot non-production
   // NODE_ENV against a database marked as `production` in `instance_metadata`.
   ALLOW_DEV_AGAINST_PROD_DB: Joi.boolean().default(false),
-  // Deprecated: storage connections replace R2_*. Still read to seed the
-  // `R2 (legacy)` connection (a boot warning says so); removed in the next major.
-  R2_ACCOUNT_ID: Joi.string().allow('').default(''),
-  R2_ACCESS_KEY_ID: Joi.string().allow('').default(''),
-  R2_SECRET_ACCESS_KEY: Joi.string().allow('').default(''),
-  R2_BUCKET_NAME: Joi.string().allow('').default(''),
-  // Optional S3 endpoint override for S3-compatible stores such as MinIO. Leave
-  // it unset (or blank) for Cloudflare R2: the endpoint is then derived from
-  // R2_ACCOUNT_ID. When set, requests use path-style addressing.
-  R2_ENDPOINT: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').optional(),
   // Better Auth
   BETTER_AUTH_SECRET: Joi.string().required(),
   BETTER_AUTH_URL: Joi.string().uri().required(),

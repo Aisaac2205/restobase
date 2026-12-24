@@ -224,7 +224,7 @@ describe('RestoreService request-time compatibility', () => {
 
   describe('the storage a restore reads from', () => {
     const noCheck: RestoreStrategy = { execute: jest.fn() };
-    const byKey = (storageConnectionId?: string) => ({
+    const byKey = (storageConnectionId: string) => ({
       targetConnectionId,
       storageKey: fileKey,
       storageConnectionId,
@@ -242,7 +242,7 @@ describe('RestoreService request-time compatibility', () => {
       );
     });
 
-    it('reads a dump key from the storage it was listed in, or through R2_* when none is named', async () => {
+    it('reads a dump key from the storage it was listed in', async () => {
       const { service, storageResolver, connectionsService, restoreRepository } = await build(noCheck);
       connectionsService.findBySlug.mockResolvedValue({ dbType: DbTypeEnum.POSTGRES });
 
@@ -251,9 +251,6 @@ describe('RestoreService request-time compatibility', () => {
       expect(restoreRepository.tryCreateWithLease).toHaveBeenLastCalledWith(
         expect.objectContaining({ storageKey: fileKey, storageConnectionId: 'st-listed' }),
       );
-
-      await service.createRestore(byKey(), testUser);
-      expect(storageResolver.resolve).toHaveBeenLastCalledWith(null);
     });
 
     it('refuses with 400 and the reason when the storage cannot be resolved, before any job exists', async () => {

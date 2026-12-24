@@ -11,7 +11,6 @@ import { ValidationPipe } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validationPipeOptions } from './common/pipes/validation-pipe.options';
 import databaseConfig from './config/database.config';
-import r2Config from './config/r2.config';
 import redisConfig from './config/redis.config';
 import resendConfig from './config/resend.config';
 import { envValidationSchema } from './config/env.validation';
@@ -39,7 +38,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig, r2Config, redisConfig, resendConfig],
+      load: [databaseConfig, redisConfig, resendConfig],
       validationSchema: envValidationSchema,
     }),
     ScheduleModule.forRoot(),
