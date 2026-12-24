@@ -13,6 +13,7 @@ const connection: Connection = {
   port: 5432,
   database: "orders",
   username: "orders_user",
+  storageConnectionId: null,
   isActive: true,
   createdAt: "2026-08-01T10:00:00Z",
   updatedAt: "2026-08-01T10:00:00Z",

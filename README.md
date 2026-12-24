@@ -34,7 +34,7 @@ Restobase gives you one place to take production dumps on a schedule and load th
 
 - Register PostgreSQL and MySQL connections and label each one **PROD**, **QA** or **DEV**. Test a connection before you save it.
 - Back up PROD connections on demand or on a schedule: every 1, 2, 3, 4, 6, 8 or 12 hours, daily, weekly or monthly. Only PROD connections can be backed up.
-- Dumps (`pg_dump` custom format or `mysqldump`) go to the storage connection you set as default:
+- Dumps (`pg_dump` custom format or `mysqldump`) go to the storage connection you set as default, or to the one you choose for that database:
   - **Cloudflare R2, Amazon S3 or an S3-compatible server:** they stream straight into the bucket in 32 MB multipart chunks, without being written to the server's disk first.
   - **Local:** they are written to one to three paths on your disk or NAS, with a full copy on each.
 - The API image ships the PostgreSQL client tools for versions 14 to 18 and uses the one that matches each server.

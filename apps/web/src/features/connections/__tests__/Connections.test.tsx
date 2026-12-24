@@ -12,7 +12,25 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
+const { storages, storageMutation } = vi.hoisted(() => ({
+  storages: [
+    { id: "st-main", name: "Principal", color: "#8B5CF6", isDefault: true },
+    { id: "st-nas", name: "NAS", color: "#06B6D4", isDefault: false },
+  ],
+  storageMutation: {
+    mutateAsync: vi.fn(),
+    reset: vi.fn(),
+    isPending: false,
+    error: null as Error | null,
+  },
+}));
+
+vi.mock("@/features/storage/hooks/useStorage", () => ({
+  useStorageConnections: () => ({ data: storages }),
+}));
+
 vi.mock("../hooks/useConnections", () => ({
+  useUpdateConnectionStorage: () => storageMutation,
   useConnections: vi.fn(),
   useCreateConnection: vi.fn(),
   useUpdateConnection: vi.fn(),
@@ -31,6 +49,7 @@ const connection: Connection = {
   port: 5432,
   database: "orders",
   username: "orders_user",
+  storageConnectionId: null,
   isActive: true,
   createdAt: "2026-08-01T10:00:00Z",
   updatedAt: "2026-08-01T10:00:00Z",
@@ -194,16 +213,19 @@ describe("Connections page: actions per environment", () => {
     ]);
   });
 
-  // The API refuses every change to a PROD connection, so its row only offers Delete.
-  it("offers no Edit for a PROD connection", async () => {
+  // The API refuses every change to a PROD connection but its storage.
+  it("offers the storage instead of Edit for a PROD connection", async () => {
     const user = userEvent.setup();
     mockConnectionsPage([connection]);
     render(<Connections />);
 
     expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
     const menu = await openRowMenu(user, "Orders DB");
-    expect(within(menu).queryByRole("menuitem", { name: "Editar" })).not.toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Eliminar" })).toBeInTheDocument();
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Probar conexión",
+      "Cambiar almacenamiento",
+      "Eliminar",
+    ]);
   });
 
   it("keeps Delete apart from the safe actions, in the destructive colour", async () => {
@@ -214,6 +236,87 @@ describe("Connections page: actions per environment", () => {
     const menu = await openRowMenu(user, "Orders QA");
     expect(within(menu).getByRole("separator")).toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: "Eliminar" })).toHaveClass("text-destructive");
+  });
+});
+
+describe("Connections page: the storage of a PROD connection", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    storageMutation.error = null;
+  });
+
+  async function openStorageDialog(target: Connection) {
+    const user = userEvent.setup();
+    mockConnectionsPage([target]);
+    render(<Connections />);
+    const menu = await openRowMenu(user, target.name);
+    await user.click(within(menu).getByRole("menuitem", { name: "Cambiar almacenamiento" }));
+    const dialog = await screen.findByRole("dialog");
+    return {
+      user,
+      dialog,
+      select: within(dialog).getByLabelText("Almacenamiento de los respaldos"),
+      save: within(dialog).getByRole("button", { name: "Guardar cambios" }),
+    };
+  }
+
+  it("shows the assigned storage, or the default one, only for PROD", () => {
+    mockConnectionsPage([
+      connection,
+      { ...connection, id: "conn-4", storageConnectionId: "st-nas" },
+      devConnection,
+    ]);
+    render(<Connections />);
+
+    // Each one twice: the table's second line and the card's own line.
+    expect(screen.getAllByTitle("Almacenamiento: Principal (predeterminado)")).toHaveLength(2);
+    expect(screen.getAllByTitle("Almacenamiento: NAS")).toHaveLength(2);
+    expect(screen.getAllByTitle(/^Almacenamiento: /)).toHaveLength(4);
+  });
+
+  it("assigns a storage and closes", async () => {
+    const { user, select, save } = await openStorageDialog(connection);
+    expect(select).toHaveValue("");
+    expect(save).toBeDisabled();
+
+    await user.selectOptions(select, "NAS");
+    await user.click(save);
+
+    expect(storageMutation.mutateAsync).toHaveBeenCalledWith({
+      id: "conn-1",
+      storageConnectionId: "st-nas",
+    });
+    expect(toast.success).toHaveBeenCalledWith("Almacenamiento actualizado");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("goes back to the default storage with null", async () => {
+    const { user, select, save } = await openStorageDialog({
+      ...connection,
+      storageConnectionId: "st-nas",
+    });
+    expect(select).toHaveValue("st-nas");
+
+    await user.selectOptions(select, "Predeterminado (Principal)");
+    await user.click(save);
+
+    expect(storageMutation.mutateAsync).toHaveBeenCalledWith({
+      id: "conn-1",
+      storageConnectionId: null,
+    });
+  });
+
+  it("stays open with the server message when refused", async () => {
+    const refusal = apiError(400, "La conexión de almacenamiento elegida no existe o fue eliminada.");
+    storageMutation.mutateAsync.mockRejectedValue(refusal);
+    storageMutation.error = refusal;
+    const { user, dialog, select, save } = await openStorageDialog(connection);
+
+    await user.selectOptions(select, "NAS");
+    await user.click(save);
+
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("no existe o fue eliminada");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });
 
@@ -546,8 +649,16 @@ describe("Connections page on wide screens", () => {
     render(<Connections />);
 
     const headers = within(screen.getByRole("table")).getAllByRole("columnheader").map((th) => th.textContent);
-    expect(headers).toEqual(["Nombre", "Entorno", "Host", "BD", "Estado", "Acciones"]);
+    expect(headers).toEqual(["Nombre", "Entorno", "Host", "BD", "Almacenamiento", "Estado", "Acciones"]);
     expect(screen.getByRole("columnheader", { name: "Entorno" })).toHaveClass("@2xl/table:hidden");
+  });
+
+  it("has no storage line in the card of a connection that is never backed up", () => {
+    mockConnectionsPage([devConnection]);
+    render(<Connections />);
+
+    expect(screen.getByRole("columnheader", { name: "Almacenamiento" })).toHaveClass("@2xl/table:hidden");
+    expect(document.querySelector("[data-connection-storage]")).toBeNull();
   });
 
   it("fixes every column but the name, which takes the rest of the width", () => {

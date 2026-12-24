@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConnectionForm from "../components/ConnectionForm";
+import type { StorageConnection } from "@/features/storage/types";
 import type { Connection } from "../types";
 
 const devConnection: Connection = {
@@ -14,6 +15,7 @@ const devConnection: Connection = {
   port: 5432,
   database: "orders",
   username: "orders_user",
+  storageConnectionId: null,
   isActive: true,
   createdAt: "2026-08-01T10:00:00Z",
   updatedAt: "2026-08-01T10:00:00Z",
@@ -45,6 +47,52 @@ describe("ConnectionForm: environment choices", () => {
     );
 
     expect(environmentOptions()).toEqual(["dev", "qa"]);
+  });
+});
+
+describe("ConnectionForm: storage of a new connection", () => {
+  const nas = { id: "st-nas", name: "NAS", color: "#06B6D4", isDefault: false } as StorageConnection;
+  const label = "Almacenamiento de los respaldos";
+
+  async function fillForm(environment: string) {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ConnectionForm onSubmit={onSubmit} onCancel={vi.fn()} isLoading={false} storages={[nas]} />,
+    );
+    for (const [field, value] of [
+      ["Nombre", "Orders"],
+      ["Host", "db"],
+      ["Puerto", "5432"],
+      ["Nombre de la base de datos (ej. mydb)", "orders"],
+      ["Usuario", "u"],
+      ["Contraseña", "p"],
+    ]) {
+      await user.type(screen.getByLabelText(field), value);
+    }
+    await user.selectOptions(screen.getByLabelText("Entorno"), environment);
+    return { user, onSubmit };
+  }
+
+  it("is offered for prod and sent when one is chosen", async () => {
+    const { user, onSubmit } = await fillForm("prod");
+    await user.selectOptions(screen.getByLabelText(label), "NAS");
+    await user.click(screen.getByRole("button", { name: "Crear conexión" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ environment: "prod", storageConnectionId: "st-nas" }),
+    );
+  });
+
+  // The API refuses a storage on a connection that is never backed up.
+  it("is dropped when the environment changes away from prod", async () => {
+    const { user, onSubmit } = await fillForm("prod");
+    await user.selectOptions(screen.getByLabelText(label), "NAS");
+    await user.selectOptions(screen.getByLabelText("Entorno"), "qa");
+    expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear conexión" }));
+
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("storageConnectionId");
   });
 });
 
