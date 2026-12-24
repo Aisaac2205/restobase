@@ -38,6 +38,25 @@ describe('S3StorageProvider', () => {
     expect(service.isAvailable()).toBe(true);
   });
 
+  it('checkHealth reports down instead of waiting for a store that never answers', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(50));
+    const server = createHttpServer(() => undefined);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      service = createService({ 'r2.endpoint': `http://127.0.0.1:${port}` });
+
+      await expect(service.checkHealth()).resolves.toMatchObject({ status: 'down' });
+      expect(spy).toHaveBeenCalledWith(3_000);
+    } finally {
+      spy.mockRestore();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
   it('upload configures multipart upload with 32MB partSize and queueSize 4', async () => {
     const mockDone = jest.fn().mockResolvedValue({});
     const mockAbort = jest.fn().mockResolvedValue({});

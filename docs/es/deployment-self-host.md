@@ -245,7 +245,7 @@ Los dumps en rutas locales se descargan con un enlace firmado con una clave deri
 
 ### Servidor S3 propio
 
-Si quiere un almacenamiento compatible con S3 en su propia infraestructura, use **Garage**, **SeaweedFS** o **RustFS** y regístrelo como conexión **Amazon S3** con su endpoint (se admite `http`, con una advertencia en la UI). **No use MinIO**: su edición comunitaria fue archivada y sus imágenes ya no se publican en Docker Hub. (El stack e2e usa un build comunitario de MinIO solo como sustituto de pruebas.)
+Si quiere un almacenamiento compatible con S3 en su propia infraestructura, use **Garage**, **SeaweedFS** o **RustFS** y regístrelo como conexión **Amazon S3** con su endpoint (se admite `http`, con una advertencia en la UI). La región debe coincidir con la configurada en el servidor: en Garage es `s3_region` en `garage.toml`. La suite e2e se ejecuta contra Garage. **No use MinIO**: su edición comunitaria fue archivada y sus imágenes ya no se publican en Docker Hub.
 
 ---
 
