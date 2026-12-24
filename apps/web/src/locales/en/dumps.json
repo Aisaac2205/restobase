@@ -55,7 +55,6 @@
   "error.authFailed": "Access error",
   "error.connectionRefused": "Connection rejected",
   "error.genericFailure": "Backup failed",
-  "storage.legacy": "R2 (environment variables)",
   "storage.partialCopies": "{{saved}} of {{total}} copies",
   "copies.title": "Copies of this backup",
   "copies.path": "Path {{number}}",

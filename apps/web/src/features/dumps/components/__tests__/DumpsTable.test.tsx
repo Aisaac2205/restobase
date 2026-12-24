@@ -22,6 +22,10 @@ const base: BackupJob = {
   dbType: "postgres",
   status: "completed",
   fileKey: "backups/orders.dump",
+  storageConnectionId: "st-r2",
+  storageName: "R2 (legacy)",
+  storageColor: "#f59e0b",
+  storageType: "r2",
   fileSizeMb: 12,
   startedAt: "2026-06-13T10:00:00Z",
   completedAt: "2026-06-13T10:01:00Z",
@@ -102,7 +106,7 @@ describe("DumpsTable on narrow screens", () => {
 
     expect(cellOf(row, "12.00 MB")).toHaveClass("@max-2xl/table:order-6");
     expect(cellOf(row, "Manual")).toHaveClass("@max-4xl/table:hidden");
-    expect(within(row).getByAltText("Cloudflare R2").closest("td")).toHaveClass("@max-4xl/table:hidden");
+    expect(within(row).getByText("R2 (legacy)").closest("td")).toHaveClass("@max-4xl/table:hidden");
   });
 
   it("shows the storage each backup was written to, with its colour and name", () => {
@@ -111,7 +115,6 @@ describe("DumpsTable on narrow screens", () => {
 
     expect(within(row).getByText("NAS oficina")).toBeInTheDocument();
     expect(within(row).getByTestId("dump-storage-swatch")).toHaveStyle({ backgroundColor: "#84cc16" });
-    expect(within(row).queryByAltText("Cloudflare R2")).not.toBeInTheDocument();
     expect(within(row).queryByText(/copias/)).not.toBeInTheDocument();
   });
 
@@ -142,12 +145,24 @@ describe("DumpsTable on narrow screens", () => {
     ]);
   });
 
-  it("labels a backup from before storage connections as the R2 environment bucket", () => {
-    renderTable([base]);
+  it("names no storage for an old failed backup that left no dump", () => {
+    renderTable([
+      {
+        ...base,
+        status: "failed",
+        storageConnectionId: null,
+        storageName: null,
+        storageColor: null,
+        storageType: null,
+      },
+    ]);
     const row = rowOf("orders-production-primary");
 
-    expect(within(row).getByAltText("Cloudflare R2")).toBeInTheDocument();
-    expect(within(row).getByText("R2 (variables de entorno)")).toBeInTheDocument();
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    const storage = within(row).getAllByRole("cell")[headers.indexOf("Almacenamiento")];
+    expect(within(storage).getByText("-")).toBeInTheDocument();
+    expect(within(row).queryByTestId("dump-storage-swatch")).not.toBeInTheDocument();
+    expect(within(row).queryByText(/R2/)).not.toBeInTheDocument();
   });
 
   it("gives the row actions 44px targets on phones", () => {
