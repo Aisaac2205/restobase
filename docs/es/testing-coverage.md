@@ -334,7 +334,7 @@ El primero imprime `ERROR: Coverage for lines (27.91%) does not meet global thre
 | | Caja blanca (esta página) | Caja negra ([e2e-testing.md](e2e-testing.md)) |
 |---|---------------------------|-----------------------------------------------|
 | Ve el código fuente | Sí: los tests se diseñan a partir del código | No: solo HTTP y el navegador |
-| Dependencias | Simuladas: base de datos, Redis, almacenamiento de objetos | Reales: PostgreSQL, MySQL, Redis, MinIO, Chromium |
+| Dependencias | Simuladas: base de datos, Redis, almacenamiento de objetos | Reales: PostgreSQL, MySQL, Redis, Garage, Chromium |
 | Necesita Docker | No | Sí (`pnpm docker:e2e`) |
 | Comando | `pnpm test`, `pnpm test:coverage` | `pnpm test:e2e`, `pnpm test:e2e:perf` |
 | Velocidad | Unos 20 s para los tres paquetes | Unos 25 s la suite funcional, más el arranque del stack |

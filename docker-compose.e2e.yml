@@ -11,16 +11,15 @@
 # What this file adds on top of the base services:
 #   - db-test-pg / db-test-mysql  source databases that backups read from and
 #                                 restores write into
-#   - minio + minio-init          S3-compatible object storage (registered as the
+#   - garage                      S3-compatible object storage (registered as the
 #                                 api's storage connection by the e2e setup)
-#                                 and a one-shot bucket creator
 #
 # Host ports (everything else stays on the internal network):
 #   web     5173  nginx, the entry point for browsers and /api/* traffic
 #   api     3000  published here only; the base file keeps it private
 #   pg      5435  | override with E2E_PG_PORT / E2E_MYSQL_PORT /
-#   mysql   3307  | E2E_MINIO_PORT / E2E_MINIO_CONSOLE_PORT / E2E_API_PORT
-#   minio   9000 (S3 API), 9001 (console)
+#   mysql   3307  | E2E_S3_PORT / E2E_API_PORT
+#   garage  3900  | (S3 API)
 # The extra services stay clear of the dev stack's 5432, 5434, 3306 and 6379.
 # web (5173) is the one shared port: stop the dev or prod compose stack first.
 
@@ -83,12 +82,12 @@ services:
       REDIS_TLS: ${REDIS_TLS:-false}
 
       # No storage variables: the deprecated R2_* stay unset, and the e2e setup
-      # project registers the MinIO bucket as a storage connection through the
+      # project registers the Garage bucket as a storage connection through the
       # API, the way an admin does from the Storage page.
     depends_on:
       # The bucket must exist before the first backup lands.
-      minio-init:
-        condition: service_completed_successfully
+      garage:
+        condition: service_healthy
 
   web:
     image: restobase-web:e2e
@@ -161,39 +160,51 @@ services:
       retries: 20
 
   # ── S3-compatible storage (the stack's backup destination) ───
-  # Upstream minio/minio and minio/mc are no longer published on Docker Hub or
-  # Quay, so this uses pgsty's community-maintained build of the same server
-  # (MinIO CE RELEASE.2025-12-03 lineage). Pinned by tag and by digest because
-  # the publisher is a third party; bump both together.
-  minio:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
-    command: server /data --console-address ":9001"
+  # Garage, one of the self-hosted stores docs/en/deployment-self-host.md
+  # recommends. It creates the key and the bucket named in GARAGE_DEFAULT_* on
+  # its first start, so there is no init container. Pinned by tag and by digest;
+  # bump both together.
+  garage:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    # The image has no entrypoint. --default-bucket creates the key as well.
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
-      # The e2e storage connection uses the same pair, so the root user doubles
-      # as the app credentials.
-      MINIO_ROOT_USER: ${E2E_S3_ACCESS_KEY:?E2E_S3_ACCESS_KEY is required (see .env.e2e.example)}
-      MINIO_ROOT_PASSWORD: ${E2E_S3_SECRET_KEY:?E2E_S3_SECRET_KEY is required (see .env.e2e.example)}
+      GARAGE_DEFAULT_ACCESS_KEY: ${E2E_S3_ACCESS_KEY:?E2E_S3_ACCESS_KEY is required (see .env.e2e.example)}
+      GARAGE_DEFAULT_SECRET_KEY: ${E2E_S3_SECRET_KEY:?E2E_S3_SECRET_KEY is required (see .env.e2e.example)}
+      GARAGE_DEFAULT_BUCKET: ${E2E_S3_BUCKET:?E2E_S3_BUCKET is required (see .env.e2e.example)}
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    volumes:
+      - garage_data:/var/lib/garage
     ports:
-      - "${E2E_MINIO_PORT:-9000}:9000"
-      - "${E2E_MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${E2E_S3_PORT:-3900}:3900"
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      # The image has no shell or curl. This asks the running server for the
+      # bucket, so healthy also means that a backup has somewhere to land.
+      test: ["CMD", "/garage", "bucket", "info", "${E2E_S3_BUCKET}"]
       interval: 5s
       timeout: 5s
       retries: 12
 
-  # One-shot: creates the bucket if it is missing and exits 0, so it is safe to
-  # run on every `up`. The image's entrypoint is `mc`; MC_HOST_<alias> defines
-  # the `e2e` alias without a config file or a shell.
-  # `up --wait` accepts its clean exit only because api depends on it with
-  # service_completed_successfully. Naming it as an explicit `up --wait` target
-  # without api fails with "container ... exited (0)"; start it without --wait.
-  minio-init:
-    image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd
-    environment:
-      MC_HOST_e2e: http://${E2E_S3_ACCESS_KEY:?E2E_S3_ACCESS_KEY is required (see .env.e2e.example)}:${E2E_S3_SECRET_KEY:?E2E_S3_SECRET_KEY is required (see .env.e2e.example)}@minio:9000
-    command: ["mb", "--ignore-existing", "e2e/${E2E_S3_BUCKET:?E2E_S3_BUCKET is required (see .env.e2e.example)}"]
-    depends_on:
-      minio:
-        condition: service_healthy
-    restart: "no"
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+
+      # Node-to-node traffic. There is one node and the port is not published, so
+      # this secret protects nothing; Garage refuses to start without one.
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+      rpc_secret = "e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0"
+
+      # Clients must sign with this region (e2e/support/env.ts).
+      [s3_api]
+      api_bind_addr = "[::]:3900"
+      s3_region = "garage"
+
+volumes:
+  garage_data:

@@ -46,11 +46,14 @@ export const POSTGRES_HOST_PORT = Number(process.env.E2E_PG_PORT || 5435);
 /** Source MySQL, as the test runner (the host) reaches it. */
 export const MYSQL_HOST_PORT = Number(process.env.E2E_MYSQL_PORT || 3307);
 
-/** MinIO S3 endpoint on the host: the S3 store backups go to in this stack. */
-export const MINIO_URL = `http://localhost:${process.env.E2E_MINIO_PORT || 9000}`;
+/** Garage's S3 endpoint on the host: the S3 store backups go to in this stack. */
+export const S3_URL = `http://localhost:${process.env.E2E_S3_PORT || 3900}`;
 
-/** The same MinIO as the api reaches it, by service name inside the compose network. */
-export const MINIO_STACK_URL = 'http://minio:9000';
+/** The same Garage as the api reaches it, by service name inside the compose network. */
+export const S3_STACK_URL = 'http://garage:3900';
+
+/** `s3_region` in docker-compose.e2e.yml. Garage rejects a signature for any other. */
+export const S3_REGION = 'garage';
 
 export interface Credentials {
   email: string;
@@ -64,10 +67,9 @@ export interface StorageSettings {
 }
 
 /**
- * The MinIO account and bucket (the root user doubles as the credentials the
- * suite gives the API's storage connection), so the tests can register the
- * bucket and look at what the API stored. Resolved lazily for the same reason
- * as {@link adminCredentials}.
+ * The Garage key and bucket (the same key the suite gives the API's storage
+ * connection), so the tests can register the bucket and look at what the API
+ * stored. Resolved lazily for the same reason as {@link adminCredentials}.
  */
 export function storageSettings(): StorageSettings {
   return {

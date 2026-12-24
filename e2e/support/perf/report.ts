@@ -413,7 +413,7 @@ function environmentSection(environment: EnvironmentInfo, config: PerfConfig, ca
     ['Source MySQL', metaOf('serverVersion', 'mysql')],
     ['pg_dump (API image)', environment.tools.pgDump],
     ['mysqldump (API image)', environment.tools.mysqldump],
-    ['Object storage', 'MinIO on the same Docker VM (not Cloudflare R2)'],
+    ['Object storage', 'Garage on the same Docker VM (not a remote store)'],
   ];
   return [
     '## Environment',
@@ -431,8 +431,8 @@ const NOTES = [
     'in `results.json` flagged `warmup: true` and in no statistic.',
   '- Sizes are MiB (1,048,576 bytes). Throughput is bytes divided by the job duration, for the source size and ' +
     'for the dump size; for a restore the dump size is what is read back from storage.',
-  '- Timings belong to this machine and to MinIO on the local Docker network. They say nothing about ' +
-    'Cloudflare R2, whose network hop is not in them.',
+  '- Timings belong to this machine and to Garage on the local Docker network. They say nothing about ' +
+    'a remote store (R2, S3), whose network hop is not in them.',
   '- A `*` marks a case that did not reach its last repetition; its statistics cover what was measured before ' +
     'it stopped.',
 ];
