@@ -40,7 +40,7 @@ export interface BackupJob {
   dbType: "postgres" | "mysql" | null;
   status: JobStatus;
   fileKey: string | null;
-  /** The storage connection the dump was written to; null for `R2_*` era jobs. */
+  /** The storage connection the dump was written to; null for an old failed job that left no dump. */
   storageConnectionId?: string | null;
   storageName?: string | null;
   storageColor?: string | null;

@@ -55,7 +55,6 @@
   "error.authFailed": "Error de acceso",
   "error.connectionRefused": "Conexión rechazada",
   "error.genericFailure": "Error en el respaldo",
-  "storage.legacy": "R2 (variables de entorno)",
   "storage.partialCopies": "{{saved}} de {{total}} copias",
   "copies.title": "Copias de este respaldo",
   "copies.path": "Ruta {{number}}",
