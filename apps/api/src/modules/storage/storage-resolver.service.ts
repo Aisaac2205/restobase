@@ -1,11 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { StorageType } from '../../database/enums/storage-type.enum';
 import { S3StorageProvider } from './s3-storage.provider';
 import type { StorageProvider } from '../backup/storage-provider.interface';
 import { StorageRepository } from './storage.repository';
-import { readLegacyR2Config } from './legacy-r2-config';
 import { LocalStorageProvider } from './local-storage.provider';
 import { StorageResolutionError } from './storage-resolution.error';
 import { signDownloadToken } from './download-token';
@@ -37,8 +35,6 @@ interface CacheEntry {
   provider: StorageProvider;
 }
 
-const LEGACY_KEY = 'legacy:r2-env';
-
 /**
  * A local dump's download link, relative to the API root (the web resolves it
  * against its API base URL). The token alone authorizes it: one key of one
@@ -64,8 +60,8 @@ export function localDownloadPath(
  *   whichever is the default now.
  * - A new backup resolves the storage its database was assigned, or else the
  *   default; with none it fails loudly instead of picking a target on its own.
- * - A job with no connection (it predates them and nothing could be seeded)
- *   falls back to the `R2_*` configuration when it exists.
+ * - A job with no connection is an old one that never produced a dump, so there
+ *   is nowhere to read it from and it fails with the reason.
  *
  * Providers are cached per connection and rebuilt when its row's `updatedAt`
  * moves. The row is read on every resolve, so an edit made through another
@@ -76,13 +72,12 @@ export class StorageResolver {
   private readonly logger = new Logger(StorageResolver.name);
   private readonly cache = new Map<string, CacheEntry>();
 
-  constructor(
-    private readonly repository: StorageRepository,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly repository: StorageRepository) {}
 
   async resolve(storageConnectionId: string | null): Promise<StorageProvider> {
-    if (storageConnectionId === null) return this.resolveLegacy();
+    if (storageConnectionId === null) {
+      throw new StorageResolutionError('Este respaldo no tiene una conexión de almacenamiento.');
+    }
     const connection = await this.repository.findForResolution(storageConnectionId);
     if (!connection) {
       throw new StorageResolutionError(
@@ -174,19 +169,5 @@ export class StorageResolver {
       },
       `S3StorageProvider:${connection.slug}`,
     );
-  }
-
-  private resolveLegacy(): StorageProvider {
-    const cached = this.cache.get(LEGACY_KEY);
-    if (cached) return cached.provider;
-    const legacy = readLegacyR2Config(this.config);
-    if (!legacy) {
-      throw new StorageResolutionError(
-        'Este respaldo no tiene conexión de almacenamiento y no hay configuración R2_* para leerlo.',
-      );
-    }
-    const provider = new S3StorageProvider(legacy, 'S3StorageProvider:r2-env');
-    this.cache.set(LEGACY_KEY, { version: 0, provider });
-    return provider;
   }
 }
