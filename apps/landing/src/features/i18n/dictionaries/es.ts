@@ -4,7 +4,7 @@ export const es: Dictionary = {
   hero: {
     title: 'Respaldos programados para PostgreSQL y MySQL',
     subtitle:
-      'Restobase es una herramienta gratuita y autoalojada para respaldar PostgreSQL y MySQL, con copias programadas en tu propio bucket de Cloudflare R2. Lleva esos datos reales a tus bases de desarrollo y QA sin arriesgar la de producción.',
+      'Restobase es una herramienta gratuita y autoalojada para respaldar PostgreSQL y MySQL, con copias programadas en Cloudflare R2, Amazon S3 o tu propio disco o NAS. Lleva esos datos reales a tus bases de desarrollo y QA sin arriesgar la de producción.',
     installCta: 'Instalar con Docker',
     docsCta: 'Ver documentación',
     sampleDataBadge: 'Datos de ejemplo',
@@ -25,9 +25,9 @@ export const es: Dictionary = {
     step2Desc:
       'Elige el horario que mejor se adapte a tu operación, diario en horas de baja carga, semanal o con una expresión cron personalizada. Un candado distribuido garantiza que nunca se generen copias duplicadas.',
     step3Badge: 'Paso 3',
-    step3Title: 'Almacenamiento directo en Cloudflare R2',
+    step3Title: 'Almacenamiento en R2, S3 o tu propio disco',
     step3Desc:
-      'Cada copia se transmite mediante streaming directo a tu bucket de Cloudflare R2 o compatible con S3. Los datos nunca se almacenan en el disco del servidor de Restobase y las copias antiguas se depuran solas según tu política de retención.',
+      'Con Cloudflare R2, Amazon S3 u otro servicio compatible, cada copia se transmite directo a tu bucket sin escribirse antes en el disco del servidor. Con almacenamiento local, se guarda en una a tres rutas de tu disco o NAS. Las copias antiguas se depuran solas según tu política de retención.',
     step4Badge: 'Paso 4',
     step4Title: 'Restaura a Dev o QA con simulación previa',
     step4Desc:
@@ -43,9 +43,9 @@ export const es: Dictionary = {
     feature3Title: 'Sigue cada restauración en vivo',
     feature3Desc:
       'Mira en tiempo real qué está pasando mientras se ejecuta una restauración, directo en tu navegador mediante eventos SSE, sin recargar la página ni quedarte con dudas.',
-    feature4Title: 'Tus copias de seguridad viven a salvo en la nube',
+    feature4Title: 'Tus copias de seguridad se guardan donde tú elijas',
     feature4Desc:
-      'Cada copia va directo al almacenamiento de Cloudflare R2 o S3 compatible. Nada queda guardado en un disco local donde se podría perder, y las copias viejas se limpian solas según tu política de retención.',
+      'Envía cada copia a Cloudflare R2, a Amazon S3 u otro servicio compatible, o a tu propio disco o NAS, con hasta tres rutas a la vez. Las copias viejas se limpian solas según tu política de retención.',
     feature5Title: 'Un registro que nadie puede alterar en silencio',
     feature5Desc:
       'Cada copia de seguridad, descarga, cambio de configuración y restauración queda registrado automáticamente. Ese registro no se puede editar ni borrar después, ni siquiera por un administrador.',
