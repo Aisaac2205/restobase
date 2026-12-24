@@ -245,7 +245,7 @@ Dumps on local paths are downloaded through a link signed with a key derived fro
 
 ### Self-hosted S3 server
 
-If you want S3-compatible storage on your own infrastructure, use **Garage**, **SeaweedFS** or **RustFS** and register it as an **Amazon S3** connection with its endpoint (`http` is allowed, with a warning in the UI). **Do not use MinIO**: its community edition has been archived and its images are no longer published on Docker Hub. (The e2e stack uses a community build of MinIO only as a test stand-in.)
+If you want S3-compatible storage on your own infrastructure, use **Garage**, **SeaweedFS** or **RustFS** and register it as an **Amazon S3** connection with its endpoint (`http` is allowed, with a warning in the UI). The region must match the one configured in the server: in Garage it is `s3_region` in `garage.toml`. The e2e suite runs against Garage. **Do not use MinIO**: its community edition has been archived and its images are no longer published on Docker Hub.
 
 ---
 

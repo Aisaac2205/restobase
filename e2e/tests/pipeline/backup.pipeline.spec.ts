@@ -6,8 +6,8 @@ import { SEED_TABLES } from '../../support/seed-data';
 import { downloadSignedUrl, listObjects, readObject } from '../../support/storage';
 
 // A backup takes the whole pipeline: HTTP request, a BullMQ job, `pg_dump` or
-// `mysqldump` inside the API container, an upload to object storage (MinIO
-// here, Cloudflare R2 in production) and a manifest written next to the dump.
+// `mysqldump` inside the API container, an upload to object storage (Garage
+// here) and a manifest written next to the dump.
 // Each test seeds a database of its own, backs it up through the API and then
 // looks at the result from the outside: the job row, the object store, and the
 // dump downloaded back through a signed URL. The databases and the dumps are
