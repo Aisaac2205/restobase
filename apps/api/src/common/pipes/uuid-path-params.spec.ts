@@ -259,9 +259,6 @@ describe('UUID path parameters', () => {
       { path: '/backups/history', handler: ['backup', 'getHistory'] },
       { path: '/backups/stored', handler: ['backup', 'listAllStoredDumps'] },
       { path: '/backups/stored/enriched?connectionSlug=billing&category=daily', handler: ['backup', 'listStoredDumps'] },
-      // The deprecated aliases keep reaching the same handlers.
-      { path: '/backups/r2', handler: ['backup', 'listAllStoredDumps'] },
-      { path: '/backups/r2/enriched?connectionSlug=billing&category=daily', handler: ['backup', 'listStoredDumps'] },
       { path: '/restores', handler: ['restore', 'listRestores'] },
       { path: '/jobs/backups', handler: ['jobs', 'getBackupJobs'] },
       { path: '/jobs/restores', handler: ['jobs', 'getRestoreJobs'] },
@@ -280,16 +277,14 @@ describe('UUID path parameters', () => {
       expect(calledMethods()).toEqual([`${service}.${handlerMethod}`]);
     });
 
-    it('marks only the deprecated /backups/r2 aliases, pointing at their successor', async () => {
-      const legacy = await fetch(`${baseUrl}/backups/r2/enriched?connectionSlug=billing&category=daily`);
-      expect(legacy.headers.get('deprecation')).toBe('true');
-      expect(legacy.headers.get('link')).toBe('</api/backups/stored/enriched>; rel="successor-version"');
+    it.each([
+      ['/backups/r2', 400],
+      ['/backups/r2/enriched?connectionSlug=billing&category=daily', 404],
+    ])('no longer serves the removed alias GET %s', async (path, status) => {
+      const response = await call('GET', path);
 
-      const legacyAll = await fetch(`${baseUrl}/backups/r2`);
-      expect(legacyAll.headers.get('link')).toBe('</api/backups/stored>; rel="successor-version"');
-
-      const current = await fetch(`${baseUrl}/backups/stored`);
-      expect(current.headers.get('deprecation')).toBeNull();
+      expect(response.status).toBe(status);
+      expect(calledMethods()).toEqual([]);
     });
 
     it('answers 400, not 500, for a name that is not a route and falls into :id (GET /backups/settings)', async () => {
