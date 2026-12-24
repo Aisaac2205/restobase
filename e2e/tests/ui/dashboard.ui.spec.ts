@@ -27,7 +27,7 @@ const PANELS = [
 
 // Each card of an empty system and the one line it shows in place of its data.
 const EMPTY_PANELS = [
-  ['Dump duration', 'Durations appear once a backup completes'],
+  ['Backup duration', 'Durations appear once a backup completes'],
   ['Backup calendar', 'No backups in the last 90 days'],
   ['Recent failures', 'Failed backups will appear here'],
   ['Storage by connection', 'No stored backups yet'],

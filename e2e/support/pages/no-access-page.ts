@@ -15,7 +15,7 @@ export class NoAccessPage {
     const main = page.getByRole('main');
     this.heading = main.getByRole('heading', { level: 1, name: 'No access' });
     this.explanation = main.getByRole('heading', { name: "You don't have access to any section" });
-    this.askAnAdministrator = main.getByText('Ask an administrator for access.');
+    this.askAnAdministrator = main.getByText("Ask an administrator to grant you access to your team's sections.");
     this.logOut = main.getByRole('button', { name: 'Log out' });
   }
 }

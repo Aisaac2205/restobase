@@ -23,7 +23,7 @@ From the repository root:
 | 5 | `pnpm test:e2e` | Runs the suite. |
 | 6 | `pnpm docker:e2e:down` | Stops the stack and deletes its data. |
 
-A healthy run ends with `276 passed` and `1 skipped` (the numbers grow as suites are added). Specs for known product defects are written to fail and count as passed, and the one skipped test only runs against an old PostgreSQL; see [Known defects](#known-defects) and [Backup and restore tests](#backup-and-restore-tests).
+A healthy run ends with `383 passed` and nothing failed or skipped (the number grows as suites are added). Specs for known product defects are written to fail and count as passed; see [Known defects](#known-defects). CI does not run this suite: run it before merging a change to the API contract, the web copy or the backup pipeline.
 
 > The first `pnpm docker:e2e` builds the images and takes about 3 minutes. Later starts are much faster.
 
@@ -116,7 +116,7 @@ API spec files:
 | `auth.api.spec.ts` | Smoke: `GET /connections` is 401 without a session and 200 with one |
 | `sign-in.api.spec.ts` | Wrong password and unknown email, session lookup, tampered cookies, closed self-registration, sign-in rate limit |
 | `authorization.api.spec.ts` | 401 without a session and 403 for a non-admin user, one test per admin endpoint; `GET /me/permissions` for an anonymous client, an admin and a regular user |
-| `connections.api.spec.ts` | Connection CRUD (an update keeps the engine unless it names one), validation (an update rejects `null` with 400), no password in responses, `test-raw`, testing a saved connection |
+| `connections.api.spec.ts` | Connection CRUD (an update keeps the engine unless it names one), validation (an update rejects `null` with 400), no password in responses, one active connection per database, the password asked for again to change the server, `test-raw`, testing a saved connection |
 | `cronjobs.api.spec.ts` | Cronjob create, update and toggle; an update keeps an active cronjob scheduled (non-null `nextRunAt` in the response and on a re-read) and a new expression moves its next run; `null` is rejected with 400 except for the retention limits, which it clears |
 | `error-envelope.api.spec.ts` | The error body for 400, 401, 403 and 404, the success body, ids that are not UUIDs |
 | `read-contracts.api.spec.ts` | Shapes and count invariants (totals add up, counts are whole numbers that are not negative, lists are arrays) of the jobs, analytics (the daily series and the per-connection health, `GET /jobs/analytics/connections-health`: success rate between 0 and 1 or null, median not above the 95th percentile, freshness one of `ok`, `late`, `stale`, `unknown`, connections sorted by name, 400 for a bad window), backups, restores and audit endpoints; the job tables are never empty for long because the `pipeline` project fills them |

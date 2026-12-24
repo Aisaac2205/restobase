@@ -1,6 +1,7 @@
 import { expectSuccessEnvelope } from '../../support/envelope';
 import type { BackupJob, RestoreJob } from '../../support/jobs';
 import { expect, test } from '../../support/pipeline-fixtures';
+import { E2E_STORAGE_COLOR, E2E_STORAGE_NAME } from '../../support/storage-connection';
 
 // The dashboard, the dumps page and the restore page are built on the job
 // endpoints. This checks that a backup and a restore that really ran show up in
@@ -62,7 +63,10 @@ test('shows a completed backup and restore in the job lists, history and analyti
       `backups/history?connectionId=${connection.id}`,
     );
     expect(history).toMatchObject({ total: 1, page: 1, pageSize: 25 });
-    expect(history.data).toEqual([backup]);
+    // The history also names the storage that holds each dump.
+    expect(history.data).toEqual([
+      { ...backup, storageName: E2E_STORAGE_NAME, storageColor: E2E_STORAGE_COLOR, storageType: 's3' },
+    ]);
 
     const failures = await get<{ total: number }>(`backups/history?connectionId=${connection.id}&status=failed`);
     expect(failures.total).toBe(0);

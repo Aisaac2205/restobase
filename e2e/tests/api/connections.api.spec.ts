@@ -1,7 +1,8 @@
 import { deleteConnection } from '../../support/api';
 import { adminCredentials } from '../../support/env';
 import { expectErrorEnvelope, expectSuccessEnvelope } from '../../support/envelope';
-import { expect, test, type Connection, type ConnectionInput } from '../../support/fixtures';
+import type { Connection, ConnectionInput } from '../../support/fixtures';
+import { expect, test } from '../../support/pipeline-fixtures';
 import { MYSQL_SOURCE, POSTGRES_SOURCE, type SourceDatabase } from '../../support/sources';
 import { uniqueId, uniqueName } from '../../support/unique';
 
@@ -39,6 +40,7 @@ test.describe('create', () => {
       database: input.database,
       username: input.username,
       isActive: true,
+      storageConnectionId: null,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
@@ -55,6 +57,20 @@ test.describe('create', () => {
     const { connection } = await createConnection({ ...MYSQL_SOURCE });
 
     expect(connection).toMatchObject({ dbType: 'mysql', host: 'db-test-mysql', port: 3306 });
+  });
+
+  test('refuses a second connection to the same database, also with a trailing dot in the host', async ({
+    request,
+    createConnection,
+  }) => {
+    const { input } = await createConnection();
+
+    for (const host of [input.host, `${input.host}.`]) {
+      const response = await request.post('connections', {
+        data: { ...input, name: uniqueName('twin'), host },
+      });
+      await expectErrorEnvelope(response, 409);
+    }
   });
 
   test('gives two connections with the same name different slugs', async ({ createConnection }) => {
@@ -152,7 +168,7 @@ test.describe('update', () => {
     const name = uniqueName('renamed');
 
     const response = await request.patch(`connections/${connection.id}`, {
-      data: { name, port: 5433 },
+      data: { name, port: 5433, password: POSTGRES_SOURCE.password },
     });
     const updated = await expectSuccessEnvelope<Connection>(response);
 
@@ -163,6 +179,23 @@ test.describe('update', () => {
       await request.get(`connections/${connection.id}`),
     );
     expect(reread).toMatchObject({ name, port: 5433 });
+  });
+
+  test('asks for the password to point a connection at another server, and keeps it as it was', async ({
+    request,
+    createConnection,
+  }) => {
+    const { connection } = await createConnection();
+
+    await expectErrorEnvelope(
+      await request.patch(`connections/${connection.id}`, { data: { host: 'elsewhere.invalid' } }),
+      400,
+    );
+
+    const reread = await expectSuccessEnvelope<Connection>(
+      await request.get(`connections/${connection.id}`),
+    );
+    expect(reread.host).toBe(connection.host);
   });
 
   // Regression guard for D15 (fixed): the update DTO inherited the create DTO's
@@ -184,18 +217,15 @@ test.describe('update', () => {
     expect(reread).toMatchObject({ name, dbType: 'mysql', host: MYSQL_SOURCE.host, port: MYSQL_SOURCE.port });
   });
 
-  test('changes the engine when the update names it', async ({ request, createConnection }) => {
+  test('changes the engine when the update names it', async ({ request, createConnection, newDatabase }) => {
+    // A database of its own: the API allows one active connection per database.
+    const { settings: mysql } = await newDatabase('mysql', 'empty');
     const { connection } = await createConnection();
     expect(connection.dbType).toBe('postgres');
 
     const updated = await expectSuccessEnvelope<Connection>(
       await request.patch(`connections/${connection.id}`, {
-        data: {
-          dbType: 'mysql',
-          host: MYSQL_SOURCE.host,
-          port: MYSQL_SOURCE.port,
-          database: MYSQL_SOURCE.database,
-        },
+        data: mysql,
       }),
     );
 
@@ -203,7 +233,7 @@ test.describe('update', () => {
     const reread = await expectSuccessEnvelope<Connection>(
       await request.get(`connections/${connection.id}`),
     );
-    expect(reread).toMatchObject({ dbType: 'mysql', host: MYSQL_SOURCE.host, port: MYSQL_SOURCE.port });
+    expect(reread).toMatchObject({ dbType: 'mysql', host: mysql.host, port: mysql.port });
     // The stored engine is the one used: the MySQL source accepts the stored credentials.
     const tested = await expectSuccessEnvelope<{ success: boolean }>(
       await request.post(`connections/${connection.id}/test`),

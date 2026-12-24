@@ -30,6 +30,8 @@ export interface BackupJob extends JobBase {
   dbType: 'postgres' | 'mysql' | null;
   fileKey: string | null;
   storageKeyVersion: number;
+  /** The storage connection that holds the dump. */
+  storageConnectionId: string | null;
   category: string | null;
   fileSizeMb: number | null;
   sha256: string | null;
@@ -76,6 +78,8 @@ export interface RestoreRequest {
   sourceBackupId?: string;
   /** The object key of a dump. Use this or `sourceBackupId`. */
   storageKey?: string;
+  /** The storage connection that `storageKey` is in. */
+  storageConnectionId?: string;
   targetConnectionId: string;
   isDryRun?: boolean;
 }
