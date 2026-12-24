@@ -1,7 +1,7 @@
-import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import cloudflareSvg from "@/shared/assets/Cloudflare.svg";
 import { STORAGE_TYPE_META } from "@/features/storage/lib/storage-types";
+import { StorageCopies } from "./StorageCopies";
 import type { BackupJob } from "../types";
 
 /**
@@ -24,7 +24,6 @@ export function StorageCell({ job }: { job: BackupJob }) {
 
   const Icon = job.storageType ? STORAGE_TYPE_META[job.storageType].icon : null;
   const copies = job.storageReplicas ?? [];
-  const missing = copies.filter((copy) => !copy.success);
 
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
@@ -44,15 +43,7 @@ export function StorageCell({ job }: { job: BackupJob }) {
           {job.storageName}
         </span>
       </div>
-      {missing.length > 0 && (
-        <span
-          className="flex items-center gap-1 text-[11px] font-medium text-warning"
-          title={t("storage.missingPaths", { paths: missing.map((copy) => copy.path).join(", ") })}
-        >
-          <AlertTriangle aria-hidden className="size-3 shrink-0" />
-          {t("storage.partialCopies", { saved: copies.length - missing.length, total: copies.length })}
-        </span>
-      )}
+      {copies.some((copy) => !copy.success) && <StorageCopies copies={copies} />}
     </div>
   );
 }

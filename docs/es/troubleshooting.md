@@ -223,7 +223,7 @@ FROM cronjobs WHERE name = '<nombre del job>';
 
 **Causa**: Una de las rutas de la conexión no se pudo escribir: no está montada (o no es un volumen en ese contenedor), está llena o el contenedor no tiene permisos de escritura.
 
-**Fix**: Revisar la ruta nombrada en la notificación, montarla como volumen en todas las réplicas de la API ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) y validar con **Probar** en **Almacenamiento**.
+**Fix**: Hacer clic en `X de N copias` en la tabla de **Respaldos** para ver cada ruta y el motivo de la falla. Revisar la ruta que falló, montarla como volumen en todas las réplicas de la API ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) y validar con **Probar** en **Almacenamiento**.
 
 ---
 
