@@ -223,7 +223,7 @@ FROM cronjobs WHERE name = '<your job name>';
 
 **Cause**: One of the connection's paths could not be written: it is not mounted (or is not a volume in that container), it is full, or the container lacks write permission.
 
-**Fix**: Check the path named in the notification, mount it as a volume on every API replica ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) and validate with **Test** on the **Storage** page.
+**Fix**: Click `X of N copies` on the **Backups** page to see each path and why it failed. Check the failed path, mount it as a volume on every API replica ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) and validate with **Test** on the **Storage** page.
 
 ---
 
