@@ -42,6 +42,7 @@ describe('StorageResolver', () => {
     findDefaultForResolution: jest.Mock;
     findActiveForResolution: jest.Mock;
     findLabelsByIds: jest.Mock;
+    findByIdSafe: jest.Mock;
   };
 
   function build(env: Record<string, unknown> = {}) {
@@ -57,6 +58,7 @@ describe('StorageResolver', () => {
       findDefaultForResolution: jest.fn(),
       findActiveForResolution: jest.fn(),
       findLabelsByIds: jest.fn(),
+      findByIdSafe: jest.fn(),
     };
   });
 
@@ -156,6 +158,30 @@ describe('StorageResolver', () => {
 
     expect(resolved.storageConnectionId).toBe('st-default');
     expect(resolved.provider).toBeInstanceOf(S3StorageProvider);
+  });
+
+  describe('the storage of a new backup', () => {
+    beforeEach(() => {
+      repository.findDefaultForResolution.mockResolvedValue(connection({ id: 'st-default' }));
+    });
+
+    it('is the one assigned to the database, even with no default configured', async () => {
+      repository.findByIdSafe.mockResolvedValue(connection({ id: 'st-nas' }));
+      repository.findDefaultForResolution.mockResolvedValue(null);
+
+      await expect(build().idForNewBackup('st-nas')).resolves.toBe('st-nas');
+    });
+
+    it('is the default when the database has none assigned', async () => {
+      await expect(build().idForNewBackup(null)).resolves.toBe('st-default');
+      expect(repository.findByIdSafe).not.toHaveBeenCalled();
+    });
+
+    it('is the default when the assigned one is no longer active', async () => {
+      repository.findByIdSafe.mockResolvedValue(null);
+
+      await expect(build().idForNewBackup('st-gone')).resolves.toBe('st-default');
+    });
   });
 
   it('fails loudly instead of picking a target when there is no default', async () => {

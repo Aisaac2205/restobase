@@ -53,6 +53,10 @@ export class ConnectionEntity {
   @Exclude()
   serverFingerprint!: string | null;
 
+  /** Where new dumps of this connection go; null means the default storage connection. */
+  @Column({ type: 'uuid', nullable: true })
+  storageConnectionId!: string | null;
+
   @Column({ default: true })
   isActive!: boolean;
 

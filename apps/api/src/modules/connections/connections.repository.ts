@@ -4,6 +4,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { buildConnectionAad, decrypt, encrypt } from '../../common/utils/encryption';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
+import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { DbTypeEnum } from '../../database/enums/db-type.enum';
 import { Environment } from '../../database/enums/environment.enum';
 
@@ -33,7 +34,7 @@ export class ConnectionsRepository {
 
   private static readonly WITHOUT_PASSWORD = {
     id: true, name: true, slug: true, environment: true, dbType: true,
-    host: true, port: true, database: true, username: true,
+    host: true, port: true, database: true, username: true, storageConnectionId: true,
     isActive: true, createdAt: true, updatedAt: true,
   } as const;
 
@@ -121,7 +122,7 @@ export class ConnectionsRepository {
     return rows.map((r) => r.slug);
   }
 
-  create(data: Partial<ConnectionEntity>): Promise<ConnectionEntity> {
+  async create(data: Partial<ConnectionEntity>): Promise<ConnectionEntity | 'storage-missing'> {
     const entity = this.repository.create({
       ...data,
       id: data.id ?? randomUUID(),
@@ -130,7 +131,30 @@ export class ConnectionsRepository {
     if (entity.password !== undefined) {
       entity.password = encrypt(entity.password, buildConnectionAad(entity));
     }
-    return this.repository.save(entity);
+    const { storageConnectionId } = entity;
+    if (!storageConnectionId) return this.repository.save(entity);
+    return this.dataSource.transaction(async (manager) => {
+      if (!(await this.lockActiveStorage(manager, storageConnectionId))) return 'storage-missing';
+      return manager.save(entity);
+    });
+  }
+
+  /** Changes only where new dumps go; the row's credentials and target are never read or written. */
+  setStorage(
+    id: string,
+    storageConnectionId: string | null,
+  ): Promise<'updated' | 'missing' | 'storage-missing'> {
+    return this.dataSource.transaction(async (manager) => {
+      if (storageConnectionId && !(await this.lockActiveStorage(manager, storageConnectionId))) {
+        return 'storage-missing';
+      }
+      const { affected } = await manager.update(
+        ConnectionEntity,
+        { id, isActive: true },
+        { storageConnectionId },
+      );
+      return affected ? 'updated' : 'missing';
+    });
   }
 
   update(
@@ -162,6 +186,18 @@ export class ConnectionsRepository {
       connection.isActive = false;
       return manager.save(connection);
     });
+  }
+
+  // Held until the assignment commits. StorageRepository.softDelete takes the
+  // same row's write lock before looking for connections that use it, so a
+  // storage can never be deleted while a connection is being pointed at it.
+  private async lockActiveStorage(manager: EntityManager, id: string): Promise<boolean> {
+    const storage = await manager.findOne(StorageConnectionEntity, {
+      where: { id, isActive: true },
+      select: { id: true },
+      lock: { mode: 'pessimistic_read' },
+    });
+    return storage !== null;
   }
 
   private async lockAndCheckLease(

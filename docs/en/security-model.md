@@ -21,11 +21,14 @@ if (existing.environment === Environment.PROD) {
 | Operation | Rule |
 |-----------|------|
 | Edit a PROD connection (`PATCH`) | Always `403`, including moving `environment` away from `prod` |
+| Choose the storage of a PROD connection (`PATCH /connections/:id/storage`) | Admin only: the one change it accepts (below) |
 | Reclassify a non-PROD connection as PROD | Always `403`: a PROD connection must be created as PROD |
 | Delete a PROD connection (`DELETE`) | Admin only, with a step-up confirmation (below) |
 | Delete a non-PROD connection | Admin only, no confirmation |
 
 The reason: a PROD connection is the source of truth. Modifying it from the app opens the door for a user with API permissions to point the backup job at a rogue host and exfiltrate dumps, or to flip it to QA and restore over production.
+
+**The storage is the exception.** `PATCH /connections/:id/storage` chooses where a PROD connection's new dumps go, and accepts nothing else: no host, credentials or environment. The target can only be an active storage connection, which only an admin can register, so it grants nothing that changing the default storage does not already allow. The change is audited under `prod`, and existing dumps stay where they are.
 
 **One connection per physical target.** Two active connections cannot point at the same database: the tuple `(dbType, host, port, database)` is unique among active connections, with the host compared trimmed and case-insensitive. Creating or editing a connection onto a taken target answers `409`. The rule is enforced by a partial unique index (`UQ_connections_physical_target`), so a concurrent request cannot slip past the check. The reason: if a PROD database could also be registered under a QA label, the PROD checks (immutability, delete confirmation, restore refusal) would be bypassed by picking the QA entry. The migration refuses to run while duplicates exist and lists them; resolve them by hand, because choosing which environment label survives is not something the migration can decide. The index compares the host string only, so two different hostnames that resolve to the same server (DNS aliases, poolers) are not caught by the index; the server fingerprint in 1.3 covers them.
 
