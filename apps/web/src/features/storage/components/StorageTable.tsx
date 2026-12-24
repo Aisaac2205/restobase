@@ -110,9 +110,10 @@ export default function StorageTable({
     {
       header: t("column.destination"),
       accessor: (c) => (
-        <span className="truncate text-sm text-muted-foreground" title={destinationOf(c)}>
-          {destinationOf(c)}
-        </span>
+        <ClampText
+          text={destinationOf(c)}
+          className="text-sm text-muted-foreground @max-2xl/table:[overflow-wrap:anywhere]"
+        />
       ),
       width: "w-48 @4xl/table:w-64",
       stack: "field",
@@ -144,7 +145,7 @@ export default function StorageTable({
           </div>
         );
       },
-      width: "w-14 @4xl/table:w-40",
+      width: "w-14 @4xl/table:w-48",
       stack: "footer",
     },
   ];
