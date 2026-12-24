@@ -4,9 +4,9 @@
 
 **Real production data in dev and QA, without overwriting the wrong database.**
 
-Scheduled backups to your own Cloudflare R2 bucket, a dry run before you restore, and production blocked as a restore target.
+Scheduled backups to Cloudflare R2, Amazon S3 or your own disk or NAS, a dry run before you restore, and production blocked as a restore target.
 
-Restobase is a self-hosted, [Fair Source](#license) web app for PostgreSQL and MySQL. It backs up your production databases to Cloudflare R2 and restores those dumps into your development and QA databases. Connections labeled PROD can be backed up but are refused as restore targets.
+Restobase is a self-hosted, [Fair Source](#license) web app for PostgreSQL and MySQL. It backs up your production databases to the storage you choose and restores those dumps into your development and QA databases. Connections labeled PROD can be backed up but are refused as restore targets.
 
 ![Restobase services: restobase-web, restobase-api, PostgreSQL, Redis and Cloudflare R2 / S3](docs/assets/architecture-preview.webp)
 
@@ -34,9 +34,11 @@ Restobase gives you one place to take production dumps on a schedule and load th
 
 - Register PostgreSQL and MySQL connections and label each one **PROD**, **QA** or **DEV**. Test a connection before you save it.
 - Back up PROD connections on demand or on a schedule: every 1, 2, 3, 4, 6, 8 or 12 hours, daily, weekly or monthly. Only PROD connections can be backed up.
-- Dumps (`pg_dump` custom format or `mysqldump`) stream straight into a private Cloudflare R2 bucket in 32 MB multipart chunks, without being written to the server's disk first.
+- Dumps (`pg_dump` custom format or `mysqldump`) go to the storage connection you set as default:
+  - **Cloudflare R2, Amazon S3 or an S3-compatible server:** they stream straight into the bucket in 32 MB multipart chunks, without being written to the server's disk first.
+  - **Local:** they are written to one to three paths on your disk or NAS, with a full copy on each.
 - The API image ships the PostgreSQL client tools for versions 14 to 18 and uses the one that matches each server.
-- Each dump records a SHA-256 digest in its R2 manifest and in its job record.
+- Each dump records a SHA-256 digest in its manifest, stored next to the dump, and in its job record.
 - Follow progress live, cancel a running job, and download a dump through a link that expires after 15 minutes.
 
 ### Refresh dev and QA
@@ -55,8 +57,8 @@ Restobase gives you one place to take production dumps on a schedule and load th
 
 - Set retention rules per connection: keep the last N dumps, delete dumps older than N days, or cap total size. The newest dump is always kept, and a dump used by a running restore is never deleted.
 - Preview every cleanup before it runs: which dumps, why, and how much space it frees.
-- A cleanup deletes the dump and its manifest from R2 first, and removes the database record only after both are gone.
-- Reconcile R2 with the database to find records whose dump is missing and files with no record.
+- A cleanup deletes the dump and its manifest from storage first, and removes the database record only after both are gone.
+- Reconcile your storage with the database to find records whose dump is missing and files with no record.
 - See storage use per connection and category.
 
 ### See what happened
@@ -106,7 +108,7 @@ This is one real setup, not a guarantee. Your cost depends on database size, dum
 
 ### Requirements
 
-- **To run it:** Docker and Docker Compose, a Cloudflare R2 bucket, and an R2 API token.
+- **To run it:** Docker and Docker Compose, plus somewhere to keep the dumps: a Cloudflare R2 or S3-compatible bucket with its access keys, or a disk or NAS mounted on the server.
 - **To develop it:** Node.js 22 (22.23.5 or later) and pnpm 10.
 - **Control database** (Restobase's own state: connections, audit log, schedules, dump metadata): PostgreSQL 16 or later. Other engines are not supported, and the [TypeORM configuration](apps/api/src/config/database.config.ts) is PostgreSQL-only. The Compose stack provides it, along with Redis 7.
 - **Databases you back up:** PostgreSQL or MySQL. See [connecting to cloud databases](docs/en/connecting-cloud-databases.md) and [connecting to on-premise databases](docs/en/connecting-on-premise-databases.md).
@@ -119,7 +121,7 @@ cd restobase
 cp .env.example .env
 ```
 
-Fill in every `<placeholder>` in `.env`: R2 credentials, `ENCRYPTION_KEY` (`openssl rand -hex 32`), `DB_PASSWORD`, `BETTER_AUTH_SECRET` and the first admin's `BETTER_AUTH_ADMIN_EMAIL` and `BETTER_AUTH_ADMIN_PASSWORD`. Leave `VITE_API_URL` unset unless the web app and the API run on different origins. See [environment variables](docs/en/environment-variables.md) for the full reference.
+Fill in every `<placeholder>` in `.env`: `ENCRYPTION_KEY` (`openssl rand -hex 32`), `DB_PASSWORD` (also inside `DATABASE_URL`), `BETTER_AUTH_SECRET` and the first admin's `BETTER_AUTH_ADMIN_EMAIL` and `BETTER_AUTH_ADMIN_PASSWORD`. Set `REDIS_PASSWORD` too: it comes empty and Compose does not start without it. Leave `VITE_API_URL` unset unless the web app and the API run on different origins. See [environment variables](docs/en/environment-variables.md) for the full reference.
 
 ### Run everything in Docker
 
@@ -128,6 +130,12 @@ docker compose up --build      # same as: pnpm docker:prod
 ```
 
 Open `http://localhost:5173` and sign in with the admin email and password from `.env`.
+
+### Set up storage
+
+Backups need a default storage connection. It is created in the app, not in `.env`: open **Storage**, add a Cloudflare R2, Amazon S3 (or compatible) or Local connection, test it and set it as default. Its credentials are stored encrypted.
+
+For a Local connection, first mount every path as a volume of the `api` service. Otherwise the dumps are lost when the container is recreated. See [local storage paths](docs/en/deployment-self-host.md#local-storage-paths).
 
 ### Run it natively for development
 
@@ -159,7 +167,7 @@ For hot reload inside containers, use `pnpm docker:dev`, or `pnpm docker:dev:tes
 - **Credentials are encrypted at rest** with AES-256-GCM and never returned by the API.
 - **Access is deny-by-default.** Cookie sessions (`httpOnly`) are checked against the database on every request, and a single permission map enforced by the API decides who may use what. New passwords need at least 12 characters and are refused when common or trivial.
 - **The audit log is append-only.** Database triggers block `UPDATE`, `DELETE` and `TRUNCATE` on it. Admin user-management actions and scheduled runs are not in it yet; scheduled runs are traced in the job history.
-- **Dumps stay private.** The bucket is private, and downloads use presigned links that expire after 15 minutes.
+- **Dumps stay private.** Keep your bucket private: downloads use signed links that expire after 15 minutes, for buckets and for local paths.
 
 Full details, with code references: [security model](docs/en/security-model.md).
 
@@ -191,7 +199,7 @@ Full details, with code references: [security model](docs/en/security-model.md).
 | Build tool      | Vite                                       | ^7.3.7   |
 | Router          | React Router                               | ^7.18.4  |
 | Auth            | Better Auth (inside the API, cookie sessions) | 1.7.14 |
-| Storage         | Cloudflare R2 (S3-compatible)              | -        |
+| Storage         | Cloudflare R2, S3-compatible or local disk | -        |
 | Control DB      | PostgreSQL 16+ (required)                  | -        |
 | Queues and jobs | Redis 7 + BullMQ                           | ^6.3.16  |
 | Real-time       | Server-Sent Events (SSE)                   | -        |
