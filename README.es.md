@@ -34,7 +34,7 @@ Restobase reúne en un solo lugar los volcados programados de producción y su c
 
 - Registre conexiones PostgreSQL y MySQL y etiquete cada una como **PROD**, **QA** o **DEV**. Pruebe una conexión antes de guardarla.
 - Respalde conexiones PROD bajo demanda o con un horario: cada 1, 2, 3, 4, 6, 8 o 12 horas, a diario, semanal o mensualmente. Solo se pueden respaldar conexiones PROD.
-- Los volcados (`pg_dump` en formato custom o `mysqldump`) van a la conexión de almacenamiento que defina como predeterminada:
+- Los volcados (`pg_dump` en formato custom o `mysqldump`) van a la conexión de almacenamiento que defina como predeterminada, o a la que elija para esa base de datos:
   - **Cloudflare R2, Amazon S3 o un servidor compatible con S3:** se transmiten directamente al bucket en fragmentos multipart de 32 MB, sin escribirse antes en el disco del servidor.
   - **Local:** se escriben en una a tres rutas de su disco o NAS, con una copia completa en cada una.
 - La imagen de la API incluye las herramientas cliente de PostgreSQL de las versiones 14 a 18 y usa la que corresponde a cada servidor.

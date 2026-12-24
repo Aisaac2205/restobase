@@ -191,7 +191,7 @@ volumes:
         },
         {
           type: 'paragraph',
-          text: 'El almacenamiento se configura desde la página Almacenamiento después del primer inicio de sesión, no con variables de entorno. Un administrador crea conexiones de tres tipos: Cloudflare R2, Amazon S3 (o cualquier servidor compatible con S3) o Local, con una a tres rutas que reciben cada una copia de cada volcado. Una conexión es la predeterminada, a la que van los respaldos nuevos, y las credenciales se guardan cifradas con ENCRYPTION_KEY.',
+          text: 'El almacenamiento se configura desde la página Almacenamiento después del primer inicio de sesión, no con variables de entorno. Un administrador crea conexiones de tres tipos: Cloudflare R2, Amazon S3 (o cualquier servidor compatible con S3) o Local, con una a tres rutas que reciben cada una copia de cada volcado. Una conexión es la predeterminada, a la que van los respaldos nuevos salvo que su base de producción tenga asignado otro almacenamiento, y las credenciales se guardan cifradas con ENCRYPTION_KEY.',
         },
         {
           type: 'callout',

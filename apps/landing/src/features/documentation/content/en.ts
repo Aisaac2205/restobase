@@ -191,7 +191,7 @@ volumes:
         },
         {
           type: 'paragraph',
-          text: 'Storage is configured from the Storage page after the first sign-in, not through environment variables. An admin creates storage connections of three types: Cloudflare R2, Amazon S3 (or any S3-compatible server), or Local, with one to three paths that each receive a copy of every dump. One connection is the default, where new backups go, and credentials are stored encrypted with ENCRYPTION_KEY.',
+          text: 'Storage is configured from the Storage page after the first sign-in, not through environment variables. An admin creates storage connections of three types: Cloudflare R2, Amazon S3 (or any S3-compatible server), or Local, with one to three paths that each receive a copy of every dump. One connection is the default, where new backups go unless their production database has its own storage assigned, and credentials are stored encrypted with ENCRYPTION_KEY.',
         },
         {
           type: 'callout',
