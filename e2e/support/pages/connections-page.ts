@@ -40,6 +40,18 @@ export class ConnectionsPage {
     return this.page.getByRole('row', { name });
   }
 
+  /** Opens the "..." menu of a row and returns it; its options are menu items. */
+  async openActions(name: string): Promise<Locator> {
+    await this.row(name).getByRole('button', { name: `Actions for ${name}` }).click();
+    return this.page.getByRole('menu');
+  }
+
+  /** Picks an option of a row's "..." menu, such as "Edit" or "Delete". */
+  async pickAction(name: string, action: string): Promise<void> {
+    const menu = await this.openActions(name);
+    await menu.getByRole('menuitem', { name: action, exact: true }).click();
+  }
+
   form(): ConnectionForm {
     return new ConnectionForm(this.page);
   }

@@ -4,6 +4,7 @@ import { S3_REGION, S3_STACK_URL, storageSettings } from './env';
 
 /** The storage connection the suite registers for the stack's Garage bucket. */
 export const E2E_STORAGE_NAME = 'E2E Garage';
+export const E2E_STORAGE_COLOR = '#06b6d4';
 
 interface ListedStorageConnection {
   id: string;
@@ -34,7 +35,7 @@ export async function ensureE2eStorage(api: APIRequestContext): Promise<void> {
       data: {
         name: E2E_STORAGE_NAME,
         storageType: 's3',
-        color: '#06b6d4',
+        color: E2E_STORAGE_COLOR,
         isDefault: true,
         // The api reaches Garage by its service name inside the compose network.
         endpoint: S3_STACK_URL,

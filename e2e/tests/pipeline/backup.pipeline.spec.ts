@@ -3,6 +3,7 @@ import { expectSuccessEnvelope } from '../../support/envelope';
 import { manifestKey, type BackupJob } from '../../support/jobs';
 import { expect, test } from '../../support/pipeline-fixtures';
 import { SEED_TABLES } from '../../support/seed-data';
+import { E2E_STORAGE_COLOR, E2E_STORAGE_NAME } from '../../support/storage-connection';
 import { downloadSignedUrl, listObjects, readObject } from '../../support/storage';
 
 // A backup takes the whole pipeline: HTTP request, a BullMQ job, `pg_dump` or
@@ -121,6 +122,9 @@ for (const { dbType, title } of ENGINES) {
           dbType,
           category: 'manual',
           timestamp: expect.any(String),
+          storageConnectionId: backup.storageConnectionId,
+          storageName: E2E_STORAGE_NAME,
+          storageColor: E2E_STORAGE_COLOR,
         },
       ]);
 

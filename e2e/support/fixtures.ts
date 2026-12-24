@@ -1,5 +1,5 @@
 import { test as base, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { assertOk, deleteConnection, newApiContext, signInOnDirectApi } from './api';
+import { adminConfirmation, assertOk, deleteConnection, newApiContext, signInOnDirectApi } from './api';
 import { AUTH_STATE_FILE } from './auth-state';
 import { routeAuthToOwnRateLimitBucket } from './browser';
 import { engines, uniqueDatabaseName } from './databases';
@@ -23,6 +23,8 @@ export interface Connection {
   database: string;
   username: string;
   isActive: boolean;
+  /** Where a PROD connection sends its backups; null means the default storage. */
+  storageConnectionId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -73,6 +75,8 @@ interface ApiWorkerFixtures {
    * admin plugin and removed when the worker ends.
    */
   nonAdmin: APIRequestContext;
+  /** The password of the `nonAdmin` user. */
+  nonAdminPassword: string;
 }
 
 export const test = base.extend<ApiFixtures, ApiWorkerFixtures>({
@@ -188,7 +192,7 @@ export const test = base.extend<ApiFixtures, ApiWorkerFixtures>({
     const credentials = { email: uniqueEmail('admin'), password: `Pw-${uniqueId()}-e2e` };
 
     const created = await admin.post('auth/admin/create-user', {
-      data: { ...credentials, name: 'E2E throwaway admin', role: 'admin' },
+      data: { ...credentials, name: 'E2E throwaway admin', role: 'admin', ...adminConfirmation() },
     });
     await assertOk(created, 'Creating the throwaway admin');
     const { user } = await created.json();
@@ -208,13 +212,15 @@ export const test = base.extend<ApiFixtures, ApiWorkerFixtures>({
     }
   },
 
+  nonAdminPassword: [async ({}, use) => use(`Pw-${uniqueId()}-e2e`), { scope: 'worker' }],
+
   nonAdmin: [
-    async ({ playwright }, use) => {
+    async ({ playwright, nonAdminPassword }, use) => {
       const admin = await newApiContext(playwright, AUTH_STATE_FILE);
-      const credentials = { email: uniqueEmail('user'), password: `Pw-${uniqueId()}-e2e` };
+      const credentials = { email: uniqueEmail('user'), password: nonAdminPassword };
 
       const created = await admin.post('auth/admin/create-user', {
-        data: { ...credentials, name: 'E2E non-admin', role: 'user' },
+        data: { ...credentials, name: 'E2E non-admin', role: 'user', ...adminConfirmation() },
       });
       await assertOk(created, 'Creating the non-admin user');
       const { user } = await created.json();

@@ -79,16 +79,18 @@ test.describe('signed-in user without the admin role', () => {
   }
 
   for (const { method, path } of AUTH_ADMIN_ONLY) {
-    test(`${method} /${path} answers 403`, async ({ nonAdmin }) => {
+    test(`${method} /${path} answers 403`, async ({ nonAdmin, nonAdminPassword }) => {
       const response = await nonAdmin.fetch(path, {
         method,
-        data: method === 'POST' ? validCreateUserBody() : undefined,
+        data: method === 'POST' ? validCreateUserBody(nonAdminPassword) : undefined,
       });
 
       expect(response.status()).toBe(403);
+      // The code names the role check, not the password confirmation, which
+      // also answers 403.
       expect(await response.json()).toEqual({
         message: expect.any(String),
-        code: expect.any(String),
+        code: expect.stringMatching(/^YOU_ARE_NOT_ALLOWED_TO_/),
       });
     });
   }
@@ -105,9 +107,11 @@ const ALL_FEATURES = [
   'restore',
   'cronjobs',
   'connections',
+  'storage',
   'cleanup',
   'audit',
   'users',
+  'notifications',
 ];
 
 test.describe('permissions of the signed-in user', () => {
@@ -132,12 +136,14 @@ test.describe('permissions of the signed-in user', () => {
 // The request is refused, so no user is created. The password has to satisfy
 // the password policy too, which runs before the endpoint's own checks and
 // would answer 400 instead of 401/403: it is neither a common password nor a
-// pattern, and it contains neither the name nor the email below.
-function validCreateUserBody() {
+// pattern, and it contains neither the name nor the email below. A signed-in
+// user also confirms their own password, or the answer is 400 as well.
+function validCreateUserBody(currentPassword?: string) {
   return {
     email: uniqueEmail('refused'),
     password: 'correct-horse-battery-staple',
     name: 'Refused',
     role: 'user',
+    currentPassword,
   };
 }
