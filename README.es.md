@@ -4,9 +4,9 @@
 
 **Datos reales de producción en desarrollo y QA, sin sobrescribir la base equivocada.**
 
-Respaldos programados en su propio bucket de Cloudflare R2, simulación antes de restaurar y producción bloqueada como destino.
+Respaldos programados en Cloudflare R2, Amazon S3 o su propio disco o NAS, simulación antes de restaurar y producción bloqueada como destino.
 
-Restobase es una aplicación web autoalojada, con licencia [Fair Source](#licencia), para PostgreSQL y MySQL. Respalda sus bases de datos de producción en Cloudflare R2 y restaura esos volcados en sus bases de desarrollo y QA. Las conexiones etiquetadas como PROD se pueden respaldar, pero se rechazan como destino de una restauración.
+Restobase es una aplicación web autoalojada, con licencia [Fair Source](#licencia), para PostgreSQL y MySQL. Respalda sus bases de datos de producción en el almacenamiento que usted elija y restaura esos volcados en sus bases de desarrollo y QA. Las conexiones etiquetadas como PROD se pueden respaldar, pero se rechazan como destino de una restauración.
 
 ![Servicios de Restobase: restobase-web, restobase-api, PostgreSQL, Redis y Cloudflare R2 / S3](docs/assets/architecture-preview.webp)
 
@@ -34,9 +34,11 @@ Restobase reúne en un solo lugar los volcados programados de producción y su c
 
 - Registre conexiones PostgreSQL y MySQL y etiquete cada una como **PROD**, **QA** o **DEV**. Pruebe una conexión antes de guardarla.
 - Respalde conexiones PROD bajo demanda o con un horario: cada 1, 2, 3, 4, 6, 8 o 12 horas, a diario, semanal o mensualmente. Solo se pueden respaldar conexiones PROD.
-- Los volcados (`pg_dump` en formato custom o `mysqldump`) se transmiten directamente a un bucket privado de Cloudflare R2 en fragmentos multipart de 32 MB, sin escribirse antes en el disco del servidor.
+- Los volcados (`pg_dump` en formato custom o `mysqldump`) van a la conexión de almacenamiento que defina como predeterminada, o a la que elija para esa base de datos:
+  - **Cloudflare R2, Amazon S3 o un servidor compatible con S3:** se transmiten directamente al bucket en fragmentos multipart de 32 MB, sin escribirse antes en el disco del servidor.
+  - **Local:** se escriben en una a tres rutas de su disco o NAS, con una copia completa en cada una.
 - La imagen de la API incluye las herramientas cliente de PostgreSQL de las versiones 14 a 18 y usa la que corresponde a cada servidor.
-- Cada volcado registra un digest SHA-256 en su manifiesto de R2 y en su registro de trabajo.
+- Cada volcado registra un digest SHA-256 en su manifiesto, guardado junto al volcado, y en su registro de trabajo.
 - Siga el progreso en vivo, cancele un trabajo en curso y descargue un volcado mediante un enlace que vence a los 15 minutos.
 
 ### Llevar datos a desarrollo y QA
@@ -55,8 +57,8 @@ Restobase reúne en un solo lugar los volcados programados de producción y su c
 
 - Defina reglas de retención por conexión: conservar los últimos N volcados, eliminar los que tengan más de N días o limitar el tamaño total. El volcado más reciente siempre se conserva, y nunca se elimina un volcado que esté usando una restauración en curso.
 - Revise una vista previa de cada limpieza antes de ejecutarla: qué volcados, por qué y cuánto espacio libera.
-- Una limpieza elimina primero el volcado y su manifiesto de R2, y borra el registro de la base de datos solo cuando ambos ya no existen.
-- Concilie R2 con la base de datos para encontrar registros cuyo volcado falta y archivos sin registro.
+- Una limpieza elimina primero el volcado y su manifiesto del almacenamiento, y borra el registro de la base de datos solo cuando ambos ya no existen.
+- Concilie su almacenamiento con la base de datos para encontrar registros cuyo volcado falta y archivos sin registro.
 - Consulte el uso de almacenamiento por conexión y categoría.
 
 ### Ver qué ocurrió
@@ -106,7 +108,7 @@ Es una configuración real, no una garantía. Su costo depende del tamaño de la
 
 ### Requisitos
 
-- **Para ejecutarlo:** Docker y Docker Compose, un bucket de Cloudflare R2 y un token de API de R2.
+- **Para ejecutarlo:** Docker y Docker Compose, y un lugar donde guardar los volcados: un bucket de Cloudflare R2 o compatible con S3 con sus claves de acceso, o un disco o NAS montado en el servidor.
 - **Para desarrollarlo:** Node.js 22 (22.23.5 o posterior) y pnpm 10.
 - **Base de datos de control** (el estado propio de Restobase: conexiones, auditoría, horarios, metadatos de los volcados): PostgreSQL 16 o posterior. No se admiten otros motores, y la [configuración de TypeORM](apps/api/src/config/database.config.ts) es exclusiva de PostgreSQL. El stack de Compose la provee, junto con Redis 7.
 - **Bases de datos que se respaldan:** PostgreSQL o MySQL. Consulte [conexión a bases de datos en la nube](docs/es/connecting-cloud-databases.md) y [conexión a bases de datos on-premise](docs/es/connecting-on-premise-databases.md).
@@ -119,7 +121,7 @@ cd restobase
 cp .env.example .env
 ```
 
-Complete cada `<placeholder>` de `.env`: las credenciales de R2, `ENCRYPTION_KEY` (`openssl rand -hex 32`), `DB_PASSWORD`, `BETTER_AUTH_SECRET` y los datos del primer administrador, `BETTER_AUTH_ADMIN_EMAIL` y `BETTER_AUTH_ADMIN_PASSWORD`. Deje `VITE_API_URL` sin definir, salvo que la aplicación web y la API se ejecuten en orígenes distintos. Consulte [variables de entorno](docs/es/environment-variables.md) para la referencia completa.
+Complete cada `<placeholder>` de `.env`: `ENCRYPTION_KEY` (`openssl rand -hex 32`), `DB_PASSWORD` (también dentro de `DATABASE_URL`), `BETTER_AUTH_SECRET` y los datos del primer administrador, `BETTER_AUTH_ADMIN_EMAIL` y `BETTER_AUTH_ADMIN_PASSWORD`. Defina también `REDIS_PASSWORD`: viene vacía y Compose no arranca sin ella. Deje `VITE_API_URL` sin definir, salvo que la aplicación web y la API se ejecuten en orígenes distintos. Consulte [variables de entorno](docs/es/environment-variables.md) para la referencia completa.
 
 ### Ejecutar todo en Docker
 
@@ -128,6 +130,12 @@ docker compose up --build      # equivale a: pnpm docker:prod
 ```
 
 Abra `http://localhost:5173` e inicie sesión con el correo y la contraseña de administrador definidos en `.env`.
+
+### Configurar el almacenamiento
+
+Los respaldos necesitan una conexión de almacenamiento predeterminada. Se crea en la aplicación, no en `.env`: abra **Almacenamiento**, agregue una conexión Cloudflare R2, Amazon S3 (o compatible) o Local, pruébela y defínala como predeterminada. Sus credenciales se guardan cifradas.
+
+Para una conexión Local, monte antes cada ruta como volumen del servicio `api`. De lo contrario, los volcados se pierden al recrear el contenedor. Consulte [rutas de almacenamiento local](docs/es/deployment-self-host.md#rutas-del-almacenamiento-local).
 
 ### Ejecutarlo de forma nativa para desarrollo
 
@@ -159,7 +167,7 @@ Para hot reload dentro de contenedores, use `pnpm docker:dev`, o `pnpm docker:de
 - **Las credenciales se cifran en reposo** con AES-256-GCM y la API nunca las devuelve.
 - **El acceso se deniega por defecto.** Las sesiones por cookie (`httpOnly`) se validan contra la base de datos en cada solicitud, y un único mapa de permisos aplicado por la API decide quién puede usar qué. Las contraseñas nuevas requieren al menos 12 caracteres y se rechazan si son comunes o triviales.
 - **El registro de auditoría es de solo inserción.** Triggers de la base de datos bloquean `UPDATE`, `DELETE` y `TRUNCATE` sobre él. Las acciones de gestión de usuarios y las ejecuciones programadas todavía no quedan en él; las ejecuciones programadas se rastrean en el historial de trabajos.
-- **Los volcados son privados.** El bucket es privado y las descargas usan enlaces prefirmados que vencen a los 15 minutos.
+- **Los volcados son privados.** Mantenga privado su bucket: las descargas usan enlaces firmados que vencen a los 15 minutos, tanto para buckets como para rutas locales.
 
 Detalles completos, con referencias al código: [modelo de seguridad](docs/es/security-model.md).
 
@@ -191,7 +199,7 @@ Detalles completos, con referencias al código: [modelo de seguridad](docs/es/se
 | Build tool          | Vite                                           | ^7.3.7   |
 | Router              | React Router                                   | ^7.18.4  |
 | Autenticación       | Better Auth (dentro de la API, sesiones por cookie) | 1.7.14 |
-| Almacenamiento      | Cloudflare R2 (compatible con S3)              | -        |
+| Almacenamiento      | Cloudflare R2, compatible con S3 o disco local | -        |
 | Base de control     | PostgreSQL 16+ (obligatorio)                   | -        |
 | Colas y tareas      | Redis 7 + BullMQ                               | ^6.3.16  |
 | Tiempo real         | Server-Sent Events (SSE)                       | -        |

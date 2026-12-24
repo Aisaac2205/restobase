@@ -45,7 +45,7 @@ describe('UUID path parameters', () => {
     jobId: VALID_ID,
   };
   const serviceMethods = {
-    connections: ['findAll', 'findById', 'findByIdSafe', 'update', 'testByConnectionId'],
+    connections: ['findAll', 'findById', 'findByIdSafe', 'update', 'updateStorage', 'testByConnectionId'],
     connectionDeletion: ['delete'],
     backup: [
       'getHistory',
@@ -160,6 +160,13 @@ describe('UUID path parameters', () => {
       path: (id) => `/connections/${id}`,
       body: { name: 'Renamed' },
       handler: ['connections', 'update'],
+    },
+    {
+      route: 'PATCH /connections/:id/storage',
+      method: 'PATCH',
+      path: (id) => `/connections/${id}/storage`,
+      body: { storageConnectionId: null },
+      handler: ['connections', 'updateStorage'],
     },
     {
       route: 'DELETE /connections/:id',

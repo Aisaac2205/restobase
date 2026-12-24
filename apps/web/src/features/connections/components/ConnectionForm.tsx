@@ -8,6 +8,8 @@ import type {
   ConnectionTestResult,
   TestRawConnectionDto,
 } from "../types";
+import type { StorageConnection } from "@/features/storage/types";
+import { StorageSelect } from "./StorageSelect";
 import TestConnectionBadge from "./TestConnectionBadge";
 import {
   Card,
@@ -30,6 +32,8 @@ interface ConnectionFormProps {
   ) => Promise<void>;
   onCancel: () => void;
   isLoading: boolean;
+  /** The storage connections a new PROD connection can send its backups to. */
+  storages?: StorageConnection[];
   testRaw?: (dto: TestRawConnectionDto) => Promise<ConnectionTestResult>;
 }
 
@@ -41,6 +45,7 @@ export default function ConnectionForm({
   onSubmit,
   onCancel,
   isLoading,
+  storages = [],
   testRaw,
 }: ConnectionFormProps) {
   const { t } = useTranslation("connections");
@@ -56,6 +61,10 @@ export default function ConnectionForm({
     username: connection?.username ?? "",
     password: "",
   });
+
+  const [storageConnectionId, setStorageConnectionId] = useState<string | null>(null);
+  // Only PROD connections are backed up. An existing one changes it from its row's menu.
+  const choosesStorage = !isEditMode && formData.environment === "prod";
 
   const [validationError, setValidationError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
@@ -158,6 +167,10 @@ export default function ConnectionForm({
       dto.password = formData.password;
     } else if (!isEditMode) {
       dto.password = "";
+    }
+
+    if (choosesStorage && storageConnectionId) {
+      (dto as CreateConnectionDto).storageConnectionId = storageConnectionId;
     }
 
     try {
@@ -370,6 +383,16 @@ export default function ConnectionForm({
                 disabled={isLoading}
               />
             </div>
+
+            {choosesStorage && (
+              <StorageSelect
+                id="conn-storage"
+                storages={storages}
+                value={storageConnectionId}
+                onChange={setStorageConnectionId}
+                disabled={isLoading}
+              />
+            )}
           </div>
 
           {/* Test result */}

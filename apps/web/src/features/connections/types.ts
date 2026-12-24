@@ -8,14 +8,17 @@ export interface Connection {
   port: number;
   database: string;
   username: string;
+  /** Where new backups go; null means the default storage connection. */
+  storageConnectionId: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 /**
- * PROD connections cannot be edited on the API, and deleting one takes a
- * step-up confirmation (see {@link ProdDeleteConfirmation}).
+ * PROD connections cannot be edited on the API, except for the storage of their
+ * backups (which only they have), and deleting one takes a step-up confirmation
+ * (see {@link ProdDeleteConfirmation}).
  */
 export function isProdConnection(connection: Pick<Connection, "environment">): boolean {
   return connection.environment === "prod";
@@ -44,6 +47,8 @@ export interface CreateConnectionDto {
   database: string;
   username: string;
   password: string;
+  /** PROD only; left out, backups go to the default storage. */
+  storageConnectionId?: string;
 }
 
 export interface UpdateConnectionDto {

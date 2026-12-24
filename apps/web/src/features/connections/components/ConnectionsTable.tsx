@@ -3,6 +3,8 @@ import { ConnectionStateBadge } from "@/shared/components/ConnectionStateBadge";
 import { Button } from "@/shared/ui/button";
 import { ClampText, DataTable, RowActionsMenu, type Column, type RowAction } from "@/shared/ui/data-table";
 import { EmptyState } from "@/shared/ui/empty-state";
+import type { StorageConnection } from "@/features/storage/types";
+import { ConnectionStorage } from "./ConnectionStorage";
 import TestConnectionBadge from "./TestConnectionBadge";
 import { EngineName } from "@/shared/components/EngineIcon";
 import { useTranslation } from "react-i18next";
@@ -11,8 +13,10 @@ import { ClipboardList } from "lucide-react";
 
 interface ConnectionsTableProps {
   connections: Connection[];
+  storages: StorageConnection[];
   isLoading: boolean;
   onEdit: (connection: Connection) => void;
+  onChangeStorage: (connection: Connection) => void;
   onDelete: (connection: Connection) => void;
   onTest: (id: string) => void;
   testResults: Record<string, ConnectionTestResult>;
@@ -21,8 +25,10 @@ interface ConnectionsTableProps {
 
 export default function ConnectionsTable({
   connections,
+  storages,
   isLoading,
   onEdit,
+  onChangeStorage,
   onDelete,
   onTest,
   testResults,
@@ -32,13 +38,16 @@ export default function ConnectionsTable({
 
   /**
    * Every action of a row, in the order its menus list them. The API refuses
-   * every change to a PROD connection, so it offers no Edit.
+   * every change to a PROD connection but its storage, so that is what it
+   * offers instead of Edit.
    */
   const actionsOf = (c: Connection): RowAction[] => {
     const isTesting = testLoading[c.id] ?? false;
     return [
       { label: isTesting ? t('action.testing') : t('action.test'), onSelect: () => onTest(c.id), disabled: isTesting },
-      ...(isProdConnection(c) ? [] : [{ label: t('action.edit'), onSelect: () => onEdit(c) }]),
+      isProdConnection(c)
+        ? { label: t('action.storage'), onSelect: () => onChangeStorage(c) }
+        : { label: t('action.edit'), onSelect: () => onEdit(c) },
       { label: t('action.delete'), onSelect: () => onDelete(c), destructive: true },
     ];
   };
@@ -53,8 +62,8 @@ export default function ConnectionsTable({
   // with the state and the actions menu beside them, then the environment,
   // then host:port and the database as labelled lines, and a last line with
   // the test result only once there is one. From 42rem the columns are fixed:
-  // the name takes the rest, with the environment and the test result as its
-  // second line, and the actions sit in a menu, with the test as a button
+  // the name takes the rest, with the environment, the storage of a PROD
+  // connection and the test result as its second line, and the actions sit in a menu, with the test as a button
   // too once the table has the room.
   const columns: Column<Connection>[] = [
     {
@@ -68,6 +77,7 @@ export default function ConnectionsTable({
               <ClampText text={c.name} className="min-w-0 @max-2xl/table:[overflow-wrap:anywhere]" />
               <div className="flex min-w-0 items-center gap-2 font-normal @max-2xl/table:hidden">
                 <span className="shrink-0 text-xs text-muted-foreground">{formatEnvironment(c.environment)}</span>
+                <ConnectionStorage connection={c} storages={storages} />
                 {result ? (
                   <span data-test-result="" className="flex min-w-0">
                     <TestConnectionBadge result={result.testResult} isLoading={result.isTesting} truncate />
@@ -117,6 +127,14 @@ export default function ConnectionsTable({
       ),
       width: "w-32 @4xl/table:w-40 @6xl/table:w-48",
       stack: "field",
+    },
+    {
+      header: t('column.storage'),
+      accessor: (c) => <ConnectionStorage connection={c} storages={storages} />,
+      // Only connections that are backed up have this line in their card.
+      className: "@max-2xl/table:[&:not(:has([data-connection-storage]))]:hidden",
+      stack: "field",
+      stackOnly: true,
     },
     {
       header: t('column.status'),

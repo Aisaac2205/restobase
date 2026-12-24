@@ -114,6 +114,7 @@ integration('restore lease PostgreSQL integration', () => {
         username varchar NOT NULL,
         password varchar NOT NULL,
         "serverFingerprint" varchar,
+        "storageConnectionId" uuid,
         "isActive" boolean NOT NULL DEFAULT true,
         "createdAt" timestamp NOT NULL DEFAULT now(),
         "updatedAt" timestamp NOT NULL DEFAULT now()
