@@ -232,4 +232,25 @@ describe("useConnectionRetention", () => {
     expect(keys).toContain(JSON.stringify(["dumps"]));
     expect(result.current.isRunning).toBe(false);
   });
+
+  it("announces completion and refreshes caches on a second run with the same deterministic job id", async () => {
+    api.startRun.mockResolvedValue({ jobId: "retention-run-orders" });
+    api.getRunStatus.mockResolvedValue({
+      jobId: "retention-run-orders",
+      state: "completed",
+      result: [{ category: "daily", deleted: 2, freedMb: 4, errors: 0 }],
+    } as never);
+    const { result, invalidate } = setup();
+    await waitFor(() => expect(result.current.previewSettled).toBe(true));
+
+    await act(() => result.current.handleRunCleanup());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+
+    vi.mocked(toast.success).mockClear();
+    invalidate.mockClear();
+
+    await act(() => result.current.handleRunCleanup());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(invalidatedKeys(invalidate)).toContain(JSON.stringify(["storage-overview"]));
+  });
 });

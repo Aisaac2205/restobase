@@ -62,8 +62,13 @@ interface RestoreSource {
   storageConnectionId: string | null;
 }
 
+const LEASE_LOST_MESSAGE = 'Se perdió el lease exclusivo de restauración durante la ejecución.';
+
 /** Why the signal of a restore fired; the message of the job is chosen from it. */
-type RestoreAbortReason = { kind: 'cancelled' } | { kind: 'timeout'; timeoutMs: number };
+type RestoreAbortReason =
+  | { kind: 'cancelled' }
+  | { kind: 'timeout'; timeoutMs: number }
+  | { kind: 'lease_lost' };
 
 /** 1800000 -> "30 min", 90000 -> "1.5 min", 10000 -> "10 s". */
 function formatDuration(ms: number): string {
@@ -350,8 +355,9 @@ export class RestoreService implements OnApplicationBootstrap {
           .then((renewed) => {
             if (!renewed) {
               this.logger.warn(
-                `Lease renewal returned false for restore job ${jobId}. Lease may have been lost`,
+                `Lease renewal returned false for restore job ${jobId}. Aborting restore.`,
               );
+              abort({ kind: 'lease_lost' });
             }
           })
           .catch((err: Error) => {
@@ -405,10 +411,19 @@ export class RestoreService implements OnApplicationBootstrap {
         expectedBytes = (await storage.getObjectSize(fileKey, { abortSignal: signal })) ?? null;
       }
 
+      let maxDumpBytes: number | undefined = expectedBytes
+        ? Math.max(expectedBytes + 1024 * 1024, Math.ceil(expectedBytes * 1.05))
+        : undefined;
       if (typeof this.restoreStagingService.checkAvailableDiskSpace === 'function') {
-        await this.restoreStagingService.checkAvailableDiskSpace(
+        const space = await this.restoreStagingService.checkAvailableDiskSpace(
           expectedBytes ?? 50 * 1024 * 1024,
         );
+        if (space?.availableBytes && Number.isFinite(space.availableBytes)) {
+          maxDumpBytes =
+            maxDumpBytes !== undefined
+              ? Math.min(maxDumpBytes, space.availableBytes)
+              : space.availableBytes;
+        }
       }
 
       this.sseService.emit(jobId, {
@@ -420,7 +435,7 @@ export class RestoreService implements OnApplicationBootstrap {
       });
 
       staging = await this.restoreStagingService.create(jobId, dto.targetConnectionId);
-      await this.stageVerifiedDump(jobId, dto, fileKey, storage, staging, signal);
+      await this.stageVerifiedDump(jobId, dto, fileKey, storage, staging, signal, maxDumpBytes);
 
       this.sseService.emit(jobId, {
         type: 'progress',
@@ -502,9 +517,25 @@ export class RestoreService implements OnApplicationBootstrap {
       });
 
       const completedAt = new Date();
-      await this.restoreRepository.updateStatus(jobId, JobStatus.COMPLETED, {
-        completedAt,
-      });
+      if (typeof this.restoreRepository.finishIfLeaseActive === 'function') {
+        const updated = await this.restoreRepository.finishIfLeaseActive(
+          jobId,
+          dto.targetConnectionId,
+          leaseToken,
+          JobStatus.COMPLETED,
+          { completedAt },
+        );
+        if (!updated) {
+          this.logger.warn(
+            `Skipped marking restore job ${jobId} as COMPLETED because its lease is no longer active.`,
+          );
+          return;
+        }
+      } else {
+        await this.restoreRepository.updateStatus(jobId, JobStatus.COMPLETED, {
+          completedAt,
+        });
+      }
 
       this.sseService.emit(jobId, {
         type: 'completed',
@@ -524,10 +555,20 @@ export class RestoreService implements OnApplicationBootstrap {
 
       this.logger.error(`Restore job ${jobId} failed: ${rawMessage}`);
 
-      await this.restoreRepository.updateStatus(jobId, JobStatus.FAILED, {
-        errorMessage,
-        completedAt,
-      }).catch((err: Error) => {
+      const markFailed =
+        typeof this.restoreRepository.finishIfLeaseActive === 'function'
+          ? this.restoreRepository.finishIfLeaseActive(
+              jobId,
+              dto.targetConnectionId,
+              leaseToken,
+              JobStatus.FAILED,
+              { errorMessage, completedAt },
+            )
+          : this.restoreRepository.updateStatus(jobId, JobStatus.FAILED, {
+              errorMessage,
+              completedAt,
+            });
+      await markFailed.catch((err: Error) => {
         this.logger.error(
           `Failed to update restore job ${jobId} status to FAILED: ${err.message}`,
         );
@@ -603,7 +644,9 @@ export class RestoreService implements OnApplicationBootstrap {
       return error.message;
     }
     if (reason && isAbortShaped(error)) {
-      return reason.kind === 'timeout' ? deadlineMessage(reason.timeoutMs) : CANCELLED_MESSAGE;
+      if (reason.kind === 'timeout') return deadlineMessage(reason.timeoutMs);
+      if (reason.kind === 'lease_lost') return LEASE_LOST_MESSAGE;
+      return CANCELLED_MESSAGE;
     }
     return error instanceof Error ? error.message : 'Error desconocido en restore';
   }
@@ -910,6 +953,7 @@ export class RestoreService implements OnApplicationBootstrap {
     storage: StorageProvider,
     staging: RestoreStaging,
     signal: AbortSignal,
+    maxBytes?: number,
   ): Promise<void> {
     const backup = dto.sourceBackupId
       ? await Promise.resolve()
@@ -918,15 +962,19 @@ export class RestoreService implements OnApplicationBootstrap {
       : null;
     const copies = (backup?.storageReplicas ?? []).filter((replica) => replica.success);
     const attempts: (StorageReplica | undefined)[] = copies.length > 0 ? copies : [undefined];
-    const expectedSha256 = await this.expectedDigest(backup?.sha256 ?? null, fileKey, storage, signal);
+    const recordedSha256 = dto.sourceBackupId
+      ? (backup?.sha256 ?? null)
+      : await this.findRecordedDigestByKey(fileKey);
+    const expectedSha256 = await this.expectedDigest(recordedSha256, fileKey, storage, signal);
+    const writeOptions = maxBytes !== undefined ? { signal, maxBytes } : { signal };
 
     let lastError: unknown;
     for (const [attempt, copy] of attempts.entries()) {
       if (attempt > 0) await this.restoreStagingService.resetDump(staging);
       try {
         const download = await storage.download(fileKey, { abortSignal: signal, replica: copy?.index });
-        const stats = await this.restoreStagingService.writeDump(staging, download, { signal });
-        if (!expectedSha256 || this.isDigestEqual(expectedSha256, stats.sha256)) return;
+        const stats = await this.restoreStagingService.writeDump(staging, download, writeOptions);
+        if (this.isDigestEqual(expectedSha256, stats.sha256)) return;
         lastError = new BadRequestException(DIGEST_MISMATCH_MESSAGE);
       } catch (error) {
         if (signal.aborted || !copy) throw error;
@@ -946,13 +994,26 @@ export class RestoreService implements OnApplicationBootstrap {
     throw lastError;
   }
 
-  /** The recorded SHA-256 of the dump: from its backup job, else from its manifest. */
+  private async findRecordedDigestByKey(fileKey: string): Promise<string | null> {
+    if (typeof this.backupService.getBackupByFileKey !== 'function') return null;
+    try {
+      const backup = await this.backupService.getBackupByFileKey(fileKey);
+      return backup?.sha256 ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The recorded SHA-256 of the dump: from its backup job, else from its manifest.
+   * A restore without a verifiable digest is rejected.
+   */
   private async expectedDigest(
     recorded: string | null,
     fileKey: string,
     storage: StorageProvider,
     signal: AbortSignal,
-  ): Promise<string | null> {
+  ): Promise<string> {
     let expectedSha256 = recorded;
 
     if (!expectedSha256) {
@@ -971,6 +1032,11 @@ export class RestoreService implements OnApplicationBootstrap {
       }
     }
 
+    if (!expectedSha256) {
+      throw new BadRequestException(
+        'No se encontró un digest criptográfico (SHA-256) verificable para el dump seleccionado. Se rechaza la restauración por seguridad.',
+      );
+    }
     return expectedSha256;
   }
 
@@ -1024,60 +1090,60 @@ export class RestoreService implements OnApplicationBootstrap {
     const errorMessage = CANCELLED_MESSAGE;
 
     if (job.status === JobStatus.PENDING) {
-      if (this.restoreQueue) {
-        try {
-          const bullJob = await this.restoreQueue.getJob(job.id);
-          if (bullJob) {
-            await bullJob.remove();
+      const cancelledAtomically =
+        typeof this.restoreRepository.cancelPending === 'function'
+          ? await this.restoreRepository.cancelPending(job.id, errorMessage, completedAt)
+          : await (async () => {
+              await this.restoreLeaseRepository.releaseByJobId(job.id).catch((err: Error) => {
+                this.logger.error(`Failed to release lease on cancel for job ${job.id}: ${err.message}`);
+              });
+              await this.restoreRepository.updateStatus(job.id, JobStatus.FAILED, {
+                errorMessage,
+                completedAt,
+              });
+              return true;
+            })();
+
+      if (cancelledAtomically) {
+        if (this.restoreQueue) {
+          try {
+            const bullJob = await this.restoreQueue.getJob(job.id);
+            if (bullJob) {
+              await bullJob.remove();
+            }
+          } catch (queueErr) {
+            this.logger.warn(`Could not remove pending restore job ${job.id} from BullMQ: ${queueErr}`);
           }
-        } catch (queueErr) {
-          this.logger.warn(`Could not remove pending restore job ${job.id} from BullMQ: ${queueErr}`);
         }
+
+        this.sseService.emit(job.id, {
+          type: 'log',
+          payload: {
+            message: errorMessage,
+            timestamp: completedAt,
+          },
+        });
+        this.sseService.emit(job.id, {
+          type: 'failed',
+          payload: { jobId: job.id, error: errorMessage },
+        });
+        this.sseService.complete(job.id);
+
+        return {
+          message: 'Restauración cancelada exitosamente',
+          jobId: job.id,
+          status: JobStatus.FAILED,
+        };
       }
-
-      await this.restoreLeaseRepository.releaseByJobId(job.id).catch((err: Error) => {
-        this.logger.error(`Failed to release lease on cancel for job ${job.id}: ${err.message}`);
-      });
-
-      await this.restoreRepository.updateStatus(job.id, JobStatus.FAILED, {
-        errorMessage,
-        completedAt,
-      });
-
-      this.sseService.emit(job.id, {
-        type: 'log',
-        payload: {
-          message: errorMessage,
-          timestamp: completedAt,
-        },
-      });
-      this.sseService.emit(job.id, {
-        type: 'failed',
-        payload: { jobId: job.id, error: errorMessage },
-      });
-      this.sseService.complete(job.id);
-
-      return {
-        message: 'Restauración cancelada exitosamente',
-        jobId: job.id,
-        status: JobStatus.FAILED,
-      };
     }
 
     const active = this.activeRestores.get(job.id);
     if (active) {
       active.abort({ kind: 'cancelled' });
     } else {
-      await this.restoreLeaseRepository.releaseByJobId(job.id).catch(() => {});
-      await this.restoreRepository.updateStatus(job.id, JobStatus.FAILED, {
-        errorMessage,
-        completedAt,
-      });
-      this.sseService.emit(job.id, {
-        type: 'failed',
-        payload: { jobId: job.id, error: errorMessage },
-      });
-      this.sseService.complete(job.id);
+      throw new ConflictException(
+        'La restauración ya está en ejecución y no puede cancelarse de forma segura desde esta réplica.',
+      );
     }
 
     return {

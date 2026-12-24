@@ -82,7 +82,11 @@ export function DumpsList({
               role="option"
               aria-selected={isSelected}
               aria-label={[
-                `Volcado ${dbLabel} ${dump.timestamp} (${formatSize(dump.size)})`,
+                t("dumps.optionAria", {
+                  db: dbLabel,
+                  timestamp: dump.timestamp,
+                  size: formatSize(dump.size),
+                }),
                 dump.storageName,
               ]
                 .filter(Boolean)

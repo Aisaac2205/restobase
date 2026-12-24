@@ -28,19 +28,6 @@ describe('CreateRestoreDto source validation', () => {
     it('an object key alone', async () => {
       await expect(validate({ storageKey })).resolves.toMatchObject({ storageKey });
     });
-
-    it('both, keeping both values (the service gives the key priority)', async () => {
-      await expect(validate({ sourceBackupId: backupId, storageKey })).resolves.toMatchObject({
-        sourceBackupId: backupId,
-        storageKey,
-      });
-    });
-
-    it('a backup id next to an empty object key', async () => {
-      await expect(validate({ sourceBackupId: backupId, storageKey: '' })).resolves.toMatchObject({
-        sourceBackupId: backupId,
-      });
-    });
   });
 
   describe('rejects with 400', () => {
@@ -51,7 +38,10 @@ describe('CreateRestoreDto source validation', () => {
       ['an empty backup id alone', { sourceBackupId: '' }],
       ['an empty object key alone', { storageKey: '' }],
       ['both fields empty', { sourceBackupId: '', storageKey: '' }],
+      ['both sourceBackupId and storageKey together (SEC-09)', { sourceBackupId: backupId, storageKey }],
+      ['a backup id next to an empty object key (SEC-09)', { sourceBackupId: backupId, storageKey: '' }],
       ['a malformed backup id alone', { sourceBackupId: 'not-a-uuid' }],
+      ['a malformed backup id next to a valid key (SEC-09)', { sourceBackupId: 'not-a-uuid', storageKey }],
       ['a malformed backup id next to an empty key', { sourceBackupId: 'not-a-uuid', storageKey: '' }],
     ];
 

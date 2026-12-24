@@ -13,6 +13,7 @@ import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { AddressInfo } from 'net';
 import { Request } from 'express';
 import { PasswordConfirmation } from '../../auth/password-confirmation';
+import { buildConnectionAad, encrypt } from '../../common/utils/encryption';
 import { AuditLogEntity } from '../../database/entities/audit-log.entity';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { DbTypeEnum } from '../../database/enums/db-type.enum';
@@ -73,10 +74,13 @@ describe('ConnectionsController responses', () => {
     password: NEW_PASSWORD,
   };
 
-  // What TypeORM hands back after loading a row: an entity instance whose
-  // transformer has already decrypted the password.
-  const loadedEntity = (overrides: Partial<ConnectionEntity> = {}): ConnectionEntity =>
-    Object.assign(new ConnectionEntity(), {
+  const TEST_ENCRYPTION_KEY = 'b'.repeat(64);
+  const previousEncryptionKey = process.env.ENCRYPTION_KEY;
+
+  // What TypeORM hands back from the database: an entity instance whose
+  // password column holds the v2 AEAD ciphertext bound to the row's AAD.
+  const loadedEntity = (overrides: Partial<ConnectionEntity> = {}): ConnectionEntity => {
+    const base = {
       id: CONNECTION_ID,
       name: 'Billing',
       slug: 'billing',
@@ -86,12 +90,17 @@ describe('ConnectionsController responses', () => {
       port: 5432,
       database: 'billing',
       username: 'billing_user',
-      password: STORED_PASSWORD,
       isActive: true,
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
       ...overrides,
+    };
+    const plaintext = overrides.password ?? STORED_PASSWORD;
+    return Object.assign(new ConnectionEntity(), {
+      ...base,
+      password: encrypt(plaintext, buildConnectionAad(base)),
     });
+  };
 
   let app: INestApplication;
   let manager: { findOne: jest.Mock; query: jest.Mock; save: jest.Mock };
@@ -104,6 +113,7 @@ describe('ConnectionsController responses', () => {
   };
 
   beforeAll(async () => {
+    process.env.ENCRYPTION_KEY = TEST_ENCRYPTION_KEY;
     // TypeORM's save() resolves the object it was given, completed with the
     // generated columns; the fakes below do the same.
     // The target-uniqueness lookup: no other connection owns the target.
@@ -163,6 +173,11 @@ describe('ConnectionsController responses', () => {
 
   afterAll(async () => {
     await app.close();
+    if (previousEncryptionKey === undefined) {
+      delete process.env.ENCRYPTION_KEY;
+    } else {
+      process.env.ENCRYPTION_KEY = previousEncryptionKey;
+    }
   });
 
   beforeEach(() => {
@@ -621,14 +636,33 @@ describe('ConnectionsController responses', () => {
       expect(lastSaved()).toMatchObject({ name: 'Renamed', dbType: DbTypeEnum.MYSQL });
     });
 
-    it('naming the engine changes it', async () => {
+    it('naming the engine changes it when password is provided', async () => {
+      connectionFindOne.mockResolvedValueOnce(loadedEntity({ dbType: DbTypeEnum.MYSQL }));
       manager.findOne.mockResolvedValueOnce(loadedEntity({ dbType: DbTypeEnum.MYSQL }));
 
-      const response = await call('PATCH', connectionPath, { dbType: DbTypeEnum.POSTGRES });
+      const response = await call('PATCH', connectionPath, {
+        dbType: DbTypeEnum.POSTGRES,
+        password: NEW_PASSWORD,
+      });
 
       expect(response.status).toBe(200);
       expect(response.json.data).toMatchObject({ dbType: DbTypeEnum.POSTGRES });
       expect(lastSaved()).toMatchObject({ dbType: DbTypeEnum.POSTGRES });
+    });
+
+    it('rejects changing engine or host without re-entering password (SEC-05)', async () => {
+      const response = await call('PATCH', connectionPath, { host: 'attacker.internal' });
+
+      expect(response.status).toBe(400);
+    });
+
+    it('rejects host values containing "/" (SEC-17)', async () => {
+      const response = await call('POST', '/connections', {
+        ...newPayload,
+        host: '/var/run/postgresql',
+      });
+
+      expect(response.status).toBe(400);
     });
   });
 });

@@ -1,6 +1,7 @@
 {
   "page.title": "Auditoría",
   "page.subtitle": "Registro de actividades del sistema",
+  "loading": "Cargando auditoría...",
   "column.date": "Fecha",
   "column.user": "Usuario",
   "column.action": "Acción",

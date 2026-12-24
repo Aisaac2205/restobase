@@ -4,7 +4,7 @@ import { lstat, mkdtemp, rm, utimes } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
-import { encrypt } from '../../common/utils/encryption';
+import { buildConnectionAad, encrypt } from '../../common/utils/encryption';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { Environment } from '../../database/enums/environment.enum';
 import { DbTypeEnum } from '../../database/enums/db-type.enum';
@@ -295,7 +295,21 @@ integration('restore lease PostgreSQL integration', () => {
     await firstDataSource.query(
       `INSERT INTO connections (id, name, slug, environment, "dbType", host, port, database, username, password)
        VALUES ($1, 'Target', 'target-one', 'dev', 'postgres', 'localhost', 5432, 'target', 'user', $2)`,
-      [target, encrypt('secret')],
+      [
+        target,
+        encrypt(
+          'secret',
+          buildConnectionAad({
+            id: target,
+            environment: 'dev',
+            dbType: 'postgres',
+            host: 'localhost',
+            port: 5432,
+            database: 'target',
+            username: 'user',
+          }),
+        ),
+      ],
     );
     const results = await Promise.all([
       firstRestoreRepository.tryCreateWithLease({
@@ -333,7 +347,21 @@ integration('restore lease PostgreSQL integration', () => {
     await firstDataSource.query(
       `INSERT INTO connections (id, name, slug, environment, "dbType", host, port, database, username, password)
        VALUES ($1, 'Target', 'target-two', 'dev', 'postgres', 'localhost', 5432, 'target', 'user', $2)`,
-      [targetTwo, encrypt('secret')],
+      [
+        targetTwo,
+        encrypt(
+          'secret',
+          buildConnectionAad({
+            id: targetTwo,
+            environment: 'dev',
+            dbType: 'postgres',
+            host: 'localhost',
+            port: 5432,
+            database: 'target',
+            username: 'user',
+          }),
+        ),
+      ],
     );
     const secondRepository = new ConnectionsRepository(
       secondDataSource.getRepository(ConnectionEntity),
@@ -381,6 +409,34 @@ integration('restore lease PostgreSQL integration', () => {
     expect(targetRow[0]?.environment).toBe(Environment.PROD);
     expect(await firstDataSource.query('SELECT id FROM restore_jobs')).toHaveLength(0);
     expect(await firstDataSource.query('SELECT "restoreJobId" FROM restore_leases')).toHaveLength(0);
+  });
+
+  it('loads the live target with the password it was registered with', async () => {
+    const connections = new ConnectionsRepository(
+      firstDataSource.getRepository(ConnectionEntity),
+      firstDataSource,
+    );
+    await connections.create({
+      id: target,
+      name: 'Target',
+      slug: 'target-one',
+      environment: Environment.DEV,
+      dbType: DbTypeEnum.POSTGRES,
+      host: 'localhost',
+      port: 5432,
+      database: 'target',
+      username: 'user',
+      password: 'secret',
+    });
+    const ownership = await firstOwnershipService.tryAcquire(target);
+    if (!ownership) throw new Error('ownership was not acquired');
+
+    try {
+      const liveTarget = await firstOwnershipService.findActiveTarget(ownership);
+      expect(liveTarget?.password).toBe('secret');
+    } finally {
+      await firstOwnershipService.release(ownership);
+    }
   });
 
   it('rejects a missing or inactive target during the live preflight session', async () => {

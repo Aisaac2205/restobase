@@ -1,6 +1,7 @@
 {
   "page.title": "Audit",
   "page.subtitle": "System activity log",
+  "loading": "Loading audit logs...",
   "column.date": "Date",
   "column.user": "User",
   "column.action": "Action",

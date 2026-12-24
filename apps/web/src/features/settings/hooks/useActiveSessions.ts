@@ -25,6 +25,9 @@ export function useActiveSessions(userId: string | undefined, sessionId: string 
     staleTime: 60_000,
     queryFn: async (): Promise<SessionItem[]> => {
       const result = await authClient.listSessions();
+      if (result.error) {
+        throw new Error(result.error.message ?? t("sessions.loadError"));
+      }
       return Array.isArray(result.data) ? (result.data as SessionItem[]) : [];
     },
   });
@@ -51,6 +54,8 @@ export function useActiveSessions(userId: string | undefined, sessionId: string 
   return {
     sessions: query.data ?? [],
     isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
     revokingToken,
     revokeSession,
   };
