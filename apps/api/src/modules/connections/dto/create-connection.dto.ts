@@ -1,5 +1,6 @@
 import {
   IsString,
+  IsUUID,
   IsNotEmpty,
   MaxLength,
   IsEnum,
@@ -87,4 +88,9 @@ export class CreateConnectionDto {
   @IsString()
   @IsNotEmpty()
   password!: string;
+
+  /** Where the dumps go (PROD only, the only one backed up). Left out: the default storage. */
+  @IsOptional()
+  @IsUUID()
+  storageConnectionId?: string;
 }

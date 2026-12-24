@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { ConnectionEntity } from '../../database/entities/connection.entity';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 
 @Injectable()
@@ -119,14 +120,22 @@ export class StorageRepository {
 
   // Soft delete: the slug stays (historical dumps still carry it) but the row is
   // dropped from listings. `isDefault` is cleared too, so a retired row never
-  // holds the single-default slot nor blocks a new default.
-  softDelete(id: string): Promise<StorageConnectionEntity | 'missing'> {
+  // holds the single-default slot nor blocks a new default. Refused while active
+  // connections send their dumps here; the row lock is what makes the check safe
+  // against a concurrent assignment (ConnectionsRepository.lockActiveStorage).
+  softDelete(id: string): Promise<StorageConnectionEntity | 'missing' | { usedBy: string[] }> {
     return this.repository.manager.transaction(async (manager) => {
       const found = await manager.findOne(StorageConnectionEntity, {
         where: { id, isActive: true },
         lock: { mode: 'pessimistic_write' },
       });
       if (!found) return 'missing';
+      const users = await manager.find(ConnectionEntity, {
+        where: { storageConnectionId: id, isActive: true },
+        select: { id: true, name: true },
+        order: { name: 'ASC' },
+      });
+      if (users.length > 0) return { usedBy: users.map((user) => user.name) };
       return manager.save(Object.assign(found, { isActive: false, isDefault: false }));
     });
   }

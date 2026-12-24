@@ -37,6 +37,7 @@ GET    /connections             Lista todas las conexiones activas
 GET    /connections/:id         Obtiene una conexión específica
 POST   /connections             Crea una conexión (cualquier environment)
 PATCH  /connections/:id         Actualiza una conexión (BLOQUEADO si es PROD)
+PATCH  /connections/:id/storage Elegir a dónde van sus dumps nuevos (solo PROD; null = predeterminado)
 DELETE /connections/:id         Elimina una conexión (PROD: admin con confirmación reforzada, ver abajo)
 POST   /connections/test        Testea una conexión por ID en el body
 POST   /connections/:id/test    Testea una conexión por ID en la URL
@@ -69,6 +70,7 @@ Una conexión con `environment === 'prod'` es **inmutable** desde la API: no se 
 | Leer (`GET`) | ✅ | ✅ |
 | Testear conexión | ✅ | ✅ |
 | Editar (`PATCH`) | ❌ `403 Forbidden` | ✅ (cambiar `environment` a `prod`: ❌ `403 Forbidden`) |
+| Elegir su almacenamiento (`PATCH .../storage`) | ✅ | ❌ `400 BadRequest` (nunca se respalda) |
 | Eliminar (`DELETE`) | 🔐 nombre exacto + contraseña del admin ([security-model §1.1](security-model.md#11-las-conexiones-prod-son-inmutables-desde-la-api)) | ✅ |
 | Hacer backup desde ella | ✅ | ❌ `400 BadRequest` |
 | Restaurar hacia ella | ❌ `403 Forbidden` | ✅ |

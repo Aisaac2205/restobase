@@ -21,11 +21,14 @@ if (existing.environment === Environment.PROD) {
 | Operación | Regla |
 |-----------|-------|
 | Editar una conexión PROD (`PATCH`) | Siempre `403`, incluido cambiar `environment` de `prod` a otro valor |
+| Elegir el almacenamiento de una conexión PROD (`PATCH /connections/:id/storage`) | Solo un admin: es el único cambio que acepta (ver abajo) |
 | Reclasificar como PROD una conexión que no lo es | Siempre `403`: una conexión PROD debe crearse como PROD |
 | Eliminar una conexión PROD (`DELETE`) | Solo un admin, con confirmación reforzada (ver abajo) |
 | Eliminar una conexión que no es PROD | Solo un admin, sin confirmación |
 
 La razón: una conexión PROD es la fuente de verdad. Modificarla desde la app abre la puerta a que un usuario con permisos pueda apuntar el job de backup hacia un host falso y exfiltrar dumps, o reclasificarla como QA y restaurar sobre producción.
+
+**El almacenamiento es la excepción.** `PATCH /connections/:id/storage` elige a dónde van los dumps nuevos de una conexión PROD y no acepta nada más: ni host, ni credenciales, ni entorno. El destino solo puede ser una conexión de almacenamiento activa, que solo un admin puede registrar, así que no permite nada que no permita ya cambiar el almacenamiento predeterminado. El cambio se audita con entorno `prod`, y los dumps existentes se quedan donde están.
 
 **Una conexión por destino físico.** Dos conexiones activas no pueden apuntar a la misma base de datos: la tupla `(dbType, host, port, database)` es única entre las conexiones activas, y el host se compara sin espacios sobrantes y sin distinguir mayúsculas. Crear o editar una conexión hacia un destino ya ocupado responde `409`. La regla la garantiza un índice único parcial (`UQ_connections_physical_target`), de modo que una petición concurrente no puede saltarse la comprobación. La razón: si una base PROD pudiera registrarse también con una etiqueta QA, los controles de PROD (inmutabilidad, confirmación de borrado, rechazo de restore) se evitarían eligiendo la entrada QA. La migración se niega a ejecutarse mientras existan duplicados y los lista; deben resolverse a mano, porque decidir qué etiqueta de entorno se conserva no es algo que la migración pueda resolver. El índice compara solo el texto del host, por lo que dos nombres distintos que resuelvan al mismo servidor (alias DNS, poolers) no los detecta el índice; los cubre la huella del servidor en 1.3.
 

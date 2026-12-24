@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { StorageType } from '../../database/enums/storage-type.enum';
@@ -62,8 +62,8 @@ export function localDownloadPath(
  *
  * - A job resolves the connection it was pinned to, soft-deleted or not, never
  *   whichever is the default now.
- * - A new backup resolves the default; with none it fails loudly instead of
- *   picking a target on its own.
+ * - A new backup resolves the storage its database was assigned, or else the
+ *   default; with none it fails loudly instead of picking a target on its own.
  * - A job with no connection (it predates them and nothing could be seeded)
  *   falls back to the `R2_*` configuration when it exists.
  *
@@ -73,6 +73,7 @@ export function localDownloadPath(
  */
 @Injectable()
 export class StorageResolver {
+  private readonly logger = new Logger(StorageResolver.name);
   private readonly cache = new Map<string, CacheEntry>();
 
   constructor(
@@ -89,6 +90,20 @@ export class StorageResolver {
       );
     }
     return this.providerFor(connection);
+  }
+
+  /**
+   * The storage a new backup is pinned to: the one its database was assigned
+   * while that is active, else the default. A storage in use cannot be deleted,
+   * so the fallback only covers a row edited by hand.
+   */
+  async idForNewBackup(assignedId: string | null | undefined): Promise<string> {
+    if (assignedId) {
+      const assigned = await this.repository.findByIdSafe(assignedId);
+      if (assigned) return assigned.id;
+      this.logger.warn(`Assigned storage "${assignedId}" is not active; using the default one.`);
+    }
+    return (await this.resolveDefault()).storageConnectionId;
   }
 
   async resolveDefault(): Promise<ListedStorage> {

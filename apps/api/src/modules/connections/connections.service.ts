@@ -11,6 +11,7 @@ import { Client } from 'pg';
 import { createConnection as createMysqlConnection } from 'mysql2/promise';
 import { CreateConnectionDto } from './dto/create-connection.dto';
 import { UpdateConnectionDto } from './dto/update-connection.dto';
+import { UpdateConnectionStorageDto } from './dto/update-connection-storage.dto';
 import { TestRawConnectionDto } from './dto/test-raw-connection.dto';
 import { ConnectionsRepository } from './connections.repository';
 import { normalizeHost, ServerFingerprintService } from './server-fingerprint.service';
@@ -104,6 +105,7 @@ export class ConnectionsService {
   }
 
   async create(dto: CreateConnectionDto) {
+    if (dto.storageConnectionId) this.assertBackedUp(dto.environment);
     const dbType = dto.dbType ?? DbTypeEnum.POSTGRES;
     const cleanedHost = dto.host.trim().replace(/\.+$/, '');
     const target: PhysicalTarget = {
@@ -124,9 +126,37 @@ export class ConnectionsService {
     if (serverFingerprint) {
       await this.fingerprints.assertNotControlDatabase(target, serverFingerprint);
     }
-    return this.mapTargetConflict(() =>
+    const created = await this.mapTargetConflict(() =>
       this.repository.create({ ...dto, host: cleanedHost, slug, serverFingerprint }),
     );
+    if (created === 'storage-missing') throw this.storageMissing();
+    return created;
+  }
+
+  /**
+   * Chooses where new dumps of a connection go. It is the one change a PROD
+   * connection accepts (security-model 1.1): only a storage connection an admin
+   * already registered can be chosen, and what the connection points at does
+   * not change. Existing dumps stay where they are.
+   */
+  async updateStorage(id: string, { storageConnectionId }: UpdateConnectionStorageDto) {
+    this.assertBackedUp((await this.findByIdSafe(id)).environment);
+    const result = await this.repository.setStorage(id, storageConnectionId);
+    if (result === 'storage-missing') throw this.storageMissing();
+    // Also a 404 when the connection was deleted meanwhile.
+    return this.findByIdSafe(id);
+  }
+
+  private assertBackedUp(environment: Environment): void {
+    if (environment !== Environment.PROD) {
+      throw new BadRequestException(
+        'Solo las conexiones de producción se respaldan, así que solo ellas pueden elegir un almacenamiento.',
+      );
+    }
+  }
+
+  private storageMissing(): BadRequestException {
+    return new BadRequestException('La conexión de almacenamiento elegida no existe o fue eliminada.');
   }
 
   /**
@@ -175,7 +205,8 @@ export class ConnectionsService {
 
   /**
    * Security model invariant 1.1 (docs/en/security-model.md): a PROD
-   * connection is never updated through the API, and no connection can be
+   * connection is never edited through the API (its storage aside, see
+   * updateStorage), and no connection can be
    * reclassified as PROD by an update (it must be created as PROD). Without
    * it, an admin could flip PROD to QA and restore over production. Deleting
    * a PROD connection needs a confirmation instead (ConnectionDeletionService).

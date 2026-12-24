@@ -19,6 +19,7 @@ import { ConnectionsService } from './connections.service';
 import { CreateConnectionDto } from './dto/create-connection.dto';
 import { DeleteConnectionDto } from './dto/delete-connection.dto';
 import { UpdateConnectionDto } from './dto/update-connection.dto';
+import { UpdateConnectionStorageDto } from './dto/update-connection-storage.dto';
 import { TestConnectionDto } from './dto/test-connection.dto';
 import { TestRawConnectionDto } from './dto/test-raw-connection.dto';
 
@@ -63,6 +64,17 @@ export class ConnectionsController {
     const result = await this.service.update(id, dto);
     setAuditContext(req, { environment: result.environment });
     return result;
+  }
+
+  @Patch(':id/storage')
+  async updateStorage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateConnectionStorageDto,
+    @Req() req: Request,
+  ) {
+    const existing = await this.service.findByIdSafe(id);
+    setAuditContext(req, { environment: existing.environment, resourceId: id });
+    return this.service.updateStorage(id, dto);
   }
 
   @Delete(':id')

@@ -78,7 +78,7 @@ describe('BackupService', () => {
   };
   let mockStorageResolver: {
     resolve: jest.Mock;
-    resolveDefault: jest.Mock;
+    idForNewBackup: jest.Mock;
     resolveActive: jest.Mock;
     labelsFor: jest.Mock;
   };
@@ -149,9 +149,7 @@ describe('BackupService', () => {
     // Every job resolves to the same mock storage, so storage assertions stay on mockR2Service.
     mockStorageResolver = {
       resolve: jest.fn().mockResolvedValue(mockR2Service),
-      resolveDefault: jest
-        .fn()
-        .mockResolvedValue({ storageConnectionId: 'st-default', provider: mockR2Service }),
+      idForNewBackup: jest.fn().mockResolvedValue('st-default'),
       resolveActive: jest.fn().mockResolvedValue([]),
       labelsFor: jest.fn().mockResolvedValue(new Map()),
     };
@@ -360,21 +358,27 @@ describe('BackupService', () => {
       mockStorageResolver.resolve.mockResolvedValue(pinned);
     });
 
-    it('pins a new job to the default storage connection', async () => {
+    it('pins a new job to the storage chosen for its connection', async () => {
       mockBackupRepository.insertPendingOrFindExisting.mockResolvedValue({
         created: true,
         job: { id: 'job-123', status: JobStatus.PENDING, fileKey: 'prod-db/manual/a.dump' },
       });
 
+      mockConnectionsService.findById.mockResolvedValue({
+        ...(await mockConnectionsService.findById('conn-1')),
+        storageConnectionId: 'st-nas',
+      });
+      mockStorageResolver.idForNewBackup.mockImplementation(async (id: string) => id);
+
       await service.createBackup({ connectionId: 'conn-1' }, mockUser, BackupCategory.MANUAL);
 
       expect(mockBackupRepository.insertPendingOrFindExisting).toHaveBeenCalledWith(
-        expect.objectContaining({ storageConnectionId: 'st-default' }),
+        expect.objectContaining({ storageConnectionId: 'st-nas' }),
       );
     });
 
     it('refuses a backup with the reason when there is no default storage', async () => {
-      mockStorageResolver.resolveDefault.mockRejectedValue(
+      mockStorageResolver.idForNewBackup.mockRejectedValue(
         new StorageResolutionError('No hay almacenamiento predeterminado configurado.'),
       );
 

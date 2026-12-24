@@ -6,7 +6,7 @@
 
 ### ¿Qué hace el scheduler?
 
-El módulo de cronjobs permite definir backups automáticos de bases de datos de producción en una expresión cron estándar (`0 2 * * *`, `*/30 * * * *`, etc.). Cada disparo invoca `BackupService.createBackup()` con un usuario de sistema y guarda el dump en la conexión de almacenamiento predeterminada.
+El módulo de cronjobs permite definir backups automáticos de bases de datos de producción en una expresión cron estándar (`0 2 * * *`, `*/30 * * * *`, etc.). Cada disparo invoca `BackupService.createBackup()` con un usuario de sistema y guarda el dump en la conexión de almacenamiento asignada a la base, o en la predeterminada si no tiene una.
 
 ### Flujo de vida de un cronjob
 
