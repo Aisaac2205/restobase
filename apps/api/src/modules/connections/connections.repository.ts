@@ -13,7 +13,11 @@ function normalizeHostForLookup(host: string): string {
   return host.trim().replace(/\.+$/, '').toLowerCase();
 }
 
-function decryptConnectionPassword(entity: ConnectionEntity | null): ConnectionEntity | null {
+/**
+ * The entity column holds the ciphertext: a `ConnectionEntity` loaded outside
+ * this repository must go through here before its password can be used.
+ */
+export function decryptConnectionPassword(entity: ConnectionEntity | null): ConnectionEntity | null {
   if (!entity || entity.password === undefined) return entity;
   entity.password = decrypt(entity.password, buildConnectionAad(entity));
   return entity;

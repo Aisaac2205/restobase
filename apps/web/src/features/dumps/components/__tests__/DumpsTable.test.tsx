@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DumpsTable } from "../DumpsTable";
@@ -114,7 +115,8 @@ describe("DumpsTable on narrow screens", () => {
     expect(within(row).queryByText(/copias/)).not.toBeInTheDocument();
   });
 
-  it("warns, naming the paths, when a backup missed some of its copies", () => {
+  it("warns when a backup missed some of its copies, and lists every path with why it failed", async () => {
+    const user = userEvent.setup();
     renderTable([
       {
         ...base,
@@ -125,13 +127,19 @@ describe("DumpsTable on narrow screens", () => {
         storageReplicas: [
           { index: 0, path: "/mnt/a", success: true },
           { index: 1, path: "/mnt/b", success: false, error: "ENOSPC" },
-          { index: 2, path: "/mnt/c", success: true },
+          { index: 2, path: "/mnt/c", success: false, error: "EWEIRD" },
         ],
       },
     ]);
 
-    const warning = within(rowOf("orders-production-primary")).getByText("2 de 3 copias");
-    expect(warning.closest("[title]")).toHaveAttribute("title", "No se guardó en: /mnt/b");
+    await user.click(within(rowOf("orders-production-primary")).getByRole("button", { name: "1 de 3 copias" }));
+
+    const copies = within(screen.getByRole("dialog", { name: "Copias de este respaldo" })).getAllByRole("listitem");
+    expect(copies.map((copy) => copy.textContent)).toEqual([
+      "Ruta 1 · Guardada/mnt/a",
+      "Ruta 2 · No se guardó/mnt/bNo hay espacio en el disco.",
+      "Ruta 3 · No se guardó/mnt/cError no reconocido: EWEIRD",
+    ]);
   });
 
   it("labels a backup from before storage connections as the R2 environment bucket", () => {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, QueryRunner } from 'typeorm';
 import { ConnectionEntity } from '../../database/entities/connection.entity';
+import { decryptConnectionPassword } from '../connections/connections.repository';
 
 export interface RestoreExecutionOwnership {
   queryRunner: QueryRunner;
@@ -67,11 +68,13 @@ export class RestoreExecutionOwnershipService {
     return rows.length > 0;
   }
 
-  findActiveTarget(
+  /** The live target, read in the session that holds its lock, with the credentials to reach it. */
+  async findActiveTarget(
     ownership: RestoreExecutionOwnership,
   ): Promise<ConnectionEntity | null> {
-    return ownership.queryRunner.manager.getRepository(ConnectionEntity).findOne({
+    const target = await ownership.queryRunner.manager.getRepository(ConnectionEntity).findOne({
       where: { id: ownership.targetConnectionId, isActive: true },
     });
+    return decryptConnectionPassword(target);
   }
 }
