@@ -48,12 +48,13 @@ function isAuthRoute(request: Request): boolean {
 }
 
 function resolveClientIp(request: Request): string | null {
+  const trustedIp = request.ip || request.socket?.remoteAddress;
+  if (trustedIp) {
+    return trustedIp;
+  }
   const headerRealIp = request.headers?.['x-real-ip'];
   const rawRealIp = Array.isArray(headerRealIp) ? headerRealIp[0] : headerRealIp;
-  if (rawRealIp?.trim()) {
-    return rawRealIp.trim();
-  }
-  return request.ip || request.socket?.remoteAddress || null;
+  return rawRealIp?.trim() || null;
 }
 
 function resolveUserAgent(request: Request): string | null {

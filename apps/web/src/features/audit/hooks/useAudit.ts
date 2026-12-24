@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { AuditLog, AuditFilters } from "../types";
 import apiClient from "../../../shared/lib/api-client";
 
@@ -18,6 +18,7 @@ interface UseAuditReturn {
   page: number;
   pageSize: number;
   isLoading: boolean;
+  isPlaceholderData: boolean;
   error: Error | null;
   filters: AuditFilters;
   setPage: (page: number) => void;
@@ -63,6 +64,7 @@ export function useAudit(): UseAuditReturn {
     queryKey: ["audit", "logs", page, pageSize, filters],
     queryFn: () => fetchAuditLogs(page, pageSize, filters),
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 
   const applyFilters = useCallback((newFilters: AuditFilters) => {
@@ -92,6 +94,7 @@ export function useAudit(): UseAuditReturn {
     page,
     pageSize,
     isLoading: query.isLoading,
+    isPlaceholderData: query.isPlaceholderData,
     error: query.error,
     filters,
     setPage,

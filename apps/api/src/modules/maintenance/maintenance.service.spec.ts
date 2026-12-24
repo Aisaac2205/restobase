@@ -31,12 +31,12 @@ describe('MaintenanceService', () => {
   };
 
   const mockBackupRepository = {
+    findAll: jest.fn(),
     findByFileKeys: jest.fn(),
     deleteByFileKeys: jest.fn(),
     findById: jest.fn(),
     countFailedOlderThan: jest.fn(),
     deleteFailedOlderThan: jest.fn(),
-    findAll: jest.fn(),
     deleteByIds: jest.fn(),
   };
 
@@ -1108,6 +1108,67 @@ describe('MaintenanceService', () => {
       expect(nextRetentionSweepAt(new Date('2026-12-02T03:00:00Z')).toISOString()).toBe(
         '2026-12-03T03:00:00.000Z',
       );
+    });
+  });
+
+  describe('reconcilePreview read order (SEC-18)', () => {
+    it('snapshots DB jobs before listing storages and ignores items finished after snapshotAt', async () => {
+      const order: string[] = [];
+      const future = new Date(Date.now() + 60_000);
+      mockBackupRepository.findAll.mockImplementation(async () => {
+        order.push('db');
+        return {
+          data: [
+            {
+              id: 'job-new',
+              status: JobStatus.COMPLETED,
+              fileKey: 'prod/manual/new.dump',
+              storageConnectionId: 'st-r2',
+              completedAt: future,
+            },
+          ],
+          total: 1,
+        };
+      });
+      const list = jest.fn().mockImplementation(async () => {
+        order.push('storage');
+        return [
+          { key: 'prod/manual/just-uploaded.dump', size: 1024, lastModified: future, etag: 'e1' },
+          { key: 'prod/manual/just-uploaded.manifest.json', size: 10, lastModified: future, etag: 'e2' },
+          { key: 'prod/manual/early.manifest.json', size: 10, lastModified: future, etag: 'e3' },
+        ];
+      });
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        { storageConnectionId: 'st-r2', name: 'R2', color: '#84cc16', provider: { list } },
+      ]);
+
+      const preview = await service.reconcilePreview();
+
+      expect(order).toEqual(['db', 'storage']);
+      expect(preview.staleDbRows).toEqual([]);
+      expect(preview.orphanDumps).toEqual([]);
+      expect(preview.orphanManifests).toEqual([]);
+    });
+
+    it('still reports orphans that were settled before the snapshot', async () => {
+      const past = new Date(Date.now() - 60_000);
+      mockBackupRepository.findAll.mockResolvedValue({ data: [], total: 0 });
+      const list = jest.fn().mockResolvedValue([
+        { key: 'prod/manual/old.dump', size: 1024, lastModified: past, etag: 'e1' },
+        { key: 'prod/manual/lonely.manifest.json', size: 10, lastModified: past, etag: 'e2' },
+      ]);
+      mockStorageResolver.resolveActive.mockResolvedValue([
+        { storageConnectionId: 'st-r2', name: 'R2', color: '#84cc16', provider: { list } },
+      ]);
+
+      const preview = await service.reconcilePreview();
+
+      expect(preview.orphanDumps).toEqual([
+        expect.objectContaining({ key: 'prod/manual/old.dump', hasManifest: false }),
+      ]);
+      expect(preview.orphanManifests).toEqual([
+        expect.objectContaining({ key: 'prod/manual/lonely.manifest.json' }),
+      ]);
     });
   });
 });

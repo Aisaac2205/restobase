@@ -15,6 +15,7 @@ interface UseDumpsReturn {
   page: number;
   pageSize: number;
   isLoading: boolean;
+  isPlaceholderData: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
 }
@@ -59,6 +60,7 @@ export function useDumps({
     page: query.data?.page ?? page,
     pageSize: query.data?.pageSize ?? pageSize,
     isLoading: query.isLoading,
+    isPlaceholderData: query.isPlaceholderData,
     error: query.error,
     refetch,
   };

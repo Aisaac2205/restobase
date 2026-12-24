@@ -1,7 +1,6 @@
 {
   "header.title": "Dashboard",
   "header.subtitle": "Backup and restore monitoring",
-  "header.updated": "Updated",
   "header.loading": "Loading dashboard",
   "header.liveUpdate": "Dashboard updated (cycle {{cycle}})",
   "kpi.successRate": "Success rate",

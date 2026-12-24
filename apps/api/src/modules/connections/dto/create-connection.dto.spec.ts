@@ -47,4 +47,15 @@ describe('CreateConnectionDto', () => {
   it('rejects an unknown engine with 400', async () => {
     await expect(validate({ ...payload, dbType: 'oracle' })).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it.each([
+    ['leading dash in host', { host: '--host=prod' }],
+    ['leading dash in username', { username: '-u' }],
+    ['leading dash in database', { database: '--local-infile=1' }],
+    ['NUL byte in database', { database: 'billing\0extra' }],
+    ['libpq conninfo equals in database', { database: 'hostaddr=10.0.0.1 dbname=prod' }],
+    ['postgresql:// URI in database', { database: 'postgresql://prod/billing' }],
+  ])('rejects unsafe CLI characters (%s) with 400', async (_label, override) => {
+    await expect(validate({ ...payload, ...override })).rejects.toBeInstanceOf(BadRequestException);
+  });
 });

@@ -73,7 +73,7 @@ describe("useAuth", () => {
   });
 
   describe("logout", () => {
-    it("signs out, forgets every cached permission and goes to the login screen", async () => {
+    it("signs out, clears the entire query cache and goes to the login screen", async () => {
       signedOut();
       const { client, result } = renderAuth();
 
@@ -82,8 +82,7 @@ describe("useAuth", () => {
       expect(authClient.signOut).toHaveBeenCalled();
       expect(client.getQueryData([...PERMISSIONS_QUERY_KEY, "u1", "s1"])).toBeUndefined();
       expect(client.getQueryData([...PERMISSIONS_QUERY_KEY, "u2", "s2"])).toBeUndefined();
-      // Unrelated cache entries are left alone.
-      expect(client.getQueryData(["connections"])).toEqual([{ id: "c1" }]);
+      expect(client.getQueryData(["connections"])).toBeUndefined();
       expect(screen.getByTestId("where")).toHaveTextContent("/login");
       expect(isSessionRejected()).toBe(false);
     });

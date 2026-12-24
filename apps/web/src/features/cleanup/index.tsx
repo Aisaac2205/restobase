@@ -43,7 +43,7 @@ export default function CleanupPage() {
 
       <GlobalLoadingOverlay
         open={isLoading}
-        label={t("loading", { defaultValue: "Cargando limpieza..." })}
+        label={t("loading")}
       />
     </>
   );

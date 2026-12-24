@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { dashboardApi } from "../api/dashboard-api";
 import type { AnalyticsWindow } from "../types";
 
@@ -7,6 +7,7 @@ export function useDailyAnalytics(window: AnalyticsWindow, connectionId?: string
   return useQuery({
     queryKey: ["dashboard", "analytics", "daily", window, connectionId ?? null],
     queryFn: () => dashboardApi.getDailyAnalytics(window, connectionId),
+    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
 }

@@ -160,9 +160,11 @@ describe("useDumps", () => {
 
     await waitFor(() => expect(mockGetHistory).toHaveBeenCalledTimes(2));
     expect(result.current.isLoading).toBe(false);
+    expect(result.current.isPlaceholderData).toBe(true);
     expect(result.current.data).toEqual([job]);
 
     resolveSecond({ data: [{ ...job, id: "j-2" }], total: 50, page: 2, pageSize: 25 });
     await waitFor(() => expect(result.current.data[0].id).toBe("j-2"));
+    expect(result.current.isPlaceholderData).toBe(false);
   });
 });
