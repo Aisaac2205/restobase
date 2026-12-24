@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import { Test, TestingModule } from '@nestjs/testing';
-import { HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { TerminusModule, TypeOrmHealthIndicator } from '@nestjs/terminus';
 import { HealthController } from './health.controller';
 import {
   StorageResolutionError,
@@ -9,9 +10,6 @@ import {
 
 describe('HealthController', () => {
   let controller: HealthController;
-  let mockHealth: {
-    check: jest.Mock;
-  };
   let mockDb: {
     pingCheck: jest.Mock;
   };
@@ -23,18 +21,6 @@ describe('HealthController', () => {
   };
 
   beforeEach(async () => {
-    mockHealth = {
-      check: jest.fn().mockImplementation(async (indicators: Array<() => Promise<unknown>>) => {
-        const results = await Promise.all(indicators.map((fn) => fn()));
-        const info = Object.assign({}, ...results);
-        return {
-          status: 'ok',
-          info,
-          error: {},
-          details: info,
-        };
-      }),
-    };
     mockDb = {
       pingCheck: jest.fn().mockResolvedValue({ database: { status: 'up' } }),
     };
@@ -50,14 +36,16 @@ describe('HealthController', () => {
       }),
     };
 
+    // The real Terminus: it decides between 200 and 503, which is what the
+    // container healthcheck looks at.
     const module: TestingModule = await Test.createTestingModule({
+      imports: [TerminusModule.forRoot({ logger: false })],
       controllers: [HealthController],
-      providers: [
-        { provide: HealthCheckService, useValue: mockHealth },
-        { provide: TypeOrmHealthIndicator, useValue: mockDb },
-        { provide: StorageResolver, useValue: mockResolver },
-      ],
-    }).compile();
+      providers: [{ provide: StorageResolver, useValue: mockResolver }],
+    })
+      .overrideProvider(TypeOrmHealthIndicator)
+      .useValue(mockDb)
+      .compile();
 
     controller = module.get<HealthController>(HealthController);
   });
@@ -105,5 +93,11 @@ describe('HealthController', () => {
         error: 'No hay almacenamiento predeterminado configurado.',
       },
     });
+  });
+
+  it('answers 503 when the database is down', async () => {
+    mockDb.pingCheck.mockResolvedValueOnce({ database: { status: 'down' } });
+
+    await expect(controller.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
