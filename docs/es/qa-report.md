@@ -53,7 +53,7 @@ Playwright divide la suite funcional en cuatro proyectos:
 
 ## Cómo ejecutar las pruebas End-to-End
 
-Requisitos: Node.js (`>=22.23.5 <23`, fijado en `.nvmrc`), `pnpm` 10+, Docker con Compose y los puertos locales `5173`, `3000`, `5435`, `3307` y `3900` disponibles.
+Requisitos: Node.js (`>=22.24.0 <23`, fijado en `.nvmrc`), `pnpm` 10+, Docker con Compose y los puertos locales `5173`, `3000`, `5435`, `3307` y `3900` disponibles.
 
 Ejecutar desde la raíz del repositorio:
 
