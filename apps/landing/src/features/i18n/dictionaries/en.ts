@@ -4,7 +4,7 @@ export const en: Dictionary = {
   hero: {
     title: 'Scheduled backups for PostgreSQL and MySQL',
     subtitle:
-      'Restobase is a free, self-hosted tool for backing up PostgreSQL and MySQL, with scheduled backups in your own Cloudflare R2 bucket. It brings that real data into your development and QA databases without risking production.',
+      'Restobase is a free, self-hosted tool for backing up PostgreSQL and MySQL, with scheduled backups to Cloudflare R2, Amazon S3, or your own disk or NAS. It brings that real data into your development and QA databases without risking production.',
     installCta: 'Install with Docker',
     docsCta: 'Read the docs',
     sampleDataBadge: 'Sample data',
@@ -25,9 +25,9 @@ export const en: Dictionary = {
     step2Desc:
       'Choose the timing that fits your traffic, daily at off-peak hours, weekly, or with a custom cron expression. Distributed locking guarantees only one worker runs the backup at a time.',
     step3Badge: 'Step 3',
-    step3Title: 'Direct storage to Cloudflare R2',
+    step3Title: 'Storage on R2, S3, or your own disk',
     step3Desc:
-      'Dumps stream directly to your Cloudflare R2 or S3-compatible bucket via multipart upload. Nothing is written to Restobase’s local disk, and aging files purge automatically according to your retention policy.',
+      'With Cloudflare R2, Amazon S3, or another compatible service, each dump streams straight to your bucket without being written to the server’s disk first. With local storage, it is saved to one to three paths on your disk or NAS. Old backups are purged automatically according to your retention policy.',
     step4Badge: 'Step 4',
     step4Title: 'Restore to Dev or QA with Dry Run',
     step4Desc:
@@ -43,9 +43,9 @@ export const en: Dictionary = {
     feature3Title: 'Watch every restore happen live',
     feature3Desc:
       "See exactly what's happening while a restore runs, right in your browser via real-time SSE events. No refreshing the page or wondering if it's still working.",
-    feature4Title: 'Your backups live safely in the cloud',
+    feature4Title: 'Your backups are stored where you choose',
     feature4Desc:
-      'Every backup streams straight to Cloudflare R2 or S3-compatible storage. Nothing sits on a local disk where it could get lost, and old backups clean themselves up according to your retention rules.',
+      'Send every backup to Cloudflare R2, Amazon S3 or a compatible service, or your own disk or NAS, with up to three paths at once. Old backups clean themselves up according to your retention rules.',
     feature5Title: 'A record nobody can quietly change',
     feature5Desc:
       "Every backup, download, setting change, and restore gets logged automatically. That record cannot be edited or deleted afterward, not even by an administrator.",

@@ -5,10 +5,13 @@ import {
   useConnections,
   useCreateConnection,
   useUpdateConnection,
+  useUpdateConnectionStorage,
   useDeleteConnection,
   useTestConnection,
   useTestRawConnection,
 } from "./hooks/useConnections";
+import { useStorageConnections } from "@/features/storage/hooks/useStorage";
+import { ChangeStorageDialog } from "./components/ChangeStorageDialog";
 import ConnectionsTable from "./components/ConnectionsTable";
 import ConnectionForm from "./components/ConnectionForm";
 import { ConfirmProdDeleteDialog } from "./components/ConfirmProdDeleteDialog";
@@ -44,8 +47,11 @@ export default function Connections() {
     error: queryError,
   } = useConnections();
 
+  const { data: storages = [] } = useStorageConnections();
+
   const createMutation = useCreateConnection();
   const updateMutation = useUpdateConnection();
+  const storageMutation = useUpdateConnectionStorage();
   const deleteMutation = useDeleteConnection();
   const testMutation = useTestConnection();
   const testRawMutation = useTestRawConnection();
@@ -60,6 +66,8 @@ export default function Connections() {
   const [prodDeleteTarget, setProdDeleteTarget] = useState<Connection | null>(null);
   const [prodDeleteError, setProdDeleteError] = useState<string | null>(null);
   const [prodDeleting, setProdDeleting] = useState(false);
+
+  const [storageTarget, setStorageTarget] = useState<Connection | null>(null);
 
   const { filters, setFilters, filtered } = useConnectionFilters(connections);
 
@@ -102,6 +110,22 @@ export default function Connections() {
     setEditingConnection(connection);
     setShowForm(true);
   }, []);
+
+  const handleStorageClose = () => {
+    setStorageTarget(null);
+    storageMutation.reset();
+  };
+
+  const handleStorageSave = async (storageConnectionId: string | null) => {
+    if (!storageTarget) return;
+    try {
+      await storageMutation.mutateAsync({ id: storageTarget.id, storageConnectionId });
+      toast.success(t('toast.storageUpdated'));
+      setStorageTarget(null);
+    } catch {
+      // The dialog stays open and shows the mutation's error.
+    }
+  };
 
   const handleDeleted = useCallback(
     (id: string) => {
@@ -295,6 +319,7 @@ export default function Connections() {
             onSubmit={handleSubmit}
             onCancel={handleCancel}
             isLoading={formLoading}
+            storages={storages}
             testRaw={testRaw}
           />
         )}
@@ -305,8 +330,10 @@ export default function Connections() {
 
         <ConnectionsTable
           connections={filtered}
+          storages={storages}
           isLoading={isQueryLoading}
           onEdit={handleEdit}
+          onChangeStorage={setStorageTarget}
           onDelete={handleDelete}
           onTest={(id) => void handleTest(id)}
           testResults={testResults}
@@ -325,6 +352,19 @@ export default function Connections() {
         cancelLabel={t('confirm.cancel')}
         destructive
         onConfirm={() => void handleConfirmDelete()}
+      />
+
+      <ChangeStorageDialog
+        connection={storageTarget}
+        storages={storages}
+        isLoading={storageMutation.isPending}
+        error={
+          storageMutation.error
+            ? apiErrorMessage(storageMutation.error, t('error.unexpected', { ns: 'common' }))
+            : null
+        }
+        onClose={handleStorageClose}
+        onSave={(id) => void handleStorageSave(id)}
       />
 
       <ConfirmProdDeleteDialog

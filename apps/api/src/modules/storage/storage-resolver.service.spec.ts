@@ -1,4 +1,3 @@
-import { ConfigService } from '@nestjs/config';
 import { StorageConnectionEntity } from '../../database/entities/storage-connection.entity';
 import { StorageType } from '../../database/enums/storage-type.enum';
 import { S3StorageProvider } from './s3-storage.provider';
@@ -29,26 +28,17 @@ function connection(overrides: Partial<StorageConnectionEntity> = {}): StorageCo
   } as StorageConnectionEntity;
 }
 
-const R2_ENV: Record<string, unknown> = {
-  'r2.endpoint': 'https://acct.r2.cloudflarestorage.com',
-  'r2.bucket': 'legacy',
-  'r2.accessKey': 'AKIA',
-  'r2.secretKey': 'shhh',
-};
-
 describe('StorageResolver', () => {
   let repository: {
     findForResolution: jest.Mock;
     findDefaultForResolution: jest.Mock;
     findActiveForResolution: jest.Mock;
     findLabelsByIds: jest.Mock;
+    findByIdSafe: jest.Mock;
   };
 
-  function build(env: Record<string, unknown> = {}) {
-    const config = {
-      get: jest.fn((key: string, fallback?: unknown) => env[key] ?? fallback),
-    } as unknown as ConfigService;
-    return new StorageResolver(repository as unknown as StorageRepository, config);
+  function build() {
+    return new StorageResolver(repository as unknown as StorageRepository);
   }
 
   beforeEach(() => {
@@ -57,6 +47,7 @@ describe('StorageResolver', () => {
       findDefaultForResolution: jest.fn(),
       findActiveForResolution: jest.fn(),
       findLabelsByIds: jest.fn(),
+      findByIdSafe: jest.fn(),
     };
   });
 
@@ -158,6 +149,30 @@ describe('StorageResolver', () => {
     expect(resolved.provider).toBeInstanceOf(S3StorageProvider);
   });
 
+  describe('the storage of a new backup', () => {
+    beforeEach(() => {
+      repository.findDefaultForResolution.mockResolvedValue(connection({ id: 'st-default' }));
+    });
+
+    it('is the one assigned to the database, even with no default configured', async () => {
+      repository.findByIdSafe.mockResolvedValue(connection({ id: 'st-nas' }));
+      repository.findDefaultForResolution.mockResolvedValue(null);
+
+      await expect(build().idForNewBackup('st-nas')).resolves.toBe('st-nas');
+    });
+
+    it('is the default when the database has none assigned', async () => {
+      await expect(build().idForNewBackup(null)).resolves.toBe('st-default');
+      expect(repository.findByIdSafe).not.toHaveBeenCalled();
+    });
+
+    it('is the default when the assigned one is no longer active', async () => {
+      repository.findByIdSafe.mockResolvedValue(null);
+
+      await expect(build().idForNewBackup('st-gone')).resolves.toBe('st-default');
+    });
+  });
+
   it('fails loudly instead of picking a target when there is no default', async () => {
     repository.findDefaultForResolution.mockResolvedValue(null);
     await expect(build().resolveDefault()).rejects.toThrow(
@@ -165,13 +180,8 @@ describe('StorageResolver', () => {
     );
   });
 
-  it('reads a job without a connection through the R2_* configuration', async () => {
-    const provider = await build(R2_ENV).resolve(null);
-    expect(provider.isAvailable()).toBe(true);
-    expect(repository.findForResolution).not.toHaveBeenCalled();
-  });
-
-  it('fails clearly for a job without a connection when R2_* is not configured', async () => {
+  it('fails clearly for a job without a connection', async () => {
     await expect(build().resolve(null)).rejects.toBeInstanceOf(StorageResolutionError);
+    expect(repository.findForResolution).not.toHaveBeenCalled();
   });
 });

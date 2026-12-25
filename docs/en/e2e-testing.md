@@ -23,7 +23,7 @@ From the repository root:
 | 5 | `pnpm test:e2e` | Runs the suite. |
 | 6 | `pnpm docker:e2e:down` | Stops the stack and deletes its data. |
 
-A healthy run ends with `276 passed` and `1 skipped` (the numbers grow as suites are added). Specs for known product defects are written to fail and count as passed, and the one skipped test only runs against an old PostgreSQL; see [Known defects](#known-defects) and [Backup and restore tests](#backup-and-restore-tests).
+A healthy run ends with `383 passed` and nothing failed or skipped (the number grows as suites are added). Specs for known product defects are written to fail and count as passed; see [Known defects](#known-defects). CI does not run this suite: run it before merging a change to the API contract, the web copy or the backup pipeline.
 
 > The first `pnpm docker:e2e` builds the images and takes about 3 minutes. Later starts are much faster.
 
@@ -43,7 +43,7 @@ A healthy run ends with `276 passed` and `1 skipped` (the numbers grow as suites
 
 - White-box coverage of the code: that is Jest and Vitest, documented in [testing-coverage.md](testing-coverage.md).
 - Load or stress tests with many concurrent users.
-- Network latency to real remote storage (R2/S3): the stack uses MinIO, a local S3-compatible store, so timings exclude that hop.
+- Network latency to real remote storage (R2/S3): the stack uses Garage, a local S3-compatible store, so timings exclude that hop.
 - Visual snapshots, accessibility audits and browsers other than Chromium.
 - CI integration: the suite runs on a developer machine for now.
 
@@ -71,7 +71,7 @@ There is currently no known defect kept as a test: D1 and D8 were fixed and thei
 | 3000 | API, published directly |
 | 5435 | Source PostgreSQL |
 | 3307 | Source MySQL |
-| 9000 / 9001 | MinIO (S3 API / console) |
+| 3900 | Garage (S3 API) |
 
 ---
 
@@ -99,7 +99,7 @@ e2e/
 
 | Project | Runs | Notes |
 |---------|------|-------|
-| `setup` | `tests/setup` | Waits for the stack, signs in as the seeded admin and saves the session to `e2e/.auth/admin.json`, unless the saved session is still valid. Registers MinIO as the default S3 storage connection `E2E MinIO` through `POST /storage` (the API gets no storage variables). Runs first, automatically. |
+| `setup` | `tests/setup` | Waits for the stack, signs in as the seeded admin and saves the session to `e2e/.auth/admin.json`, unless the saved session is still valid. Registers Garage as the default S3 storage connection `E2E Garage` through `POST /storage` (the API gets no storage variables). Runs first, automatically. |
 | `api` | `tests/api` | Reuses the saved session. |
 | `pipeline` | `tests/pipeline` | Reuses the saved session. Gives each test 120 s because jobs are asynchronous. Seeds source databases from the host (see [Backup and restore tests](#backup-and-restore-tests)). Part of the default run. |
 | `ui-chromium` | `tests/ui` | Reuses the saved session. Its auth calls use a rate-limit bucket of their own (see [Browser specs and the rate limit](#browser-specs-and-the-rate-limit)). |
@@ -116,7 +116,7 @@ API spec files:
 | `auth.api.spec.ts` | Smoke: `GET /connections` is 401 without a session and 200 with one |
 | `sign-in.api.spec.ts` | Wrong password and unknown email, session lookup, tampered cookies, closed self-registration, sign-in rate limit |
 | `authorization.api.spec.ts` | 401 without a session and 403 for a non-admin user, one test per admin endpoint; `GET /me/permissions` for an anonymous client, an admin and a regular user |
-| `connections.api.spec.ts` | Connection CRUD (an update keeps the engine unless it names one), validation (an update rejects `null` with 400), no password in responses, `test-raw`, testing a saved connection |
+| `connections.api.spec.ts` | Connection CRUD (an update keeps the engine unless it names one), validation (an update rejects `null` with 400), no password in responses, one active connection per database, the password asked for again to change the server, `test-raw`, testing a saved connection |
 | `cronjobs.api.spec.ts` | Cronjob create, update and toggle; an update keeps an active cronjob scheduled (non-null `nextRunAt` in the response and on a re-read) and a new expression moves its next run; `null` is rejected with 400 except for the retention limits, which it clears |
 | `error-envelope.api.spec.ts` | The error body for 400, 401, 403 and 404, the success body, ids that are not UUIDs |
 | `read-contracts.api.spec.ts` | Shapes and count invariants (totals add up, counts are whole numbers that are not negative, lists are arrays) of the jobs, analytics (the daily series and the per-connection health, `GET /jobs/analytics/connections-health`: success rate between 0 and 1 or null, median not above the 95th percentile, freshness one of `ok`, `late`, `stale`, `unknown`, connections sorted by name, 400 for a bad window), backups, restores and audit endpoints; the job tables are never empty for long because the `pipeline` project fills them |
@@ -156,7 +156,7 @@ The suite avoids this without mocking the sign-in. The `context` fixture of `e2e
 
 ## Backup and restore tests
 
-The `pipeline` project proves that backup and restore work end to end: the HTTP API, the BullMQ queue, `pg_dump` / `mysqldump` inside the API container, object storage (MinIO), `pg_restore` / `mysql`, and real databases at both ends. It stays outside, as any client would: it talks to the API and looks at the databases and the object store.
+The `pipeline` project proves that backup and restore work end to end: the HTTP API, the BullMQ queue, `pg_dump` / `mysqldump` inside the API container, object storage (Garage), `pg_restore` / `mysql`, and real databases at both ends. It stays outside, as any client would: it talks to the API and looks at the databases and the object store.
 
 ### What a test does
 
@@ -186,7 +186,7 @@ A failing backup is attempted twice, 5 seconds apart. The job is already reporte
 
 ### Source databases and cleanup
 
-The tests reach the servers from the host, on the ports Compose publishes: PostgreSQL at `localhost:5435` as `test_user` (a superuser), MySQL at `localhost:3307` as `root` / `root_pass123` (`test_user` only owns `testdb`, and a MySQL restore creates staging databases), and MinIO at `localhost:9000` with the `E2E_S3_*` credentials of `.env.e2e`. `E2E_PG_PORT`, `E2E_MYSQL_PORT` and `E2E_MINIO_PORT` change them (see [Environment variables the tests read](#environment-variables-the-tests-read)).
+The tests reach the servers from the host, on the ports Compose publishes: PostgreSQL at `localhost:5435` as `test_user` (a superuser), MySQL at `localhost:3307` as `root` / `root_pass123` (`test_user` only owns `testdb`, and a MySQL restore creates staging databases), and Garage at `localhost:3900` with the `E2E_S3_*` credentials of `.env.e2e`. `E2E_PG_PORT`, `E2E_MYSQL_PORT` and `E2E_S3_PORT` change them (see [Environment variables the tests read](#environment-variables-the-tests-read)).
 
 The test databases are called `e2e_...` and are dropped when the test ends, together with the staging databases a MySQL restore leaves if it is killed half-way. A run killed hard (not with `Ctrl+C`) skips that cleanup and leaves its databases, connections and objects until `pnpm docker:e2e:down`. The API has no endpoint that deletes a job, so job rows stay (as `completed` or `failed`) for the life of the stack; this is why `read-contracts.api.spec.ts` checks invariants and not counts.
 
@@ -304,7 +304,7 @@ How to read the statistics:
 - With fewer than 20 samples p95 lies between the two largest values, so it is effectively the maximum; it is reported anyway so that every table has the same shape. By default `small` and `medium` have 20 runs, so they have a real p95, and the 100 API requests give a real p99; `large` has 10 and the BullMQ cases 5.
 - **Duration** is `completedAt - startedAt` of the job; **queue wait** is `startedAt - createdAt`; **wall time** is what the test saw from its request to the poll that found the job completed, so it can be up to 250 ms longer than the duration. **Throughput** is MiB per second over the source size and over the dump size.
 - A `*` after a size in `summary.md` (`complete` false in the CSV) marks a case that stopped before its last repetition.
-- The numbers belong to this machine and to the local MinIO: they say nothing about the network hop to remote storage (R2/S3).
+- The numbers belong to this machine and to the local Garage: they say nothing about the network hop to remote storage (R2/S3).
 
 An example of the format (rows of the "Backup duration (s)" table from one reference run; they show the shape, not figures to compare your machine with):
 
@@ -329,7 +329,7 @@ With a single restore worker restores are strictly sequential: of two simultaneo
 
 - Run it on a quiet machine: close heavy applications and do not use the stack or run other suites while it measures. The host and Docker VM resources are saved in `results.json` so that a result can be read against the machine that made it.
 - The first run of each case is a warm-up: it is kept in `results.json` and left out of every statistic.
-- Object storage is MinIO on the same Docker VM, so dump and restore times exclude the network hop to remote storage (R2/S3).
+- Object storage is Garage on the same Docker VM, so dump and restore times exclude the network hop to remote storage (R2/S3).
 - The login page is measured below 1024 px (1000 x 800) because from 1024 px the sign-in screen paints an animated WebGL panel that headless Chromium draws in software; that wide case is measured apart and labelled `Login (WebGL panel)`. In the reference run it did not differ from the narrow case (median LCP 386 ms against 416 ms).
 - Job rows pile up for the life of the stack and the API endpoints answer more slowly with more rows behind them (`summary.md` lists the rows each response had). For comparable numbers start from a clean stack: `pnpm docker:e2e:down`, then `pnpm docker:e2e`.
 - The `xlarge` dataset needs a few GB of free space in the Docker VM for the source, the dump and the restore target, and takes about 4 minutes for one run of both engines.
@@ -391,7 +391,7 @@ A normal run keeps artifacts of failed tests only. When the run itself is the de
 |------|-------|-------|
 | Web app + API proxy | `http://localhost:5173` | The API is under `/api`. |
 | API (direct) | `http://localhost:3000` | The only place `/health` exists: health is internal on purpose and the web proxy does not publish it. Specs that sign in use it (see [Signing in from a spec](#signing-in-from-a-spec)). |
-| MinIO (S3) | `http://localhost:9000` | Console on `http://localhost:9001`. Sign in with `E2E_S3_ACCESS_KEY` / `E2E_S3_SECRET_KEY` from `.env.e2e`. |
+| Garage (S3) | `http://localhost:3900` | S3 API only, there is no web console. Use any S3 client with `E2E_S3_ACCESS_KEY` / `E2E_S3_SECRET_KEY` from `.env.e2e`, region `garage` and path-style addressing. |
 | Source PostgreSQL | `localhost:5435` | Database `testdb`, user `test_user`, password `test_pass123`. The pipeline specs create their own `e2e_...` databases here. |
 | Source MySQL | `localhost:3307` | Database `testdb`, user `test_user`, password `test_pass123`. The pipeline specs connect as `root` / `root_pass123` and create their own `e2e_...` databases. |
 
@@ -411,8 +411,8 @@ The tests load the repository-root `.env.e2e`, the same file that configures the
 | `E2E_DIRECT_API_URL` | `http://localhost:3000` | Direct API. Change it if you override `E2E_API_PORT`. |
 | `E2E_PG_PORT` | `5435` | Host port of the source PostgreSQL, for the pipeline specs. Keep it equal to the one Compose publishes. |
 | `E2E_MYSQL_PORT` | `3307` | Host port of the source MySQL, for the pipeline specs. |
-| `E2E_MINIO_PORT` | `9000` | Host port of MinIO, for the pipeline specs. |
-| `E2E_S3_ACCESS_KEY`, `E2E_S3_SECRET_KEY`, `E2E_S3_BUCKET` | from `.env.e2e` | MinIO root account and bucket (formerly `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET_NAME`); `setup` uses them to register `E2E MinIO` and the pipeline specs to look at the stored objects. |
+| `E2E_S3_PORT` | `3900` | Host port of Garage, for the pipeline specs. |
+| `E2E_S3_ACCESS_KEY`, `E2E_S3_SECRET_KEY`, `E2E_S3_BUCKET` | from `.env.e2e` | Key and bucket that Garage creates on its first start. `setup` uses them to register `E2E Garage` and the pipeline specs to look at the stored objects. |
 | `E2E_PERF_PRESET`, `E2E_PERF_ENGINES`, `E2E_PERF_SIZES`, `E2E_PERF_RUNS`, `E2E_PERF_QUEUE_SIZE`, `E2E_PERF_QUEUE_K`, `E2E_PERF_QUEUE_RESTORES`, `E2E_PERF_QUEUE_RUNS`, `E2E_PERF_UI_RUNS`, `E2E_PERF_API_REQUESTS` | see [Settings](#settings) | What and how much the performance suite measures. |
 
 ---

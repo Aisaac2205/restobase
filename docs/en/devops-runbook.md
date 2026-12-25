@@ -228,7 +228,7 @@ For a routine deploy (new image version):
 6. Run a smoke test: list connections, trigger one manual backup, verify it appears.
 
 For a major version upgrade:
-- Read the migration notes in the release.
+- Read [upgrading.md](upgrading.md) and the migration notes in the release.
 - Take a manual backup of the control DB **before** deploying.
 - Have a rollback plan documented in writing.
 

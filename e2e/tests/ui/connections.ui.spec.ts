@@ -15,9 +15,6 @@ import { uniqueId, uniqueName } from '../../support/unique';
 // through the API or the form, and leaves none behind: `createConnection` and
 // `deleteConnectionAfterTest` delete by name even when the test fails.
 
-/** The browser's own confirmation, which only non-PROD connections still use. */
-const CONFIRM_DELETE = 'Are you sure you want to permanently delete this connection?';
-
 /** What the form needs for a valid connection, as a person would type it. */
 function formValues(
   overrides: Partial<ConnectionFormValues> = {},
@@ -88,7 +85,7 @@ test.describe('creation form', () => {
   const REQUIRED_FIELDS: Array<{ field: keyof ConnectionFormValues; message: string }> = [
     { field: 'name', message: 'Name is required' },
     { field: 'host', message: 'Host is required' },
-    { field: 'port', message: 'Port must be a valid number' },
+    { field: 'port', message: 'Port must be a whole number between 1 and 65535' },
     { field: 'database', message: 'Database is required' },
     { field: 'username', message: 'Username is required' },
     { field: 'password', message: 'Password is required' },
@@ -138,12 +135,12 @@ test.describe('creation form', () => {
   });
 
   const SOURCES = [
-    { label: 'PostgreSQL', source: POSTGRES_SOURCE, environment: 'qa', shown: 'QA' },
-    { label: 'MySQL', source: MYSQL_SOURCE, environment: 'prod', shown: 'Production' },
+    { engine: 'PostgreSQL', source: POSTGRES_SOURCE, environment: 'qa', shown: 'QA' },
+    { engine: 'MySQL', source: MYSQL_SOURCE, environment: 'prod', shown: 'Production' },
   ] as const;
 
-  for (const { label, source, environment, shown } of SOURCES) {
-    test(`creates a ${label} connection in ${environment} and shows it in the table`, async ({
+  for (const { engine, source, environment, shown } of SOURCES) {
+    test(`creates a ${engine} connection in ${environment} and shows it in the table`, async ({
       page,
       findConnection,
       deleteConnectionAfterTest,
@@ -158,10 +155,11 @@ test.describe('creation form', () => {
       await form.fill(formValues({ name, environment }, source));
       await form.createSubmit.click();
 
-      await expect(page.getByText('Connection created successfully')).toBeVisible();
+      await expect(page.getByText('Connection created', { exact: true })).toBeVisible();
       await expect(form.root).toBeHidden();
       const row = connections.row(name);
-      for (const text of [source.dbType, source.host, String(source.port), source.database, shown, 'Active']) {
+      await expect(row.getByRole('img', { name: engine })).toBeVisible();
+      for (const text of [source.host, String(source.port), source.database, shown, 'Active']) {
         await expect(row).toContainText(text);
       }
 
@@ -194,7 +192,7 @@ test.describe('testing a connection', () => {
     await form.fill(formValues());
     await form.testButton.click();
 
-    await expect(form.root.getByText(/Connected · \d+ms/)).toBeVisible();
+    await expect(form.root.getByText(/Connected, \d+ms/)).toBeVisible();
     // Testing is not saving: the form is still open and nothing was created.
     await expect(form.createSubmit).toBeEnabled();
   });
@@ -221,7 +219,7 @@ test.describe('testing a connection', () => {
 
     await connections.row(input.name).getByRole('button', { name: 'Test connection' }).click();
 
-    await expect(connections.row(input.name)).toContainText(/Connected · \d+ms/);
+    await expect(connections.row(input.name)).toContainText(/Connected, \d+ms/);
     await expect(page.getByText('Connection successful', { exact: true })).toBeVisible();
   });
 
@@ -283,7 +281,7 @@ test.describe('existing connections', () => {
     const form = connections.form();
     await connections.goto();
 
-    await connections.row(input.name).getByRole('button', { name: 'Edit' }).click();
+    await connections.pickAction(input.name, 'Edit');
 
     // The form starts from the saved values. The password is never sent to the
     // browser, so its field is empty and says that blank keeps the stored one.
@@ -294,7 +292,7 @@ test.describe('existing connections', () => {
     await expect(form.database).toHaveValue(input.database);
     await expect(form.username).toHaveValue(input.username);
     await expect(form.password).toHaveValue('');
-    await expect(form.password).toHaveAttribute('placeholder', 'Leave blank to keep current');
+    await expect(form.password).toHaveAttribute('placeholder', 'Leave blank to keep the current password');
     // The API refuses to move a connection to PROD, so editing never offers it.
     await expect(form.environment.locator('option[value="prod"]')).toHaveCount(0);
 
@@ -302,7 +300,7 @@ test.describe('existing connections', () => {
     await form.fill({ name: renamed, environment: 'qa' });
     await form.saveSubmit.click();
 
-    await expect(page.getByText('Connection updated successfully')).toBeVisible();
+    await expect(page.getByText('Connection updated', { exact: true })).toBeVisible();
     await expect(connections.row(renamed)).toContainText('QA');
     await expect(connections.row(input.name)).toHaveCount(0);
 
@@ -329,16 +327,13 @@ test.describe('existing connections', () => {
     await connections.goto();
     const row = connections.row(input.name);
     await expect(row).toBeVisible();
-    const asked = new Promise<string>((resolve) => {
-      page.once('dialog', async (dialog) => {
-        resolve(dialog.message());
-        await dialog.accept();
-      });
-    });
 
-    await row.getByRole('button', { name: 'Delete' }).click();
+    await connections.pickAction(input.name, 'Delete');
 
-    expect(await asked).toBe(CONFIRM_DELETE);
+    const dialog = page.getByRole('alertdialog', { name: 'Delete connection' });
+    await expect(dialog).toContainText('Delete this connection permanently?');
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByText('Connection deleted', { exact: true })).toBeVisible();
     await expect(row).toHaveCount(0);
     expect(await findConnection(input.name)).toBeUndefined();
@@ -354,16 +349,13 @@ test.describe('existing connections', () => {
     await connections.goto();
     const row = connections.row(input.name);
     await expect(row).toBeVisible();
-    const asked = new Promise<string>((resolve) => {
-      page.once('dialog', async (dialog) => {
-        resolve(dialog.message());
-        await dialog.dismiss();
-      });
-    });
 
-    await row.getByRole('button', { name: 'Delete' }).click();
+    await connections.pickAction(input.name, 'Delete');
 
-    expect(await asked).toBe(CONFIRM_DELETE);
+    const dialog = page.getByRole('alertdialog', { name: 'Delete connection' });
+    await expect(dialog).toContainText('Delete this connection permanently?');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
     await expect(row).toBeVisible();
     await expect(page.getByText('Connection deleted', { exact: true })).toBeHidden();
     expect(await findConnection(input.name)).toBeDefined();
@@ -371,26 +363,17 @@ test.describe('existing connections', () => {
 });
 
 // A PROD connection cannot be edited, and deleting one takes its exact name and
-// the admin's password instead of the browser's confirmation.
+// the admin's password instead of a yes or no.
 test.describe('production connections', () => {
-  /** Records (and dismisses) any browser confirmation, to show that none was asked. */
-  function recordNativeConfirms(page: Page): string[] {
-    const asked: string[] = [];
-    page.on('dialog', async (dialog) => {
-      asked.push(dialog.message());
-      await dialog.dismiss();
-    });
-    return asked;
-  }
-
   test('offers no Edit for a production connection', async ({ page, createConnection }) => {
     const { input } = await createConnection({ environment: 'prod' });
     const connections = new ConnectionsPage(page);
     await connections.goto();
-    const row = connections.row(input.name);
 
-    await expect(row.getByRole('button', { name: 'Delete' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+    const menu = await connections.openActions(input.name);
+
+    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
   });
 
   test('deletes a production connection once its name and the password are given', async ({
@@ -399,12 +382,11 @@ test.describe('production connections', () => {
     findConnection,
   }) => {
     const { input, connection } = await createConnection({ environment: 'prod' });
-    const asked = recordNativeConfirms(page);
     const connections = new ConnectionsPage(page);
     await connections.goto();
     const row = connections.row(input.name);
 
-    await row.getByRole('button', { name: 'Delete' }).click();
+    await connections.pickAction(input.name, 'Delete');
 
     const dialog = page.getByRole('dialog', { name: 'Delete production connection' });
     const confirm = dialog.getByRole('button', { name: 'Delete connection' });
@@ -432,7 +414,6 @@ test.describe('production connections', () => {
     await expect(dialog).toBeHidden();
     await expect(row).toHaveCount(0);
     expect(await findConnection(input.name)).toBeUndefined();
-    expect(asked).toEqual([]);
   });
 
   test('keeps the dialog open and shows why when the API refuses', async ({
@@ -466,7 +447,7 @@ test.describe('production connections', () => {
     await connections.goto();
     const row = connections.row(input.name);
 
-    await row.getByRole('button', { name: 'Delete' }).click();
+    await connections.pickAction(input.name, 'Delete');
     const dialog = page.getByRole('dialog', { name: 'Delete production connection' });
     await dialog.getByLabel(`Type ${input.name} to confirm`).fill(input.name);
     await dialog.getByLabel('Your password').fill(`wrong-${uniqueId()}`);
@@ -480,7 +461,7 @@ test.describe('production connections', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(row).toBeVisible();
-    await row.getByRole('button', { name: 'Delete' }).click();
+    await connections.pickAction(input.name, 'Delete');
     await expect(dialog.getByLabel('Your password')).toHaveValue('');
     expect(await findConnection(input.name)).toBeDefined();
   });

@@ -191,12 +191,12 @@ volumes:
         },
         {
           type: 'paragraph',
-          text: 'Storage is configured from the Storage page after the first sign-in, not through environment variables. An admin creates storage connections of three types: Cloudflare R2, Amazon S3 (or any S3-compatible server), or Local, with one to three paths that each receive a copy of every dump. One connection is the default, where new backups go, and credentials are stored encrypted with ENCRYPTION_KEY.',
+          text: 'Storage is configured from the Storage page after the first sign-in, not through environment variables. An admin creates storage connections of three types: Cloudflare R2, Amazon S3 (or any S3-compatible server), or Local, with one to three paths that each receive a copy of every dump. One connection is the default, where new backups go unless their production database has its own storage assigned, and credentials are stored encrypted with ENCRYPTION_KEY.',
         },
         {
           type: 'callout',
           tone: 'info',
-          text: 'The R2_* environment variables are deprecated and will be removed in the next major version. An install that still sets them gets an "R2 (legacy)" storage connection created from them at startup, after which they can be removed.',
+          text: 'The R2_* environment variables are no longer read since version 2.0. Before upgrading an install that used them, start the latest 1.x release once with them set, so its bucket and existing backups move to an "R2 (legacy)" storage connection. The steps are in docs/en/upgrading.md in the repository.',
         },
         {
           type: 'subheading',

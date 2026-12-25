@@ -1,5 +1,5 @@
 import type { APIRequestContext, APIResponse } from '@playwright/test';
-import { assertOk, newApiContext, signInOnDirectApi } from '../../support/api';
+import { adminConfirmation, assertOk, newApiContext, signInOnDirectApi } from '../../support/api';
 import { DIRECT_API_URL, type Credentials } from '../../support/env';
 import { expect, test as base } from '../../support/fixtures';
 import { uniqueClientIp, uniqueEmail } from '../../support/unique';
@@ -21,7 +21,7 @@ import { uniqueClientIp, uniqueEmail } from '../../support/unique';
 //   reset-password  needs an email delivery this stack does not have
 //   set-password    server-only: it has no URL
 // Checking a password that already exists is not part of the policy: sign-in
-// and verify-password must keep answering "wrong password", never "too weak".
+// must keep answering "wrong password", never "too weak".
 //
 // Every request goes to the direct API port with a client IP of its own (see
 // `betterAuth` below and signInOnDirectApi in support/api.ts): Better Auth
@@ -106,8 +106,10 @@ const test = base.extend<PolicyFixtures>({
     const provision = async (name = 'E2E password policy'): Promise<Account> => {
       const credentials = { email: track(uniqueEmail('policy')), password: PASSPHRASE };
       const response = await betterAuth(adminApi).post('admin/create-user', {
-        ...credentials, name,
+        ...credentials,
+        name,
         role: 'user',
+        ...adminConfirmation(),
       });
       await assertOk(response, `Creating ${credentials.email}`);
       const { user } = await response.json();
@@ -181,6 +183,7 @@ test.describe('admin create-user', () => {
         password,
         name: 'E2E weak password',
         role: 'user',
+        ...adminConfirmation(),
       });
 
       await expectTooWeak(response, message);
@@ -197,6 +200,7 @@ test.describe('admin create-user', () => {
       password: `xk-${localPart}-2749`,
       name: 'E2E weak password',
       role: 'user',
+      ...adminConfirmation(),
     });
 
     await expectTooWeak(response, /email address/i);
@@ -211,6 +215,7 @@ test.describe('admin create-user', () => {
       password: 'maple-orchard-lantern-9',
       name: 'Maple Orchard',
       role: 'user',
+      ...adminConfirmation(),
     });
 
     await expectTooWeak(response, /name/i);
@@ -228,6 +233,7 @@ test.describe('admin create-user', () => {
       ...credentials,
       name: 'E2E strong password',
       role: 'user',
+      ...adminConfirmation(),
     });
 
     expect(response.status(), await response.text()).toBe(200);
@@ -248,6 +254,7 @@ test.describe('admin set-user-password', () => {
       const response = await betterAuth(adminApi).post('admin/set-user-password', {
         userId: user.id,
         newPassword: password,
+        ...adminConfirmation(),
       });
 
       await expectTooWeak(response, message);
@@ -265,6 +272,7 @@ test.describe('admin set-user-password', () => {
     const response = await betterAuth(adminApi).post('admin/set-user-password', {
       userId: user.id,
       newPassword: 'walnut-harbor-lantern-9',
+      ...adminConfirmation(),
     });
 
     await expectTooWeak(response, /name/i);
@@ -280,6 +288,7 @@ test.describe('admin set-user-password', () => {
     const response = await betterAuth(adminApi).post('admin/set-user-password', {
       userId: user.id,
       newPassword: NEW_PASSPHRASE,
+      ...adminConfirmation(),
     });
 
     expect(response.status(), await response.text()).toBe(200);
@@ -344,19 +353,56 @@ test.describe('change-password, by the signed-in user', () => {
   });
 });
 
-// The policy judges a password that is being SET. One that is only being
-// checked is answered by the check that already existed, however weak it is.
-test.describe('checking an existing password', () => {
-  test('verify-password answers a weak guess as a wrong password', async ({ throwawayAdmin }) => {
-    const response = await betterAuth(throwawayAdmin).post('verify-password', {
-      password: '12345678',
+// Both admin routes also want the admin's own password, so that an unattended
+// session is not enough to create an account or take one over.
+test.describe('confirming the admin password', () => {
+  test('create-user is refused without it', async ({ adminApi, accounts }) => {
+    const email = accounts.track(uniqueEmail('unconfirmed'));
+
+    const response = await betterAuth(adminApi).post('admin/create-user', {
+      email,
+      password: PASSPHRASE,
+      name: 'E2E unconfirmed',
+      role: 'user',
     });
 
     expect(response.status()).toBe(400);
-    expect(await response.json()).toEqual({
-      code: 'INVALID_PASSWORD',
-      message: expect.any(String),
+    expect((await response.json()).code).toBe('CURRENT_PASSWORD_REQUIRED');
+    expect(await findUserIds(adminApi, email)).toEqual([]);
+  });
+
+  // The wrong password comes from a throwaway admin: failed confirmations are
+  // counted per admin, and the seeded one must never collect them.
+  test('set-user-password is refused with a wrong one', async ({
+    accounts,
+    anonymous,
+    throwawayAdmin,
+  }) => {
+    const user = await accounts.provision();
+
+    const response = await betterAuth(throwawayAdmin).post('admin/set-user-password', {
+      userId: user.id,
+      newPassword: NEW_PASSPHRASE,
+      currentPassword: 'not the admin password',
     });
+
+    expect(response.status()).toBe(403);
+    expect((await response.json()).code).toBe('INVALID_CURRENT_PASSWORD');
+    await assertOk(await signIn(anonymous, user), 'Signing in with the unchanged password');
+  });
+});
+
+// The policy judges a password that is being SET. One that is only being
+// checked is answered by the check that already existed, however weak it is.
+test.describe('checking an existing password', () => {
+  // The API turns this Better Auth route off (`disabledPaths` in auth.config.ts):
+  // it would let a stolen session guess the password.
+  test('verify-password is not served, not even for the right password', async ({ adminApi }) => {
+    const response = await betterAuth(adminApi).post('verify-password', {
+      password: adminConfirmation().currentPassword,
+    });
+
+    expect(response.status()).toBe(404);
   });
 
   test('sign-in answers a weak password as invalid credentials', async ({ anonymous }) => {

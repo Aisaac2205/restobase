@@ -61,6 +61,30 @@ export function useUpdateConnection() {
   });
 }
 
+/** The one change a PROD connection accepts; null goes back to the default storage. */
+export function useUpdateConnectionStorage() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      storageConnectionId,
+    }: {
+      id: string;
+      storageConnectionId: string | null;
+    }) => {
+      const response = await apiClient.patch<Connection>(
+        `/connections/${id}/storage`,
+        { storageConnectionId },
+      );
+      return response.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["connections"] });
+    },
+  });
+}
+
 export function useDeleteConnection() {
   const queryClient = useQueryClient();
 

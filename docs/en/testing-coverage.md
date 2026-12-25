@@ -334,7 +334,7 @@ The first prints `ERROR: Coverage for lines (27.91%) does not meet global thresh
 | | White-box (this page) | Black-box ([e2e-testing.md](e2e-testing.md)) |
 |---|----------------------|----------------------------------------------|
 | Sees the source | Yes: tests are designed from the code | No: only HTTP and the browser |
-| Dependencies | Mocked: database, Redis, object storage | Real: PostgreSQL, MySQL, Redis, MinIO, Chromium |
+| Dependencies | Mocked: database, Redis, object storage | Real: PostgreSQL, MySQL, Redis, Garage, Chromium |
 | Needs Docker | No | Yes (`pnpm docker:e2e`) |
 | Command | `pnpm test`, `pnpm test:coverage` | `pnpm test:e2e`, `pnpm test:e2e:perf` |
 | Speed | About 20 s for all three packages | About 25 s for the functional suite, plus the stack start-up |

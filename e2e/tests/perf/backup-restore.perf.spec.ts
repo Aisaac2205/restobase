@@ -7,7 +7,7 @@ import { formatBytes, formatDuration, throughputMiBps } from '../../support/perf
 import { expect, test } from '../../support/pipeline-fixtures';
 
 // Dump and restore throughput per engine and dataset size, through the real
-// pipeline: API, BullMQ, pg_dump / mysqldump in the API container, MinIO, then
+// pipeline: API, BullMQ, pg_dump / mysqldump in the API container, Garage, then
 // pg_restore / mysql into a fresh database.
 //
 // A case is one engine and one size. Its dataset is generated once and every

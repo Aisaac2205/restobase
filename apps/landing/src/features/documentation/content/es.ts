@@ -191,12 +191,12 @@ volumes:
         },
         {
           type: 'paragraph',
-          text: 'El almacenamiento se configura desde la página Almacenamiento después del primer inicio de sesión, no con variables de entorno. Un administrador crea conexiones de tres tipos: Cloudflare R2, Amazon S3 (o cualquier servidor compatible con S3) o Local, con una a tres rutas que reciben cada una copia de cada volcado. Una conexión es la predeterminada, a la que van los respaldos nuevos, y las credenciales se guardan cifradas con ENCRYPTION_KEY.',
+          text: 'El almacenamiento se configura desde la página Almacenamiento después del primer inicio de sesión, no con variables de entorno. Un administrador crea conexiones de tres tipos: Cloudflare R2, Amazon S3 (o cualquier servidor compatible con S3) o Local, con una a tres rutas que reciben cada una copia de cada volcado. Una conexión es la predeterminada, a la que van los respaldos nuevos salvo que su base de producción tenga asignado otro almacenamiento, y las credenciales se guardan cifradas con ENCRYPTION_KEY.',
         },
         {
           type: 'callout',
           tone: 'info',
-          text: 'Las variables de entorno R2_* están obsoletas y se eliminan en la próxima versión mayor. Una instalación que todavía las define obtiene al arrancar una conexión de almacenamiento "R2 (legacy)" creada a partir de ellas; después se pueden quitar.',
+          text: 'Las variables de entorno R2_* ya no se leen desde la versión 2.0. Antes de actualizar una instalación que las usaba, inicie una vez la última versión 1.x con ellas definidas, para que su bucket y sus respaldos pasen a una conexión de almacenamiento "R2 (legacy)". Los pasos están en docs/es/upgrading.md, en el repositorio.',
         },
         {
           type: 'subheading',

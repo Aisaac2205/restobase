@@ -39,6 +39,7 @@ GET    /connections             List every active connection
 GET    /connections/:id         Get a specific connection
 POST   /connections             Create a connection (any environment)
 PATCH  /connections/:id         Update a connection (BLOCKED if PROD)
+PATCH  /connections/:id/storage Choose where its new dumps go (PROD only; null = default storage)
 DELETE /connections/:id         Delete a connection (PROD: admin step-up, see below)
 POST   /connections/test        Test a connection by ID in the body
 POST   /connections/:id/test    Test a connection by ID in the URL
@@ -57,8 +58,6 @@ GET    /backups/:id                    Gets a backup job by ID
 
 Every endpoint requires a valid session (Better Auth).
 
-`GET /backups/r2` and `GET /backups/r2/enriched` still answer as deprecated aliases of `/backups/stored*` (with the `Deprecation: true` and `Link: <…>; rel="successor-version"` headers) and will be removed in the next minor version.
-
 ---
 
 ## PROD rules (security invariants)
@@ -71,6 +70,7 @@ A connection with `environment === 'prod'` is **immutable** from the API: it can
 | Read (`GET`) | ✅ | ✅ |
 | Test connection | ✅ | ✅ |
 | Edit (`PATCH`) | ❌ `403 Forbidden` | ✅ (setting `environment` to `prod`: ❌ `403 Forbidden`) |
+| Choose its storage (`PATCH .../storage`) | ✅ | ❌ `400 BadRequest` (never backed up) |
 | Delete (`DELETE`) | 🔐 exact name + admin password ([security-model §1.1](security-model.md#11-prod-connections-are-immutable-from-the-api)) | ✅ |
 | Back up from it | ✅ | ❌ `400 BadRequest` |
 | Restore into it | ❌ `403 Forbidden` | ✅ |

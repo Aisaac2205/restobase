@@ -120,6 +120,12 @@ export class StorageService {
     if (result === 'missing') {
       throw new NotFoundException(`Conexión de almacenamiento "${id}" no encontrada`);
     }
+    if ('usedBy' in result) {
+      throw new ConflictException(
+        `No se puede eliminar "${existing.name}": guarda los respaldos de ${result.usedBy.join(', ')}. ` +
+          'Asigne antes otro almacenamiento a esas conexiones.',
+      );
+    }
   }
 
   // The changes to persist. `storageType` and `slug` are immutable (not in the

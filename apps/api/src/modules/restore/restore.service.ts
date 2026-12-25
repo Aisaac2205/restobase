@@ -56,7 +56,7 @@ const CANCELLED_MESSAGE = 'Operación cancelada por el usuario';
 const DIGEST_MISMATCH_MESSAGE =
   'El dump descargado no coincide con el digest criptográfico registrado (SHA-256). Posible corrupción o manipulación del archivo.';
 
-/** The dump a restore reads and the storage connection it lives in (null: R2_*). */
+/** The dump a restore reads and the storage connection it lives in (null: none, so it cannot be read). */
 interface RestoreSource {
   fileKey: string;
   storageConnectionId: string | null;

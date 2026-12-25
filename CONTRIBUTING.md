@@ -8,7 +8,7 @@ Thank you for your interest in contributing to Restobase! This guide explains ho
 
 ## Prerequisites & Local Setup
 
-- **Node.js**: version pinned in `.nvmrc` (`>=22.23.5 <23`)
+- **Node.js**: version pinned in `.nvmrc` (`>=22.24.0 <23`)
 - **pnpm**: `10.30.0` (declared in `package.json`)
 - **Docker** (optional, for local PostgreSQL, Redis, and test databases)
 

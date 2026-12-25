@@ -30,6 +30,7 @@ Common failure modes during install, configuration, and operation, with concrete
 | R2 storage connection: `EPROTO SSL alert 40` from API | [§4.3](#43-r2-ssl-alert-40) |
 | Docker: web container restart loop, `99-config.sh: not found` | [§4.4](#44-script-shebang-crlf) |
 | Production: API refuses to boot with `REDIS_HOST is required in production` | [§4.5](#45-redis-target-missing-in-production) |
+| Upgrading to 2.0: API refuses to boot with `Cannot upgrade: N completed backup(s) have no storage connection` | [upgrading.md](upgrading.md#if-the-api-does-not-start-and-says-cannot-upgrade) |
 | Audit logs all show `environment: dev` even for PROD operations | [§5.1](#51-audit-environment-defaults-to-dev) |
 
 ---
@@ -223,7 +224,7 @@ FROM cronjobs WHERE name = '<your job name>';
 
 **Cause**: One of the connection's paths could not be written: it is not mounted (or is not a volume in that container), it is full, or the container lacks write permission.
 
-**Fix**: Check the path named in the notification, mount it as a volume on every API replica ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) and validate with **Test** on the **Storage** page.
+**Fix**: Click `X of N copies` on the **Backups** page to see each path and why it failed. Check the failed path, mount it as a volume on every API replica ([deployment-self-host.md §5](deployment-self-host.md#5-storage)) and validate with **Test** on the **Storage** page.
 
 ---
 
@@ -254,7 +255,7 @@ FROM cronjobs WHERE name = '<your job name>';
 
 **Cause**: The account ID in the connection's endpoint (`https://<account-id>.r2.cloudflarestorage.com`) is wrong, producing an invalid hostname. Often confused with the access key.
 
-**Fix**: In **Storage**, edit the connection and verify the endpoint's account ID in the Cloudflare Dashboard (top right of any account screen, 32-char hex). It is **different** from the access key (which is generated when you create an R2 API Token). Validate with **Test**. On installs still using the deprecated `R2_*` variables, check `R2_ACCOUNT_ID`.
+**Fix**: In **Storage**, edit the connection and verify the endpoint's account ID in the Cloudflare Dashboard (top right of any account screen, 32-char hex). It is **different** from the access key (which is generated when you create an R2 API Token). Validate with **Test**.
 
 ### 4.4 Script shebang CRLF
 

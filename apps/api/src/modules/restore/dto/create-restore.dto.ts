@@ -2,7 +2,6 @@ import {
   IsUUID,
   IsBoolean,
   IsNotEmpty,
-  IsOptional,
   IsString,
   ValidateBy,
   ValidateIf,
@@ -45,10 +44,10 @@ export class CreateRestoreDto {
   @ExclusiveRestoreSource()
   storageKey?: string;
 
-  // The storage connection `storageKey` was listed in. Without it the key is read
-  // through the R2_* configuration. Ignored for `sourceBackupId`: a backup
-  // carries its own storage connection.
-  @IsOptional()
+  // The storage connection `storageKey` was listed in, required with it: a key
+  // alone does not say which bucket or disk it is in. Ignored for
+  // `sourceBackupId`: a backup carries its own storage connection.
   @IsUUID()
+  @ValidateIf((o: CreateRestoreDto) => o.storageKey !== undefined || o.storageConnectionId != null)
   storageConnectionId?: string;
 }

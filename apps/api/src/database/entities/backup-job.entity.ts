@@ -51,7 +51,8 @@ export class BackupJobEntity {
   /**
    * The storage connection this job's dump was written to; fixed once set and
    * never re-pointed at whichever connection is the default later. Null only for
-   * a pre-storage-connections job that could not be backfilled (no R2 config).
+   * an old job that never produced a dump: `CHK_backup_jobs_completed_storage`
+   * keeps a completed one from losing track of where its file is.
    */
   @Column({ type: 'uuid', nullable: true })
   storageConnectionId!: string | null;

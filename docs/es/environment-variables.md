@@ -38,7 +38,6 @@ ENCRYPTION_KEY=<string-hex-de-64-chars>
 # No hace falta ninguna variable: un admin crea las conexiones de almacenamiento
 # (Cloudflare R2, Amazon S3 o rutas locales) desde la página Almacenamiento y las
 # credenciales quedan cifradas en la base con ENCRYPTION_KEY.
-# Obsoletas: R2_* (ver la nota debajo del bloque).
 
 # ── Restore y Backup (opcional) ────────────────────────────────
 # Límite de tiempo en milisegundos para una restauración completa, contado desde
@@ -88,7 +87,7 @@ DB_PASSWORD=changeme
 
 > En Docker Compose, `DATABASE_URL` usa el nombre del servicio como host (`db` en lugar de `localhost`).
 >
-> **Obsoletas: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` y `R2_ENDPOINT`.** Siguen funcionando, pero se eliminan en la próxima versión major. Si están seteadas, al arrancar la API crea con ellas una conexión de almacenamiento llamada `R2 (legacy)` (credenciales cifradas; queda como predeterminada si no había ninguna) y le asigna todos los backups anteriores. Mientras sigan seteadas, cada arranque registra un aviso de obsolescencia. Una vez que `R2 (legacy)` existe, se pueden quitar del entorno. `R2_PUBLIC_BASE_URL` se eliminó (nunca se usaba). Una instalación nueva no necesita ninguna variable de almacenamiento.
+> **Las `R2_*` ya no se leen desde la 2.0.** Si su instalación las usaba, siga [upgrading.md](upgrading.md#de-1x-a-20) antes de actualizar.
 >
 > `REDIS_HOST` es obligatorio cuando `NODE_ENV=production`, salvo que se defina `REDIS_URL`; fuera de producción su valor por defecto es `localhost`. Si no se define ninguna de las dos, la API no arranca en lugar de conectarse silenciosamente a `localhost`. Mantenga Redis en una red privada (la red de Docker Compose o la red privada de Railway); si debe atravesar una red pública, use una `REDIS_URL` con `rediss://` o `REDIS_TLS=true`.
 >

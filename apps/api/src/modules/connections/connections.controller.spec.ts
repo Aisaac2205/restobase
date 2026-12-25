@@ -103,7 +103,7 @@ describe('ConnectionsController responses', () => {
   };
 
   let app: INestApplication;
-  let manager: { findOne: jest.Mock; query: jest.Mock; save: jest.Mock };
+  let manager: { findOne: jest.Mock; query: jest.Mock; save: jest.Mock; update: jest.Mock };
   let connectionFindOne: jest.Mock;
   let auditSave: jest.Mock;
   let baseUrl: string;
@@ -139,6 +139,7 @@ describe('ConnectionsController responses', () => {
       findOne: jest.fn(async () => loadedEntity()),
       query: jest.fn(async () => []),
       save: jest.fn(async (...args: unknown[]) => args[args.length - 1]),
+      update: jest.fn(async () => ({ affected: 1 })),
     };
     const dataSource = {
       transaction: jest.fn(async (work: (m: typeof manager) => Promise<unknown>) => work(manager)),
@@ -391,6 +392,68 @@ describe('ConnectionsController responses', () => {
       } finally {
         connectionFindOne.mockImplementation(async () => loadedEntity());
       }
+    });
+  });
+
+  describe('PATCH /connections/:id/storage', () => {
+    const STORAGE_ID = '7c1de3f1-4c0b-4d52-9a57-0f1f6f0f7f10';
+    const storagePath = `/connections/${CONNECTION_ID}/storage`;
+
+    beforeEach(() => {
+      connectionFindOne.mockResolvedValue(loadedEntity({ environment: Environment.PROD }));
+      manager.update.mockClear();
+      auditSave.mockClear();
+    });
+
+    afterEach(() => {
+      connectionFindOne.mockImplementation(async () => loadedEntity());
+      manager.findOne.mockImplementation(async () => loadedEntity());
+    });
+
+    it.each([[STORAGE_ID], [null]])('sets only the storage of a PROD connection: %s', async (id) => {
+      const response = await call('PATCH', storagePath, { storageConnectionId: id });
+
+      expect(response.status).toBe(200);
+      expect(response.text).not.toContain(STORED_PASSWORD);
+      expect(manager.update).toHaveBeenCalledWith(
+        ConnectionEntity,
+        { id: CONNECTION_ID, isActive: true },
+        { storageConnectionId: id },
+      );
+      expect(auditSave).toHaveBeenCalledWith(
+        expect.objectContaining({ action: `PATCH ${storagePath}`, environment: Environment.PROD }),
+      );
+    });
+
+    it.each([
+      ['a missing field', {}],
+      ['an id that is not a UUID', { storageConnectionId: 'nas' }],
+      ['any other field', { storageConnectionId: null, host: '10.66.66.66' }],
+    ])('rejects %s with 400', async (_case, body) => {
+      expect((await call('PATCH', storagePath, body)).status).toBe(400);
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a storage that does not exist or was deleted with 400', async () => {
+      manager.findOne.mockResolvedValue(null);
+
+      const response = await call('PATCH', storagePath, { storageConnectionId: STORAGE_ID });
+
+      expect(response.status).toBe(400);
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a connection that is never backed up, here and on create', async () => {
+      connectionFindOne.mockResolvedValue(loadedEntity());
+      const body = { storageConnectionId: STORAGE_ID };
+
+      expect((await call('PATCH', storagePath, body)).status).toBe(400);
+      expect((await call('POST', '/connections', { ...newPayload, ...body })).status).toBe(400);
+    });
+
+    it('is not reachable through the general PATCH', async () => {
+      const path = `/connections/${CONNECTION_ID}`;
+      expect((await call('PATCH', path, { storageConnectionId: STORAGE_ID })).status).toBe(400);
     });
   });
 

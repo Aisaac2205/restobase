@@ -1,30 +1,23 @@
 /// <reference types="jest" />
 import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createServer as createHttpServer } from 'http';
 import type { AddressInfo } from 'net';
 import { Readable } from 'stream';
-import { S3StorageProvider } from './s3-storage.provider';
-import { readLegacyR2Config } from './legacy-r2-config';
+import { S3StorageProvider, type S3StorageConfig } from './s3-storage.provider';
 import { Upload } from '@aws-sdk/lib-storage';
 
 jest.mock('@aws-sdk/lib-storage');
 
-const baseConfig: Record<string, unknown> = {
-  'r2.endpoint': 'https://account.r2.cloudflarestorage.com',
-  'r2.accessKey': 'test-access-key',
-  'r2.secretKey': 'test-secret-key',
-  'r2.bucket': 'test-bucket',
-  NODE_ENV: 'test',
-};
-
-/** Builds a provider from an `R2_*`-style config map, as the legacy fallback does. */
-function createService(overrides: Record<string, unknown> = {}): S3StorageProvider {
-  const config = { ...baseConfig, ...overrides };
-  const configService = {
-    get: jest.fn((key: string, defaultValue?: unknown) => config[key] ?? defaultValue),
-  } as unknown as ConfigService;
-  return new S3StorageProvider(readLegacyR2Config(configService));
+function createService(overrides: Partial<S3StorageConfig> = {}): S3StorageProvider {
+  return new S3StorageProvider({
+    endpoint: 'https://account.r2.cloudflarestorage.com',
+    region: null,
+    bucket: 'test-bucket',
+    accessKey: 'test-access-key',
+    secretKey: 'test-secret-key',
+    forcePathStyle: false,
+    ...overrides,
+  });
 }
 
 describe('S3StorageProvider', () => {
@@ -34,8 +27,28 @@ describe('S3StorageProvider', () => {
     service = createService();
   });
 
-  it('isAvailable returns true when R2 credentials and bucket are provided', () => {
+  it('is available with a bucket, and unavailable without one', () => {
     expect(service.isAvailable()).toBe(true);
+    expect(createService({ bucket: '' }).isAvailable()).toBe(false);
+  });
+
+  it('checkHealth reports down instead of waiting for a store that never answers', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(50));
+    const server = createHttpServer(() => undefined);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      service = createService({ endpoint: `http://127.0.0.1:${port}` });
+
+      await expect(service.checkHealth()).resolves.toMatchObject({ status: 'down' });
+      expect(spy).toHaveBeenCalledWith(3_000);
+    } finally {
+      spy.mockRestore();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   it('upload configures multipart upload with 32MB partSize and queueSize 4', async () => {
@@ -157,8 +170,8 @@ describe('S3StorageProvider', () => {
       await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
       const { port } = silent.address() as AddressInfo;
       const hung = createService({
-        'r2.endpoint': `http://127.0.0.1:${port}`,
-        'r2.forcePathStyle': true,
+        endpoint: `http://127.0.0.1:${port}`,
+        forcePathStyle: true,
       });
       const controller = new AbortController();
       setTimeout(() => controller.abort(), 100);
@@ -177,7 +190,7 @@ describe('S3StorageProvider', () => {
   describe('addressing style', () => {
     // Presigning is local (no network): the URL shape proves which addressing
     // style and endpoint the underlying S3 client was built with.
-    it('uses virtual-hosted addressing against the derived R2 endpoint', async () => {
+    it('uses virtual-hosted addressing against a Cloudflare R2 endpoint', async () => {
       const url = new URL(await service.getSignedUrl('dumps/a.dump', 900));
 
       expect(url.protocol).toBe('https:');
@@ -185,43 +198,16 @@ describe('S3StorageProvider', () => {
       expect(url.pathname).toBe('/dumps/a.dump');
     });
 
-    it('uses path-style addressing against the override endpoint when forcePathStyle is set', async () => {
-      const overridden = createService({
-        'r2.endpoint': 'http://minio:9000',
-        'r2.forcePathStyle': true,
+    it('uses path-style addressing against a self-hosted endpoint when forcePathStyle is set', async () => {
+      const selfHosted = createService({
+        endpoint: 'http://garage:3900',
+        forcePathStyle: true,
       });
 
-      const url = new URL(await overridden.getSignedUrl('dumps/a.dump', 900));
+      const url = new URL(await selfHosted.getSignedUrl('dumps/a.dump', 900));
 
-      expect(url.origin).toBe('http://minio:9000');
+      expect(url.origin).toBe('http://garage:3900');
       expect(url.pathname).toBe('/test-bucket/dumps/a.dump');
-    });
-
-    it('keeps virtual-hosted addressing when forcePathStyle is explicitly off', async () => {
-      const derived = createService({ 'r2.forcePathStyle': false });
-
-      const url = new URL(await derived.getSignedUrl('dumps/a.dump', 900));
-
-      expect(url.host).toBe('test-bucket.account.r2.cloudflarestorage.com');
-    });
-  });
-
-  describe('configuration completeness', () => {
-    it.each([
-      ['access key', 'r2.accessKey'],
-      ['secret key', 'r2.secretKey'],
-      ['bucket', 'r2.bucket'],
-    ])('is unavailable when the %s is missing', (_label, key) => {
-      expect(createService({ [key]: undefined }).isAvailable()).toBe(false);
-    });
-
-    it('is available with an endpoint override and S3 credentials', () => {
-      const overridden = createService({
-        'r2.endpoint': 'http://minio:9000',
-        'r2.forcePathStyle': true,
-      });
-
-      expect(overridden.isAvailable()).toBe(true);
     });
   });
 

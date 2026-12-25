@@ -55,7 +55,17 @@
   "error.authFailed": "Access error",
   "error.connectionRefused": "Connection rejected",
   "error.genericFailure": "Backup failed",
-  "storage.legacy": "R2 (environment variables)",
   "storage.partialCopies": "{{saved}} of {{total}} copies",
-  "storage.missingPaths": "Not saved to: {{paths}}"
+  "copies.title": "Copies of this backup",
+  "copies.path": "Path {{number}}",
+  "copies.saved": "Saved",
+  "copies.missing": "Not saved",
+  "copies.reason.notDirectory": "The path, or a part of it, is not a folder (it is a file).",
+  "copies.reason.denied": "Permission denied: Restobase cannot write to this path.",
+  "copies.reason.diskFull": "The disk is full.",
+  "copies.reason.readOnly": "The disk is mounted read-only.",
+  "copies.reason.notFound": "The path does not exist.",
+  "copies.reason.diskError": "Disk read or write error.",
+  "copies.reason.kernelPath": "Path not allowed: it is on /proc, /sys or /dev.",
+  "copies.reason.unknown": "Unrecognized error: {{error}}"
 }

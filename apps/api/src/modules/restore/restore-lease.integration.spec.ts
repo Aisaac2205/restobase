@@ -114,6 +114,7 @@ integration('restore lease PostgreSQL integration', () => {
         username varchar NOT NULL,
         password varchar NOT NULL,
         "serverFingerprint" varchar,
+        "storageConnectionId" uuid,
         "isActive" boolean NOT NULL DEFAULT true,
         "createdAt" timestamp NOT NULL DEFAULT now(),
         "updatedAt" timestamp NOT NULL DEFAULT now()
@@ -409,6 +410,34 @@ integration('restore lease PostgreSQL integration', () => {
     expect(targetRow[0]?.environment).toBe(Environment.PROD);
     expect(await firstDataSource.query('SELECT id FROM restore_jobs')).toHaveLength(0);
     expect(await firstDataSource.query('SELECT "restoreJobId" FROM restore_leases')).toHaveLength(0);
+  });
+
+  it('loads the live target with the password it was registered with', async () => {
+    const connections = new ConnectionsRepository(
+      firstDataSource.getRepository(ConnectionEntity),
+      firstDataSource,
+    );
+    await connections.create({
+      id: target,
+      name: 'Target',
+      slug: 'target-one',
+      environment: Environment.DEV,
+      dbType: DbTypeEnum.POSTGRES,
+      host: 'localhost',
+      port: 5432,
+      database: 'target',
+      username: 'user',
+      password: 'secret',
+    });
+    const ownership = await firstOwnershipService.tryAcquire(target);
+    if (!ownership) throw new Error('ownership was not acquired');
+
+    try {
+      const liveTarget = await firstOwnershipService.findActiveTarget(ownership);
+      expect(liveTarget?.password).toBe('secret');
+    } finally {
+      await firstOwnershipService.release(ownership);
+    }
   });
 
   it('rejects a missing or inactive target during the live preflight session', async () => {

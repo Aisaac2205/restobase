@@ -32,9 +32,9 @@ E2E tests run against a self-contained production-like stack defined in `docker-
 | `redis` | BullMQ queues (`redis:7-alpine`) |
 | `db-test-pg` | Target PostgreSQL instance for backup & restore specs (`postgres:18-alpine`, overridable via `E2E_PG_IMAGE`) |
 | `db-test-mysql` | Target MySQL instance for backup & restore specs (`mysql:8.0`) |
-| `minio` & `minio-init` | Local S3-compatible object storage standing in for Cloudflare R2 via `R2_ENDPOINT` |
+| `garage` | Local S3-compatible object storage, registered by `setup` as the default storage connection |
 
-Because the stack uses isolated Compose naming (`restobase-e2e`), local MinIO, and test-only credentials from `.env.e2e.example`, it requires no cloud account or real secrets and leaves no data behind once torn down.
+Because the stack uses isolated Compose naming (`restobase-e2e`), local Garage storage, and test-only credentials from `.env.e2e.example`, it requires no cloud account or real secrets and leaves no data behind once torn down.
 
 ---
 
@@ -53,7 +53,7 @@ Playwright splits the functional suite into four projects:
 
 ## How to Run End-to-End Tests
 
-Requirements: Node.js (`>=22.23.5 <23`, pinned in `.nvmrc`), `pnpm` 10+, Docker with Compose, and free local ports `5173`, `3000`, `5435`, `3307`, `9000`, and `9001`.
+Requirements: Node.js (`>=22.24.0 <23`, pinned in `.nvmrc`), `pnpm` 10+, Docker with Compose, and free local ports `5173`, `3000`, `5435`, `3307`, and `3900`.
 
 Run from the repository root:
 
@@ -80,5 +80,5 @@ Run from the repository root:
 ## Scope & Limitations
 
 - **Browser coverage**: UI specs currently target Chromium only.
-- **Object storage**: Local MinIO replaces Cloudflare R2 during E2E runs, so R2-specific behavior and cloud network latency are excluded unless `R2_ENDPOINT` is pointed at a real bucket.
+- **Object storage**: E2E runs store backups in a local Garage, so behavior specific to Cloudflare R2 or Amazon S3 and cloud network latency are not covered.
 - **CI execution**: Unit/integration tests, lint, typecheck, audit, and build run in GitHub Actions; the Docker-based E2E suite is run on demand locally.

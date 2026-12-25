@@ -208,6 +208,16 @@ describe('StorageService', () => {
       expect(repository.softDelete).toHaveBeenCalledWith('c1');
     });
 
+    it('refuses to delete a storage in use, naming the connections that use it', async () => {
+      repository.findByIdSafe.mockResolvedValue({ id: 'c1', name: 'NAS', isDefault: false });
+      repository.softDelete.mockResolvedValue({ usedBy: ['Billing', 'Orders'] });
+
+      const refusal = service.delete('c1', {});
+
+      await expect(refusal).rejects.toBeInstanceOf(ConflictException);
+      await expect(refusal).rejects.toThrow('Billing, Orders');
+    });
+
     it('404s a missing connection', async () => {
       repository.findByIdSafe.mockResolvedValue(null);
       await expect(service.delete('gone', {})).rejects.toBeInstanceOf(NotFoundException);

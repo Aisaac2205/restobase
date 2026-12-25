@@ -207,10 +207,11 @@ export class BackupService implements OnApplicationBootstrap {
       );
     }
 
-    // A new job is pinned to the current default for life. With no default the
-    // request fails with the reason rather than writing somewhere unchosen.
-    const { storageConnectionId } = await this.resolveForRequest(() =>
-      this.storageResolver.resolveDefault(),
+    // A new job is pinned for life to its database's storage, or to the current
+    // default. With neither, the request fails with the reason rather than
+    // writing somewhere unchosen.
+    const storageConnectionId = await this.resolveForRequest(() =>
+      this.storageResolver.idForNewBackup(connection.storageConnectionId),
     );
 
     let job: BackupJobEntity | undefined;

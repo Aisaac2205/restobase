@@ -1,9 +1,10 @@
 import type { APIRequestContext } from '@playwright/test';
 import { expectSuccessEnvelope } from './envelope';
-import { MINIO_STACK_URL, storageSettings } from './env';
+import { S3_REGION, S3_STACK_URL, storageSettings } from './env';
 
-/** The storage connection the suite registers for the stack's MinIO bucket. */
-export const E2E_STORAGE_NAME = 'E2E MinIO';
+/** The storage connection the suite registers for the stack's Garage bucket. */
+export const E2E_STORAGE_NAME = 'E2E Garage';
+export const E2E_STORAGE_COLOR = '#06b6d4';
 
 interface ListedStorageConnection {
   id: string;
@@ -12,7 +13,7 @@ interface ListedStorageConnection {
 }
 
 /**
- * Makes the stack's MinIO bucket the default storage connection, the way an
+ * Makes the stack's Garage bucket the default storage connection, the way an
  * admin would from the Storage page, so new backups land where the specs look
  * for them. Idempotent: a later run against the same stack finds the
  * connection and only makes sure it is still the default.
@@ -34,12 +35,11 @@ export async function ensureE2eStorage(api: APIRequestContext): Promise<void> {
       data: {
         name: E2E_STORAGE_NAME,
         storageType: 's3',
-        color: '#06b6d4',
+        color: E2E_STORAGE_COLOR,
         isDefault: true,
-        // The api reaches MinIO by its service name inside the compose network.
-        endpoint: MINIO_STACK_URL,
-        // No region: the provider then signs with `auto`, which MinIO accepts
-        // when it has none configured (support/storage.ts does the same).
+        // The api reaches Garage by its service name inside the compose network.
+        endpoint: S3_STACK_URL,
+        region: S3_REGION,
         bucket,
         // A bare service name cannot serve `<bucket>.<host>` addressing.
         forcePathStyle: true,

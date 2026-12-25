@@ -68,12 +68,12 @@ BETTER_AUTH_ADMIN_PASSWORD=<strong-password>
 CORS_ORIGIN=https://${{restobase-web.RAILWAY_PUBLIC_DOMAIN}}
 
 # Dump storage: no variables. It is configured from the UI (see
-# "Creation order"). The R2_* variables are deprecated.
+# "Creation order").
 ```
 
 > **Reference variables**: `${{Postgres.PGHOST}}` and `${{restobase-web.RAILWAY_PUBLIC_DOMAIN}}` are automatically resolved by Railway to the actual hostname/domain of the referenced resource. They update on their own if you rename services.
 
-> **Storage**: the `R2_*` variables are deprecated and will be removed in the next major version. If you already have them set, the API uses them at boot to create the `R2 (legacy)` storage connection (and logs a warning on every boot); once it exists, you can delete them from the service.
+> **Coming from 1.x with `R2_*` variables?** 2.0 no longer reads them. Follow [upgrading.md](upgrading.md#from-1x-to-20) before deploying it.
 
 ### Variables — `restobase-web`
 

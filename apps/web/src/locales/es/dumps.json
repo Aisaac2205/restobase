@@ -55,7 +55,17 @@
   "error.authFailed": "Error de acceso",
   "error.connectionRefused": "Conexión rechazada",
   "error.genericFailure": "Error en el respaldo",
-  "storage.legacy": "R2 (variables de entorno)",
   "storage.partialCopies": "{{saved}} de {{total}} copias",
-  "storage.missingPaths": "No se guardó en: {{paths}}"
+  "copies.title": "Copias de este respaldo",
+  "copies.path": "Ruta {{number}}",
+  "copies.saved": "Guardada",
+  "copies.missing": "No se guardó",
+  "copies.reason.notDirectory": "La ruta, o una parte de ella, no es una carpeta (es un archivo).",
+  "copies.reason.denied": "Permiso denegado: Restobase no puede escribir en esta ruta.",
+  "copies.reason.diskFull": "No hay espacio en el disco.",
+  "copies.reason.readOnly": "El disco está montado en modo de solo lectura.",
+  "copies.reason.notFound": "La ruta no existe.",
+  "copies.reason.diskError": "Error de lectura o escritura del disco.",
+  "copies.reason.kernelPath": "Ruta no permitida: está en /proc, /sys o /dev.",
+  "copies.reason.unknown": "Error no reconocido: {{error}}"
 }

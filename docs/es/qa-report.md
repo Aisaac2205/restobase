@@ -32,9 +32,9 @@ Las pruebas E2E se ejecutan contra una copia completa y aislada de Restobase def
 | `redis` | Colas de BullMQ (`redis:7-alpine`) |
 | `db-test-pg` | Instancia PostgreSQL de prueba para backups y restores (`postgres:18-alpine`, configurable vía `E2E_PG_IMAGE`) |
 | `db-test-mysql` | Instancia MySQL de prueba para backups y restores (`mysql:8.0`) |
-| `minio` y `minio-init` | Almacenamiento de objetos compatible con S3 en lugar de Cloudflare R2 mediante `R2_ENDPOINT` |
+| `garage` | Almacenamiento de objetos local compatible con S3, que `setup` registra como conexión de almacenamiento predeterminada |
 
-Al usar un proyecto Compose dedicado (`restobase-e2e`), MinIO local y credenciales exclusivas de prueba en `.env.e2e.example`, no requiere cuenta en la nube ni secretos reales, y no deja datos residuales al detenerse.
+Al usar un proyecto Compose dedicado (`restobase-e2e`), Garage local y credenciales exclusivas de prueba en `.env.e2e.example`, no requiere cuenta en la nube ni secretos reales, y no deja datos residuales al detenerse.
 
 ---
 
@@ -53,7 +53,7 @@ Playwright divide la suite funcional en cuatro proyectos:
 
 ## Cómo ejecutar las pruebas End-to-End
 
-Requisitos: Node.js (`>=22.23.5 <23`, fijado en `.nvmrc`), `pnpm` 10+, Docker con Compose y los puertos locales `5173`, `3000`, `5435`, `3307`, `9000` y `9001` disponibles.
+Requisitos: Node.js (`>=22.24.0 <23`, fijado en `.nvmrc`), `pnpm` 10+, Docker con Compose y los puertos locales `5173`, `3000`, `5435`, `3307` y `3900` disponibles.
 
 Ejecutar desde la raíz del repositorio:
 
@@ -80,5 +80,5 @@ Ejecutar desde la raíz del repositorio:
 ## Alcance y limitaciones
 
 - **Navegadores**: las specs de UI corren actualmente en Chromium.
-- **Almacenamiento de objetos**: MinIO local reemplaza a Cloudflare R2 en las ejecuciones E2E, por lo que no se mide la latencia de red hacia R2 ni comportamientos exclusivos de R2 salvo que se configure un bucket real.
+- **Almacenamiento de objetos**: Las ejecuciones E2E guardan los respaldos en un Garage local, por lo que no se cubren los comportamientos propios de Cloudflare R2 o Amazon S3 ni la latencia de red hacia la nube.
 - **Ejecución en CI**: lint, typecheck, auditoría, build y tests unitarios/integración corren en GitHub Actions; la suite E2E con Docker se ejecuta bajo demanda de forma local.

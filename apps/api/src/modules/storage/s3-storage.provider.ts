@@ -12,33 +12,36 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
 import { StorageObject } from '../backup/interfaces/storage-object.interface';
 import { StorageProvider, StorageRequestOptions } from '../backup/storage-provider.interface';
-import type { S3StorageConfig } from './legacy-r2-config';
+
+/** What an S3-compatible provider (R2, S3, self-hosted) needs to reach one bucket. */
+export interface S3StorageConfig {
+  endpoint: string;
+  /** Null for R2, which takes `auto`. */
+  region?: string | null;
+  bucket: string;
+  accessKey: string;
+  secretKey: string;
+  forcePathStyle: boolean;
+}
 
 /** S3 DeleteObjects accepts at most 1000 keys per request. */
 const S3_DELETE_BATCH_SIZE = 1000;
 
+/** Below the 5 s the container healthcheck waits for `/health`. */
+const HEALTH_TIMEOUT_MS = 3_000;
+
 /**
  * An S3-compatible bucket: Cloudflare R2, Amazon S3 or a self-hosted store.
  * They differ only in endpoint, region and path-style addressing, all of which
- * come from the config. A null config builds an unavailable provider.
+ * come from the config.
  */
 export class S3StorageProvider implements StorageProvider {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly logger: Logger;
 
-  constructor(config: S3StorageConfig | null, loggerContext = 'S3StorageProvider') {
+  constructor(config: S3StorageConfig, loggerContext = 'S3StorageProvider') {
     this.logger = new Logger(loggerContext);
-
-    if (!config) {
-      this.bucket = '';
-      this.client = new S3Client({
-        region: 'auto',
-        endpoint: 'http://localhost:0',
-        credentials: { accessKeyId: '', secretAccessKey: '' },
-      });
-      return;
-    }
 
     this.bucket = config.bucket;
 
@@ -91,6 +94,7 @@ export class S3StorageProvider implements StorageProvider {
           Bucket: this.bucket,
           MaxKeys: 1,
         }),
+        { abortSignal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) },
       );
       const latencyMs = Date.now() - start;
       const result = { status: 'up' as const, latencyMs };

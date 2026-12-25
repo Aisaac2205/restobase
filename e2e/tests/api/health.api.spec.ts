@@ -12,7 +12,7 @@ test.describe('stack health', () => {
     const { data } = await response.json();
     expect(data.status).toBe('ok');
     expect(data.info.database.status).toBe('up');
-    // The default storage connection: in this stack, the MinIO bucket that the
+    // The default storage connection: in this stack, the Garage bucket that the
     // setup project registers through the API.
     expect(data.info.storage.status).toBe('up');
     expect(data.info.storage.name).toBe(E2E_STORAGE_NAME);

@@ -29,12 +29,12 @@ export function RetentionCalculator({ locale = 'es' }: RetentionCalculatorProps)
       className="w-full rounded-xl border border-white/10 bg-zinc-950/90 p-4 sm:p-5 font-sans space-y-4 shadow-inner"
       data-ui
     >
-      <div className="flex items-center justify-between border-b border-white/5 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/5 pb-2">
         <span className="text-[11px] font-mono text-zinc-400">
           {isEn ? 'cost_simulator' : 'simulador_costos'}
         </span>
         <span className="font-mono text-[10px] text-zinc-500">
-          {isEn ? 'zero_egress' : 'cero_egress'}
+          {isEn ? 'Example with R2 prices' : 'Ejemplo con precios de R2'}
         </span>
       </div>
 

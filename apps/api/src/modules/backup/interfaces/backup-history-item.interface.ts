@@ -13,9 +13,9 @@ export interface BackupHistoryItem {
   dbType: DbTypeEnum | null;
   status: JobStatus;
   fileKey: string | null;
-  /** The storage connection the dump was written to; null for R2_* era jobs. */
+  /** The storage connection the dump was written to; null when none was assigned. */
   storageConnectionId?: string | null;
-  /** The storage connection's label (history listing); null for R2_* era jobs. */
+  /** The storage connection's label (history listing); null without one. */
   storageName?: string | null;
   storageColor?: string | null;
   storageType?: StorageType | null;
