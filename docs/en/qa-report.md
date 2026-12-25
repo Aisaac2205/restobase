@@ -53,7 +53,7 @@ Playwright splits the functional suite into four projects:
 
 ## How to Run End-to-End Tests
 
-Requirements: Node.js (`>=22.23.5 <23`, pinned in `.nvmrc`), `pnpm` 10+, Docker with Compose, and free local ports `5173`, `3000`, `5435`, `3307`, and `3900`.
+Requirements: Node.js (`>=22.24.0 <23`, pinned in `.nvmrc`), `pnpm` 10+, Docker with Compose, and free local ports `5173`, `3000`, `5435`, `3307`, and `3900`.
 
 Run from the repository root:
 

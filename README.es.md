@@ -109,7 +109,7 @@ Es una configuración real, no una garantía. Su costo depende del tamaño de la
 ### Requisitos
 
 - **Para ejecutarlo:** Docker y Docker Compose, y un lugar donde guardar los volcados: un bucket de Cloudflare R2 o compatible con S3 con sus claves de acceso, o un disco o NAS montado en el servidor.
-- **Para desarrollarlo:** Node.js 22 (22.23.5 o posterior) y pnpm 10.
+- **Para desarrollarlo:** Node.js 22 (22.24.0 o posterior) y pnpm 10.
 - **Base de datos de control** (el estado propio de Restobase: conexiones, auditoría, horarios, metadatos de los volcados): PostgreSQL 16 o posterior. No se admiten otros motores, y la [configuración de TypeORM](apps/api/src/config/database.config.ts) es exclusiva de PostgreSQL. El stack de Compose la provee, junto con Redis 7.
 - **Bases de datos que se respaldan:** PostgreSQL o MySQL. Consulte [conexión a bases de datos en la nube](docs/es/connecting-cloud-databases.md) y [conexión a bases de datos on-premise](docs/es/connecting-on-premise-databases.md).
 
@@ -190,7 +190,7 @@ Detalles completos, con referencias al código: [modelo de seguridad](docs/es/se
 
 | Capa                | Tecnología                                     | Versión  |
 | ------------------- | ---------------------------------------------- | -------- |
-| Runtime             | Node.js                                        | 22 (≥ 22.23.5) |
+| Runtime             | Node.js                                        | 22 (≥ 22.24.0) |
 | Gestor de paquetes  | pnpm workspaces                                | ≥ 10     |
 | Lenguaje            | TypeScript                                     | ^5.9.3   |
 | Backend             | NestJS                                         | ^11.2.8  |

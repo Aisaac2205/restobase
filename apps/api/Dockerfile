@@ -1,5 +1,5 @@
 # ── Stage 1: Base ──────────────────────────────────────────────
-FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS base
+FROM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS base
 RUN corepack enable
 # Majors of the PostgreSQL client (pg_dump / pg_restore) installed side by side
 # under /usr/lib/postgresql/<major>/bin. The API dumps with the client of the
