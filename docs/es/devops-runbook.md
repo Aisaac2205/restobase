@@ -228,7 +228,7 @@ Para un deploy rutinario (nueva versión de imagen):
 6. Smoke test: listar conexiones, disparar un backup manual, verificar que aparezca.
 
 Para un upgrade de versión mayor:
-- Leer las notas de migración del release.
+- Leer [upgrading.md](upgrading.md) y las notas de migración del release.
 - Tomar un backup manual de la DB de control **antes** del deploy.
 - Tener un plan de rollback documentado por escrito.
 

@@ -293,6 +293,7 @@ pnpm --filter @restobase/web build
 | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | [connecting-cloud-databases.md](docs/en/connecting-cloud-databases.md)           | Managed DB setup: Neon, RDS, Supabase, Azure, GCP    |
 | [connecting-on-premise-databases.md](docs/en/connecting-on-premise-databases.md) | On-prem patterns: self-host, VPN, SSH tunnel         |
+| [upgrading.md](docs/en/upgrading.md)                                             | Before a new major version: 1.x to 2.0               |
 | [devops-runbook.md](docs/en/devops-runbook.md)                                   | Pre-prod checklist, monitoring, rotations, incidents |
 | [disaster-recovery.md](docs/en/disaster-recovery.md)                             | Cold rebuild, recovery scenarios, drills             |
 | [troubleshooting.md](docs/en/troubleshooting.md)                                 | Symptom → cause → fix index                          |

@@ -77,8 +77,8 @@ async function savedSessionIsValid(playwright: PlaywrightApi, adminEmail: string
   }
 }
 
-// The api boots without storage variables (R2_* is deprecated), so backups have
-// nowhere to go until an admin adds a storage connection. This registers the
+// Storage is not configured through variables, so a fresh stack has nowhere to
+// put backups until an admin adds a storage connection. This registers the
 // stack's Garage bucket as the default one, through the API like the UI does.
 setup('register the Garage bucket as the default storage connection', async ({ playwright }) => {
   const api = await newApiContext(playwright, AUTH_STATE_FILE);

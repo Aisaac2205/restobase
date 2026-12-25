@@ -196,7 +196,7 @@ volumes:
         {
           type: 'callout',
           tone: 'info',
-          text: 'The R2_* environment variables are deprecated and will be removed in the next major version. An install that still sets them gets an "R2 (legacy)" storage connection created from them at startup, after which they can be removed.',
+          text: 'The R2_* environment variables are no longer read since version 2.0. Before upgrading an install that used them, start the latest 1.x release once with them set, so its bucket and existing backups move to an "R2 (legacy)" storage connection. The steps are in docs/en/upgrading.md in the repository.',
         },
         {
           type: 'subheading',

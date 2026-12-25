@@ -30,6 +30,7 @@ Modos de falla comunes en instalación, configuración y operación, con diagnó
 | Conexión de almacenamiento R2: `EPROTO SSL alert 40` desde la API | [§4.3](#43-r2-ssl-alert-40) |
 | Docker: container del web en restart loop, `99-config.sh: not found` | [§4.4](#44-shebang-de-script-con-crlf) |
 | Producción: la API no arranca con `REDIS_HOST is required in production` | [§4.5](#45-falta-el-destino-de-redis-en-producción) |
+| Al actualizar a la 2.0: la API no arranca con `Cannot upgrade: N completed backup(s) have no storage connection` | [upgrading.md](upgrading.md#si-la-api-no-arranca-y-dice-cannot-upgrade) |
 | Audit logs muestran todos `environment: dev` aunque sean operaciones PROD | [§5.1](#51-audit-environment-defaultea-a-dev) |
 
 ---
@@ -254,7 +255,7 @@ FROM cronjobs WHERE name = '<nombre del job>';
 
 **Causa**: El account ID del endpoint de la conexión (`https://<account-id>.r2.cloudflarestorage.com`) está mal, produciendo un hostname inválido. A menudo se confunde con la access key.
 
-**Fix**: En **Almacenamiento**, editar la conexión y verificar el account ID del endpoint en el Cloudflare Dashboard (arriba a la derecha en cualquier pantalla de cuenta, hex de 32 chars). Es **distinto** de la access key (que se genera al crear un R2 API Token). Validar con **Probar**. En instalaciones que todavía usan las `R2_*` obsoletas, revisar `R2_ACCOUNT_ID`.
+**Fix**: En **Almacenamiento**, editar la conexión y verificar el account ID del endpoint en el Cloudflare Dashboard (arriba a la derecha en cualquier pantalla de cuenta, hex de 32 chars). Es **distinto** de la access key (que se genera al crear un R2 API Token). Validar con **Probar**.
 
 ### 4.4 Shebang de script con CRLF
 
