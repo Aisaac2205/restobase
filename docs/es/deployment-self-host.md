@@ -44,6 +44,8 @@ El Web responde en `http://localhost:5173` y reenvía las peticiones a `/api` ha
 
 ### Actualizar y volver a una versión anterior
 
+Pasar a una nueva versión mayor (de 1.x a 2.0) tiene pasos adicionales: lea antes [upgrading.md](upgrading.md).
+
 Las actualizaciones son explícitas. La nueva API ejecuta sus migraciones al arrancar y nada las revierte al volver a una versión anterior (vea la [sección 8](#8-comportamiento-de-migración)), por eso conviene respaldar antes la base de control.
 
 ```bash
@@ -152,7 +154,7 @@ Referencia completa en [environment-variables.md](environment-variables.md). La 
 | `RESTORE_TIMEOUT_MS` | no (default `1800000`) | Límite de tiempo en milisegundos para una restauración completa, contado desde que empieza a ejecutarse: la descarga desde el almacenamiento de objetos y la CLI `pg_restore` / `mysql` en conjunto. Una restauración que lo supera falla y la cola sigue con la siguiente. El intercambio final de una restauración de MySQL nunca se corta a la mitad: termina o se revierte, y uno que termina tarde cuenta como restauración completada. Aumenta el valor si tus restauraciones tardan legítimamente más |
 | `RESTORE_LOCK_WAIT_TIMEOUT_MS` | no (default `30000`) | Milisegundos que una restauración espera cada bloqueo que otra sesión mantiene sobre las tablas del destino antes de fallar y dejar el destino sin cambios: una restauración de PostgreSQL cancela la sentencia de `pg_restore` que lleva esperando tanto tiempo, lo que revierte la restauración, y una de MySQL lo aplica a cada paso del intercambio final. Rige por cada intento de bloqueo, y mientras tanto las consultas de la aplicación del destino sobre esas tablas esperan |
 
-> **Almacenamiento**: no requiere variables. Las conexiones de almacenamiento (R2, S3 o Local) se crean desde la página **Almacenamiento** después del primer login, y sus credenciales quedan cifradas en la base de control con `ENCRYPTION_KEY`. Las variables `R2_*` están obsoletas: si siguen seteadas, la API crea con ellas la conexión `R2 (legacy)` al arrancar y registra un aviso; se eliminan en la próxima versión major (ver [environment-variables.md](environment-variables.md)).
+> **Almacenamiento**: no requiere variables. Las conexiones de almacenamiento (R2, S3 o Local) se crean desde la página **Almacenamiento** después del primer login, y sus credenciales quedan cifradas en la base de control con `ENCRYPTION_KEY`.
 
 > **Red de Redis**: mantenga Redis en una red privada (la red de Docker o la red privada de Railway). Si debe atravesar una red pública, conéctese con una `REDIS_URL` con `rediss://` o defina `REDIS_TLS=true`.
 

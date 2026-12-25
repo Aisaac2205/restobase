@@ -42,7 +42,6 @@ apps/api/src/
 │
 ├── config/
 │   ├── database.config.ts       # TypeORM + PostgreSQL
-│   ├── r2.config.ts             # Deprecated R2_* (only to create `R2 (legacy)`)
 │   └── env.validation.ts        # Env validation with Joi
 │
 ├── connections/                 # Seed script for initial connections

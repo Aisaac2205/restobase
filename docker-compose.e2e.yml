@@ -81,7 +81,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required (see .env.e2e.example)}
       REDIS_TLS: ${REDIS_TLS:-false}
 
-      # No storage variables: the deprecated R2_* stay unset, and the e2e setup
+      # No storage variables: storage lives in the database, and the e2e setup
       # project registers the Garage bucket as a storage connection through the
       # API, the way an admin does from the Storage page.
     depends_on:

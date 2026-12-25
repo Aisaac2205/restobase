@@ -68,12 +68,12 @@ BETTER_AUTH_ADMIN_PASSWORD=<password-fuerte>
 CORS_ORIGIN=https://${{restobase-web.RAILWAY_PUBLIC_DOMAIN}}
 
 # Storage de dumps: sin variables. Se configura desde la UI (ver
-# "Orden de creación"). Las R2_* están obsoletas.
+# "Orden de creación").
 ```
 
 > **Reference variables**: `${{Postgres.PGHOST}}` y `${{restobase-web.RAILWAY_PUBLIC_DOMAIN}}` son resueltas automáticamente por Railway al hostname/dominio real del recurso referenciado. Cambian solas si renombrás services.
 
-> **Storage**: las `R2_*` están obsoletas y se eliminan en la próxima versión major. Si ya las tenías seteadas, al arrancar la API crea con ellas la conexión `R2 (legacy)` (y loguea un aviso en cada arranque); una vez creada, podés borrarlas del service.
+> **¿Venís de una 1.x con variables `R2_*`?** La 2.0 ya no las lee. Seguí [upgrading.md](upgrading.md#de-1x-a-20) antes de desplegarla.
 
 ### Variables — `restobase-web`
 
