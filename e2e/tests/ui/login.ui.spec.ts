@@ -192,7 +192,9 @@ test.describe('login page', () => {
       await expect(page).toHaveURL(/\/login$/);
       await expect(login.heading).toBeVisible();
       // The session is gone: a protected route sends the visitor back to the login.
-      await page.goto('/');
+      // Requests the dashboard still had in flight answer 401, and the app then
+      // loads /login once more, which can abort this navigation: go again.
+      await expect(() => page.goto('/')).toPass();
       await expect(page).toHaveURL(/\/login$/);
 
       // Logging out ended only the session this test created. disableCookieCache

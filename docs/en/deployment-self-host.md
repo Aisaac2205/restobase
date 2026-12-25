@@ -44,6 +44,8 @@ The Web answers on `http://localhost:5173` and proxies `/api` to the API, which 
 
 ### Upgrading and rolling back
 
+Moving to a new major version (1.x to 2.0) has extra steps: read [upgrading.md](upgrading.md) first.
+
 Upgrades are explicit. The new API runs its migrations when it starts and nothing reverts them on a downgrade (see [§8](#8-migration-behavior)), so back up the control database first:
 
 ```bash
@@ -152,7 +154,7 @@ Full reference in [environment-variables.md](environment-variables.md). The tabl
 | `RESTORE_TIMEOUT_MS` | no (default `1800000`) | Time limit in milliseconds for a whole restore, counted from when it starts running: the download from object storage and the `pg_restore` / `mysql` CLI together. A restore that goes past it fails and the queue moves on. The final swap of a MySQL restore is never cut in half: it finishes or rolls back, and a swap that finishes late still counts as a completed restore. Raise it if your restores legitimately take longer |
 | `RESTORE_LOCK_WAIT_TIMEOUT_MS` | no (default `30000`) | Milliseconds a restore waits for each lock another session holds on the target's tables before failing and leaving the target unchanged: a PostgreSQL restore cancels the `pg_restore` statement that has waited this long, which rolls the restore back, and a MySQL restore applies it to each step of the final swap. It applies per lock attempt, and the target application's queries on those tables wait meanwhile |
 
-> **Storage**: no variables required. Storage connections (R2, S3 or Local) are created from the **Storage** page after the first login, and their credentials are stored encrypted in the control database with `ENCRYPTION_KEY`. The `R2_*` variables are deprecated: if they are still set, the API uses them at boot to create the `R2 (legacy)` storage connection and logs a warning; they will be removed in the next major version (see [environment-variables.md](environment-variables.md)).
+> **Storage**: no variables required. Storage connections (R2, S3 or Local) are created from the **Storage** page after the first login, and their credentials are stored encrypted in the control database with `ENCRYPTION_KEY`.
 
 > **Redis network**: keep Redis on a private network (the Docker network, or Railway private networking). If it must cross a public network, connect with a `rediss://` `REDIS_URL` or set `REDIS_TLS=true`.
 

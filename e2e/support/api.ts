@@ -50,6 +50,15 @@ export async function assertOk(response: APIResponse, what: string): Promise<voi
 }
 
 /**
+ * The seeded admin's password, as Better Auth's `admin/create-user`,
+ * `admin/set-user-password` and `admin/set-role` want it next to their own
+ * fields: they refuse a request that does not confirm it.
+ */
+export function adminConfirmation(): { currentPassword: string } {
+  return { currentPassword: adminCredentials().password };
+}
+
+/**
  * Deletes a connection as the seeded admin. A PROD connection takes the
  * step-up confirmation the API asks for (its exact name and the admin's
  * password); any other connection is deleted without a body.

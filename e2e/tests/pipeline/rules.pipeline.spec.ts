@@ -13,6 +13,9 @@ import { MYSQL_SOURCE } from '../../support/sources';
 
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
+/** The network of docker-compose.e2e.yml, whose project name is pinned. */
+const STACK_NETWORK = 'restobase-e2e_default';
+
 test.describe('restore requests', () => {
   for (const isDryRun of [false, true]) {
     test(`refuses a target in production, ${isDryRun ? 'dry run included' : 'for a real restore'}`, async ({
@@ -42,11 +45,12 @@ test.describe('restore requests', () => {
       adminApi,
     }) => {
       const { database, connection: prod } = await restoreTarget(dbType, 'prod');
-      // A trailing dot is the same host for DNS and a different string for the
-      // unique index on the target, so only the server's own identity can tell.
+      // Docker also answers to `<service>.<network>`: the same server under a
+      // name that nothing in the request ties to the first, so only the
+      // server's own identity can tell.
       const { connection: alias } = await createConnection({
         ...database.settings,
-        host: `${database.settings.host}.`,
+        host: `${database.settings.host}.${STACK_NETWORK}`,
         environment: 'qa',
       });
 

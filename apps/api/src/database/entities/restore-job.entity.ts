@@ -18,7 +18,7 @@ export class RestoreJobEntity {
   @Column({ type: 'varchar', nullable: true })
   storageKey!: string | null;
 
-  /** The storage connection the dump was read from; null means R2_*. */
+  /** The storage connection the dump was read from; null on restores from before 1.62.0. */
   @Column({ type: 'uuid', nullable: true })
   storageConnectionId!: string | null;
 

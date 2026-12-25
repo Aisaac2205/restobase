@@ -37,6 +37,8 @@ function withDatabaseName(adminUrl: string, databaseName: string): string {
   return url.toString();
 }
 
+const STORAGE_ID = '00000000-0000-4000-8000-0000000005a1';
+
 const adminDatabaseUrl = resolveAdminDatabaseUrl();
 const integration = adminDatabaseUrl ? describe : describe.skip;
 
@@ -78,6 +80,12 @@ integration('jobs analytics PostgreSQL integration', () => {
       extra: { max: 1 },
     });
     await dataSource.initialize();
+    // A completed backup must say which storage holds its file.
+    await dataSource.query(
+      `INSERT INTO storage_connections (id, name, slug, "storageType", color)
+       VALUES ($1, 'Test storage', 'test-storage', 's3', '#8b5cf6')`,
+      [STORAGE_ID],
+    );
 
     repository = new JobsAnalyticsRepository(
       dataSource.getRepository(BackupJobEntity),
@@ -117,8 +125,8 @@ integration('jobs analytics PostgreSQL integration', () => {
   }): Promise<void> {
     await dataSource.query(
       `INSERT INTO backup_jobs
-         (id, "connectionId", environment, status, "fileKey", "triggeredBy", "fileSizeMb", "startedAt", "completedAt", "createdAt")
-       VALUES ($1, $2, $3, $4, 'analytics-test.dump', 'analytics-test', $5, $6, $7, $8::timestamp)`,
+         (id, "connectionId", environment, status, "fileKey", "triggeredBy", "fileSizeMb", "startedAt", "completedAt", "createdAt", "storageConnectionId")
+       VALUES ($1, $2, $3, $4, 'analytics-test.dump', 'analytics-test', $5, $6, $7, $8::timestamp, $9)`,
       [
         row.id,
         row.connectionId,
@@ -128,6 +136,7 @@ integration('jobs analytics PostgreSQL integration', () => {
         row.startedAt ? `${row.startedAt}` : null,
         row.completedAt ? `${row.completedAt}` : null,
         row.createdAt,
+        STORAGE_ID,
       ],
     );
   }

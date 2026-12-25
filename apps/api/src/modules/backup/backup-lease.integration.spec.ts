@@ -35,6 +35,8 @@ function withDatabaseName(adminUrl: string, databaseName: string): string {
   return url.toString();
 }
 
+const STORAGE_ID = '00000000-0000-4000-8000-0000000005a1';
+
 const adminDatabaseUrl = resolveAdminDatabaseUrl();
 const integration = adminDatabaseUrl ? describe : describe.skip;
 
@@ -92,6 +94,12 @@ integration('backup lease PostgreSQL integration', () => {
     });
     await firstDataSource.initialize();
     await secondDataSource.initialize();
+    // A completed backup must say which storage holds its file.
+    await firstDataSource.query(
+      `INSERT INTO storage_connections (id, name, slug, "storageType", color)
+       VALUES ($1, 'Test storage', 'test-storage', 's3', '#8b5cf6')`,
+      [STORAGE_ID],
+    );
 
     firstRepository = new BackupLeaseRepository(firstDataSource);
     secondRepository = new BackupLeaseRepository(secondDataSource);
@@ -131,9 +139,9 @@ integration('backup lease PostgreSQL integration', () => {
     // default for environment), unlike the hand-written table this suite
     // used to create.
     await firstDataSource.query(
-      `INSERT INTO backup_jobs (id, "connectionId", environment, status, "fileKey", "triggeredBy")
-       VALUES ($1, $2, $3, $4, 'conn/manual/fencing.dump', 'fencing-test')`,
-      [id, jobConnectionId, Environment.PROD, status],
+      `INSERT INTO backup_jobs (id, "connectionId", environment, status, "fileKey", "triggeredBy", "storageConnectionId")
+       VALUES ($1, $2, $3, $4, 'conn/manual/fencing.dump', 'fencing-test', $5)`,
+      [id, jobConnectionId, Environment.PROD, status, STORAGE_ID],
     );
   }
 

@@ -19,10 +19,11 @@ interface Section {
 const SECTIONS: Section[] = [
   { link: 'Dashboard', path: '/', heading: 'Dashboard' },
   { link: 'Backups', path: '/dumps', heading: 'Dumps' },
-  { link: 'Cleanup', path: '/cleanup', heading: 'Cleanup' },
   { link: 'Restore', path: '/restore', heading: 'Restore' },
   { link: 'Cronjobs', path: '/cronjobs', heading: 'Cronjobs' },
+  { link: 'Cleanup', path: '/cleanup', heading: 'Cleanup' },
   { link: 'Connections', path: '/connections', heading: 'Connections' },
+  { link: 'Storage', path: '/storage', heading: 'Storage' },
   { link: 'Users', path: '/users', heading: 'Users' },
   { link: 'Audit', path: '/audit', heading: 'Audit' },
 ];

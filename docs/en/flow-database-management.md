@@ -58,8 +58,6 @@ GET    /backups/:id                    Gets a backup job by ID
 
 Every endpoint requires a valid session (Better Auth).
 
-`GET /backups/r2` and `GET /backups/r2/enriched` still answer as deprecated aliases of `/backups/stored*` (with the `Deprecation: true` and `Link: <…>; rel="successor-version"` headers) and will be removed in the next minor version.
-
 ---
 
 ## PROD rules (security invariants)

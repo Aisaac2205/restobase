@@ -23,7 +23,7 @@ Desde la raíz del repositorio:
 | 5 | `pnpm test:e2e` | Ejecuta la suite. |
 | 6 | `pnpm docker:e2e:down` | Detiene el stack y borra sus datos. |
 
-Una ejecución correcta termina con `276 passed` y `1 skipped` (los números crecen a medida que se agregan suites). Las specs de defectos conocidos del producto están escritas para fallar y cuentan como pasadas, y el único test omitido solo se ejecuta contra un PostgreSQL antiguo; ver [Defectos conocidos](#defectos-conocidos) y [Tests de backup y restore](#tests-de-backup-y-restore).
+Una ejecución correcta termina con `383 passed`, sin fallos ni omitidos (el número crece a medida que se agregan suites). Las specs de defectos conocidos del producto están escritas para fallar y cuentan como pasadas; ver [Defectos conocidos](#defectos-conocidos). El CI no ejecuta esta suite: ejecútala antes de mergear un cambio en el contrato de la API, los textos de la web o el pipeline de respaldos.
 
 > El primer `pnpm docker:e2e` construye las imágenes y tarda cerca de 3 minutos. Los arranques siguientes son mucho más rápidos.
 
@@ -116,7 +116,7 @@ Archivos de specs de la API:
 | `auth.api.spec.ts` | Smoke: `GET /connections` responde 401 sin sesión y 200 con sesión |
 | `sign-in.api.spec.ts` | Contraseña incorrecta y correo desconocido, consulta de sesión, cookies alteradas, registro público cerrado, límite de inicios de sesión |
 | `authorization.api.spec.ts` | 401 sin sesión y 403 para un usuario no admin, un test por endpoint de admin; `GET /me/permissions` para un cliente anónimo, un admin y un usuario normal |
-| `connections.api.spec.ts` | CRUD de conexiones (una actualización conserva el motor si no lo indica), validaciones (una actualización rechaza `null` con 400), sin contraseña en las respuestas, `test-raw`, probar una conexión guardada |
+| `connections.api.spec.ts` | CRUD de conexiones (una actualización conserva el motor si no lo indica), validaciones (una actualización rechaza `null` con 400), sin contraseña en las respuestas, una sola conexión activa por base de datos, la contraseña que se vuelve a pedir para cambiar el servidor, `test-raw`, probar una conexión guardada |
 | `cronjobs.api.spec.ts` | Crear, actualizar y pausar o reanudar cronjobs; una actualización mantiene programado un cronjob activo (`nextRunAt` no nulo en la respuesta y al releerlo) y una expresión nueva mueve su próxima ejecución; `null` se rechaza con 400 salvo en los límites de retención, a los que elimina |
 | `error-envelope.api.spec.ts` | El cuerpo de error para 400, 401, 403 y 404, el cuerpo de éxito, ids que no son UUID |
 | `read-contracts.api.spec.ts` | Forma e invariantes de los conteos (los totales suman, los conteos son enteros no negativos, las listas son arreglos) de los endpoints de jobs, analítica (la serie diaria y la salud por conexión, `GET /jobs/analytics/connections-health`: tasa de éxito entre 0 y 1 o null, mediana no mayor que el percentil 95, frescura igual a `ok`, `late`, `stale` o `unknown`, conexiones ordenadas por nombre, 400 ante una ventana inválida), backups, restores y auditoría; las tablas de jobs casi nunca están vacías porque el proyecto `pipeline` las llena |

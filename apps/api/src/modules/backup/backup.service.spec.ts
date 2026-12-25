@@ -493,7 +493,7 @@ describe('BackupService', () => {
       expect(dumps.map((d) => d.storageConnectionId)).toEqual(['st-up']);
     });
 
-    it('lists every dump of every storage for GET /backups/r2, tagged with its storage', async () => {
+    it('lists every dump of every storage for GET /backups/stored, tagged with its storage', async () => {
       mockStorageResolver.resolveActive.mockResolvedValue([
         storage('st-r2', jest.fn().mockResolvedValue([
           object('prod-db/daily/a.dump', 1),

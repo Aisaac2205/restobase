@@ -7,13 +7,12 @@ import {
   Body,
   Query,
   Req,
-  Res,
   HttpCode,
   HttpStatus,
   Sse,
   NotFoundException,
 } from '@nestjs/common';
-import { Request, Response } from 'express';
+import { Request } from 'express';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { RequirePermission } from '../../common/authorization';
@@ -32,17 +31,6 @@ interface MessageEvent {
   id?: string;
   type?: string;
   retry?: number;
-}
-
-/**
- * The `/backups/r2*` paths still answer, as before, until the next minor
- * version: they are deprecated aliases of `/backups/stored*`, and say so in the
- * `Deprecation` and `Link` headers (RFC 9745 / RFC 8288).
- */
-function markLegacyRoute(req: Request, res: Response, successor: string): void {
-  if (!/\/backups\/r2(\/|\?|$)/.test(req.originalUrl ?? req.url)) return;
-  res.setHeader('Deprecation', 'true');
-  res.setHeader('Link', `</api/backups/${successor}>; rel="successor-version"`);
 }
 
 @Controller('backups')
@@ -80,19 +68,13 @@ export class BackupController {
     return this.service.getHistory(query);
   }
 
-  @Get(['stored/enriched', 'r2/enriched'])
-  listEnrichedDumps(
-    @Query() query: ListEnrichedDumpsQueryDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    markLegacyRoute(req, res, 'stored/enriched');
+  @Get('stored/enriched')
+  listEnrichedDumps(@Query() query: ListEnrichedDumpsQueryDto) {
     return this.service.listStoredDumps(query.connectionSlug, query.category);
   }
 
-  @Get(['stored', 'r2'])
-  listAllStoredDumps(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    markLegacyRoute(req, res, 'stored');
+  @Get('stored')
+  listAllStoredDumps() {
     return this.service.listAllStoredDumps();
   }
 

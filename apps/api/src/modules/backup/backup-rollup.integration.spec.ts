@@ -49,6 +49,8 @@ function addSeconds(timestamp: string, seconds: number): string {
     .replace('Z', '');
 }
 
+const STORAGE_ID = '00000000-0000-4000-8000-0000000005a1';
+
 const adminDatabaseUrl = resolveAdminDatabaseUrl();
 const integration = adminDatabaseUrl ? describe : describe.skip;
 
@@ -146,6 +148,12 @@ integration('backup daily rollup PostgreSQL integration', () => {
       entities: [BackupJobEntity, BackupDailyRollupEntity, RestoreJobEntity],
     });
     await dataSource.initialize();
+    // A completed backup must say which storage holds its file.
+    await dataSource.query(
+      `INSERT INTO storage_connections (id, name, slug, "storageType", color)
+       VALUES ($1, 'Test storage', 'test-storage', 's3', '#8b5cf6')`,
+      [STORAGE_ID],
+    );
 
     backupRepository = new BackupRepository(dataSource.getRepository(BackupJobEntity), dataSource);
     analyticsRepository = new JobsAnalyticsRepository(
@@ -179,8 +187,8 @@ integration('backup daily rollup PostgreSQL integration', () => {
         row.durationSeconds === undefined ? null : addSeconds(row.createdAt, row.durationSeconds);
       await dataSource.query(
         `INSERT INTO backup_jobs
-           (id, "connectionId", environment, status, "fileKey", "triggeredBy", "fileSizeMb", "startedAt", "completedAt", "createdAt")
-         VALUES ($1, $2, $3, $4, $5, 'rollup-test', $6, $7, $8, $9::timestamp)`,
+           (id, "connectionId", environment, status, "fileKey", "triggeredBy", "fileSizeMb", "startedAt", "completedAt", "createdAt", "storageConnectionId")
+         VALUES ($1, $2, $3, $4, $5, 'rollup-test', $6, $7, $8, $9::timestamp, $10)`,
         [
           idOf(row.key),
           row.connectionId,
@@ -191,6 +199,7 @@ integration('backup daily rollup PostgreSQL integration', () => {
           startedAt,
           completedAt,
           row.createdAt,
+          STORAGE_ID,
         ],
       );
     }
@@ -515,9 +524,9 @@ integration('backup daily rollup PostgreSQL integration', () => {
     it('keeps a day with only untimed completed jobs at null durations', async () => {
       await dataSource.query('DELETE FROM backup_jobs');
       await dataSource.query(
-        `INSERT INTO backup_jobs (id, "connectionId", environment, status, "fileKey", "triggeredBy", "fileSizeMb", "createdAt")
-         VALUES ('00000000-0000-0000-0000-0000000e0001', $1, $2, $3, 'rollup-it/untimed.dump', 'rollup-test', 12, '2026-03-12 08:00:00')`,
-        [CONN_A, Environment.PROD, JobStatus.COMPLETED],
+        `INSERT INTO backup_jobs (id, "connectionId", environment, status, "fileKey", "triggeredBy", "fileSizeMb", "createdAt", "storageConnectionId")
+         VALUES ('00000000-0000-0000-0000-0000000e0001', $1, $2, $3, 'rollup-it/untimed.dump', 'rollup-test', 12, '2026-03-12 08:00:00', $4)`,
+        [CONN_A, Environment.PROD, JobStatus.COMPLETED, STORAGE_ID],
       );
       const before = await readSeries(CONN_A);
 

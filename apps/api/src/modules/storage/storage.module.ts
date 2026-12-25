@@ -6,7 +6,6 @@ import { StorageDownloadController } from './storage-download.controller';
 import { StorageRepository } from './storage.repository';
 import { StorageService } from './storage.service';
 import { StorageProbe } from './storage-probe.service';
-import { LegacyStorageSeedService } from './legacy-storage-seed.service';
 import { StorageResolver } from './storage-resolver.service';
 
 @Module({
@@ -16,7 +15,6 @@ import { StorageResolver } from './storage-resolver.service';
     StorageService,
     StorageRepository,
     StorageProbe,
-    LegacyStorageSeedService,
     StorageResolver,
   ],
   exports: [StorageService, StorageResolver],

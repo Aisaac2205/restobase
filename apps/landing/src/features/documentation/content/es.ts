@@ -196,7 +196,7 @@ volumes:
         {
           type: 'callout',
           tone: 'info',
-          text: 'Las variables de entorno R2_* están obsoletas y se eliminan en la próxima versión mayor. Una instalación que todavía las define obtiene al arrancar una conexión de almacenamiento "R2 (legacy)" creada a partir de ellas; después se pueden quitar.',
+          text: 'Las variables de entorno R2_* ya no se leen desde la versión 2.0. Antes de actualizar una instalación que las usaba, inicie una vez la última versión 1.x con ellas definidas, para que su bucket y sus respaldos pasen a una conexión de almacenamiento "R2 (legacy)". Los pasos están en docs/es/upgrading.md, en el repositorio.',
         },
         {
           type: 'subheading',

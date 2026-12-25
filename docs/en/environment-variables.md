@@ -38,7 +38,6 @@ ENCRYPTION_KEY=<64-char-hex-string>
 # No variable needed: an admin creates the storage connections
 # (Cloudflare R2, Amazon S3 or local paths) from the Storage page, and the
 # credentials are stored encrypted in the database with ENCRYPTION_KEY.
-# Deprecated: R2_* (see the note below the block).
 
 # ── Restore and Backup (optional) ──────────────────────────────
 # Time limit in milliseconds for a whole restore, counted from when it starts
@@ -86,7 +85,7 @@ DB_PASSWORD=changeme
 
 > In Docker Compose, `DATABASE_URL` uses the service name as the host (`db` instead of `localhost`).
 >
-> **Deprecated: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` and `R2_ENDPOINT`.** They still work, but will be removed in the next major version. If they are set, the API uses them at boot to create a storage connection named `R2 (legacy)` (credentials encrypted; it becomes the default if there was none) and pins every earlier backup to it. While they stay set, every boot logs a deprecation warning. Once `R2 (legacy)` exists, you can remove them from the environment. `R2_PUBLIC_BASE_URL` has been removed (it was never used). A new install needs no storage variable.
+> **`R2_*` are no longer read since 2.0.** If your install used them, follow [upgrading.md](upgrading.md#from-1x-to-20) before upgrading.
 >
 > `REDIS_HOST` is required when `NODE_ENV=production` unless `REDIS_URL` is set; outside production it defaults to `localhost`. Without either, the API refuses to boot instead of silently connecting to `localhost`. Keep Redis on a private network (the Docker Compose network or Railway private networking); if it must cross a public network, use a `rediss://` `REDIS_URL` or `REDIS_TLS=true`.
 >
